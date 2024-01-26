@@ -1,0 +1,3 @@
+include llm_document_analysis/website/frontend/index.html
+include llm_document_analysis/website/frontend/styles.css
+include llm_document_analysis/website/frontend/scripts.js

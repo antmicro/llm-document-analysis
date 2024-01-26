@@ -1,0 +1,146 @@
+<!--
+Copyright (c) 2022-2023 Antmicro <www.antmicro.com>
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM document analysis</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="spinner.css">
+
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+  <!-- DataTables CSS and JS -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css">
+  <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
+
+  <!-- Selectize CSS and JS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.12.6/css/selectize.default.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.12.6/js/standalone/selectize.min.js"></script>
+
+  <!-- Showdown (Markdown renderer)-->
+  <script src="https://cdn.jsdelivr.net/npm/showdown@2.1/dist/showdown.min.js"></script>
+  <link rel="stylesheet" href="markdown.css">
+
+</head>
+
+<body>
+  <noscript>
+    <strong>Please enable JavaScript in your browser.</strong>
+  </noscript>
+  <div id="nav-bar">
+    <div id="title">
+      LLM document analysis
+    </div>
+    <button id="status" onclick="toggleStatusDetails()"> <div id="status-dot" class="status-processing"></div> </button>
+    <div id="status-details" class="hidden">Connecting</div>
+  </div>
+  <div id="system-state-bar">
+    <table id="system-state">
+      <tr></tr>
+    </table>
+  </div>
+  <div id="content">
+    <div class="overlay"></div>
+    <div class="vertical">
+      <div class="horizontal spinner-wrapper">
+        <div class="spinner"></div>
+        <p>Loading a document</p>
+      </div>
+    </div>
+    <div id="history">
+    </div>
+    <div id="input-area">
+      <textarea id="input-text"></textarea>
+      <div class="input-buttons">
+        <button id="input-send" class="hovered" onclick="sendButton()">Send</button>
+        <button id="input-files" class="hovered" onclick="openUpload()">Upload</button>
+        <button id="input-files" class="hovered" onclick="openManage()">Manage files</button>
+      </div>
+    </div>
+    <!-- Upload files -->
+    <div id="upload-menu" class="modal">
+      <div id="upload-contents" class="modal-content">
+        <span id="upload-close" class="modal-close" onclick="closeUpload()">&times;</span>
+        <h2 class="modal-title">Choose files</h2>
+        <div class="modal-zone">
+          <table id="upload-table" class="display dark" style="width:100%">
+            <thead>
+              <tr>
+                <th>Old filename</th>
+                <th>New filename</th>
+                <th>Document</th>
+                <th>Type</th>
+                <th></th> <!-- Remove buttons -->
+              </tr>
+            </thead>
+            <tbody>
+            </tbody>
+          </table>
+        </div>
+        <div id="choose-buttons" class="input-buttons">
+          <button id="choose-button" class="hovered modal-button" onclick="chooseManual()">Choose</button>
+          <button id="upload-button" class="hovered modal-button" onclick="sendFiles()" disabled>Upload</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Manage files -->
+    <div id="manage-menu" class="modal">
+      <div id="manage-contents" class="modal-content">
+        <span id="manage-close" class="modal-close" onclick="closeManage()">&times;</span>
+        <h2 class="modal-title">Manage files</h2>
+        <div class="modal-zone">
+          <table id="manage-table" class="display dark" style="width:100%">
+            <thead>
+              <tr>
+                <th class="checkbox-column"><input type="checkbox" class="manage-checkbox select-all" data-table="manage-table"></input></th>
+                <th>Status</th>
+                <th>Document</th>
+                <th>File</th>
+                <th>Context</th>
+              </tr>
+            </thead>
+            <tbody>
+            </tbody>
+          </table>
+        </div>
+        <div id="manage-buttons" class="input-buttons">
+          <button id="ctx-add-button" class="hovered modal-button" onclick="loadDocuments()" disabled>Load document</button>
+          <button id="ctx-remove-button" class="hovered modal-button" onclick="unloadDocuments()" disabled>Unload document</button>
+          <button id="refresh-button" class="hovered modal-button" onclick="refreshDocuments()" disabled>Refresh document</button>
+          <button id="remove-button" class="hovered modal-button" onclick="removeFiles()" disabled>Remove file</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Input initial options -->
+    <div id="init-modal" class="modal init-modal">
+      <div id="init-modal-contents" class="modal-content init-modal-content">
+        <h2 class="modal-title">Choose options</h2>
+        <div id="init-options">
+        </div>
+        <div id="init-buttons" class="input-buttons">
+          <button id="init-cancel" class="hovered modal-button">Cancel</button>
+          <button id="init-submit" class="hovered modal-button">Submit</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <script src="postMessages.js" type="module"></script>
+  <script src="websocket.js" type="module"></script>
+  <script src="utils.js"></script>
+  <script src="datatypes.js"></script>
+  <script src="scripts.js"></script>
+</body>
+
+</html>

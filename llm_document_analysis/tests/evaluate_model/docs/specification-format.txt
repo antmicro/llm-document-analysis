@@ -1,0 +1,401 @@
+Specification format
+********************
+
+Pipeline Manager requires a JSON specification that defines the
+working environment. It specifies all nodes, properties, available
+connections, and metadata for the editor. It can be either provided
+from a file or fetched from an external application.
+
+Such a specification defining the nodes needs to be loaded through the
+front end in order for you to be able to load any dataflow.
+
+
+Format description
+==================
+
+The specification needs to be provided in a JSON file. The
+specification consists of:
+
+* "metadata" - object of type Metadata that specifies editor styling
+  and metadata
+
+* "nodes" - array that specifies valid nodes, where every element is
+  of type Node.
+
+* "subgraphs" - array of dataflow-like objects defining subgraph
+  nodes, of type Subgraphs.
+
+* "version" - string determining version of the specification. Should
+  be set to the newest version described in Changelogs. Pipeline
+  Manager uses that value to check the compatibility of the
+  specification with the current implementation, giving warnings about
+  inconsistency in versions.
+
+
+Metadata
+--------
+
+This object specifies additional editor options and contains the
+following optional properties:
+
+* "interfaces" - a dictionary which defines interface and connection
+  styling for particular interface types. The key in the dictionary is
+  the name of the interface type, and the value is of type Interface
+  style.
+
+* "allowLoopbacks" - boolean value that determines whether connections
+  with endpoints at the same node are allowed. Default value is
+  "false".
+
+* "readonly" - boolean value determining whether the editor is in
+  read-only mode. In read-only mode, the user cannot create or remove
+  nodes and connections. Modification of any properties is also
+  disabled. The user is only allowed to load existing dataflows.
+  Default value is "false".
+
+* "twoColumn" - boolean value determining the layout of the nodes. If
+  set to "true", then input and output sockets are both rendered in
+  the top part of the node and properties are displayed below. Default
+  value is "false".
+
+* "connectionStyle" - string value that determines the connection
+  style. Can choose one out of the two options: "curved" or
+  "orthogonal". Default value is "curved"
+
+* "hideHud" - boolean value determining whether UI elements should be
+  hidden. Components affected by this flag are: popup notifications,
+  navigation bar and terminal window. Default value is "false"
+
+* "layers" - layers specifying groups of interfaces and nodes that can
+  be hidden in the viewer from settings level. The entries are of type
+  Layer. By default there are no layers.
+
+* "urls" - list of URL classes present in the specification and flow.
+  It is a dictionary, where key is the name of the URL class, and
+  value is of type URL class specification. The given URL classes can
+  be referred to later in Nodes with proper link suffix.
+
+* "collapseSidebar" - boolean value determining whether nodes sidebar
+  should be collapsed by default. Default value is "true"
+
+* "movementStep" - Defines offset to which nodes snap in the grid.
+  Default value is "1".
+
+* "backgroundSize" - Defines size of the background grid. Default
+  value is "100".
+
+* "layout" - String specifying the name of autolayout algorithm used
+  in placing nodes from dataflow Default value is "NoLayout"
+
+* "icons" - contains definition of icon classes. Icon classes are key-
+  value pairs, where key is the name of the icon class, and value is
+  the URL prefix that is used to compute the actual path.
+
+* "navbarItems" - list of buttons that are displayed in the navbar in
+  "server-app" mode, that allow for calling custom procedures. The
+  entries are of type Navbar item.
+
+* "logLevel" - string specifying minimum level of verbosity
+  notification has to have to be displayed. It can be one of "INFO",
+  "WARNING", "ERROR".
+
+An example:
+
+   "metadata": {
+       "interfaces": {
+           "Dataset": {
+               "interfaceColor": "#FF00FF",
+               "interfaceConnectionPattern": "dashed",
+               "interfaceConnectionColor": "#FF0000"
+           }
+       },
+       "allowLoopbacks": false,
+       "readonly": true,
+       "connectionStyle": "orthogonal",
+       "hideHud": false,
+       "layers": [
+           {
+               "name": "Example Layer",
+               "nodeLayers": ["processing"],
+               "nodeInterfaces": ["BinaryImage"]
+           }
+       ],
+       "layout": "NoLayout"
+   }
+
+
+Layer
+~~~~~
+
+Layer is used to describe a set of types of nodes and interfaces.
+Layers can be used to hide nodes of given types. They can be also used
+to hide connections for given interface types.
+
+The layers can be enabled or disabled in editor settings.
+
+Every layer has three properties (at least "name" and one of
+"nodeLayers" or "nodeInterfaces" need to be defined):
+
+* "name" - name of the layer displayed in the editor,
+
+* "nodeLayers" (optional) - array of names of node types that belong
+  to the layer,
+
+* "nodeInterfaces" (optional) - array of names of interface types that
+  belong to the layer.
+
+
+URL class
+~~~~~~~~~
+
+URL class provides links with additional information for a given node.
+They are represented in nodes as icons leading to a URL with
+additional information on nodes.
+
+The name of the URL class is specified as key in "urls" entry in
+metadata.
+
+The URL class parameters are following:
+
+* "name" - name of the URL class, appears as hint on hover over the
+  icon,
+
+* "icon" - path to the icon representing the URL class,
+
+* "url" - base URL for URL class. The suffixes for URLs are present in
+  Node parameters.
+
+
+Interface style
+~~~~~~~~~~~~~~~
+
+Interface style describes how interfaces of a given type should look
+like, as well as its input or output connections. It consists of the
+following properties:
+
+* "interfaceColor" - describes the color of the interface, should be a
+  hexadecimal number representing RGB values.
+
+* "interfaceConnectionPattern" - describes how the connection line
+  should look like. The possible variants are "solid", "dashed" and
+  "dotted".
+
+* "interfaceConnectionColor" - describes the color of connection
+  lines, should be a hexadecimal number representing RGB values.
+
+
+Navbar item
+~~~~~~~~~~~
+
+Describes a list of custom buttons displayed in the navbar. Every
+element consists of the following properties:
+
+* "name" - displayed as a tooltip to the user when the button is
+  hovered. Names have to be unique.
+
+* "iconName" - name of the icon that is used. It can be either a file
+  in the assets directory, or an icon described in "/pipeline-
+  manager/pipeline_manager/frontend/src/icons/index.ts".
+
+* "procedureName" - name of the procedure (either a built-in API
+  procedure or a custom procedure) to be called. It is assumed that
+  the procedure accepts a does not need any arguments, or takes one
+  argument which is the currently displayed dataflow (similarly to
+  [dataflow_run(#external-dataflow-run)]).
+
+Example of a button that is used to run the current graph using a
+dedicated procedure "dataflow_run" looks as follows:
+
+   {
+       "name": "Run",
+       "iconName": "Run",
+       "procedureName": "dataflow_run"
+   }
+
+
+Node
+----
+
+This object specifies a single node.
+
+* "name" - name displayed in the editor.
+
+* "layer" - layer type used for styling and toggling the node
+  visibility in the editor.
+
+* "category" - context menu category displayed in the editor.
+
+* "icon" - name of an SVG icon that is going to be displayed next to
+  the name of the node. The value of "icon" can be:
+
+  * "string" containing the path to the icon relative to the "assets"
+    directory, e.g. "filter.svg" for
+    "pipeline_manager/frontend/dist/assets/filter.svg"
+
+  * "string" containing the URL to the remote image file
+
+  * "{"key": "value"}" pair, where "key" is the name of the icon class
+    created in "icons", in Metadata, and "value" is a suffix of the
+    URL.
+
+  Note:
+
+    The "assets" directory can be created and filled manually or added
+    by "build" script with "--assets-directory <path-to-directory-
+    with-icons>", e.g.:
+
+       ./build --assets-directory examples/sample-assets static-html static-html examples/sample-specification.json
+
+* "interfaces" - array representing inputs, outputs and bidirectional
+  ports for nodes. The entries are of type Interface.
+
+* "properties" - array with elements of type Property,
+
+* "interfaceGroups" - array with elements of type Interface Groups,
+
+* "defaultInterfaceGroups" - array of objects that specifies which
+  interface groups are enabled by default. Every object should contain
+  a "name" and "direction" of an Interface Groups.
+
+* "urls" - a dictionary of URL class and URL suffixes pairs. The key
+  should be a URL class key from "urls" in "metadata". The value of
+  the entry is appended to the URL base from the URL class.
+
+* "abstract" - boolean determining whether the node type is abstract
+  or not. Abstract node types are used only for inheritance purposes,
+  they do not appear in the final list of available nodes. They only
+  have one mandatory field - "name". The rest of the fields can be
+  provided to introduce some common properties of classes inheriting
+  from it.
+
+* "additionalData" - can be any JSON-like object (array, dictionary,
+  number, string, ...), it is only used for storing some additional,
+  node-specific data, such as comments etc.
+
+* "description" - description of the node in markdown format that is
+  displayed in a sidebar node.
+
+* "isCategory" - determines whether the node is both a category and a
+  node. If set to true, then the "name" of the node is inferred from
+  the last text segment in the "category" parameter. If any node has a
+  node category in its "category" path then it has to extend from the
+  nearest ancestor category node. Additionally, if a node extends from
+  a category node, then it has to be in its subtree.
+
+Some or all of the properties above (except for "name") can be derived
+from existing node types using the "extends" list - check Node type
+inheritance.
+
+Here is an example of a node:
+
+   {
+       "name": "Filter2D",
+       "layer": "filters",
+       "category": "Filters",
+       "icon": "filter.svg",
+       "description": "Node that applies a *2D* filter.",
+       "properties": [
+           {
+               "name": "iterations",
+               "type": "integer",
+               "default": 1
+           },
+           {
+               "name": "border type",
+               "type": "select",
+               "values": ["constant", "replicate", "wrap", "reflect"],
+               "default": "constant"
+           }
+       ],
+       "interfaces": [
+           {
+               "name": "image",
+               "type": "Image",
+               "direction": "input"
+           },
+           {
+               "name": "kernel",
+               "type": "Image",
+               "direction": "input"
+           },
+           {
+               "name": "output",
+               "type": "Image",
+               "direction": "output"
+           }
+       ]
+   }
+
+
+Interface
+~~~~~~~~~
+
+An object that specifies a single input, output or input interface of
+node. Every interface object has following properties:
+
+* "name" - name of the input displayed in the editor
+
+* "type" - type of the input used for styling and validation purposes.
+  Can be either a list of strings or a single string. If two
+  interfaces have at least one matching type, they can be connected.
+  The first type in the list is a "base" type - it is used to color
+  the interface based on Interface style. If only one type between two
+  interfaces is matching, the connection style matches the one defined
+  for this particular type. Otherwise, if multiple types are matching,
+  a white solid line for connection is rendered.
+
+* "direction" - type of the interface in terms of direction, it can
+  be:
+
+  * "input" - interface accepts input data,
+
+  * "output" - interface returns output data.
+
+  * "input" - interface can both produce outputs and receive inputs.
+
+* "maxConnectionsCount" (optional) - specifies the maximum allowed
+  number of connections for a given port. Value less than 0 means no
+  limit for connections for a given interface. Value equal to 0 means
+  default behavior - one allowed connection to inputs, many allowed
+  connections from outputs. The default value is 0.
+
+* "side" (optional) - specifies the side on which the interface is
+  rendered. Value can be either "left" or "right". Interfaces with
+  "direction" set to "input" or "input" are by default rendered on the
+  left side of the node. Interfaces with "direction" set to "output"
+  are by default rendered on the right side of the node.
+
+* "array" (optional) - special keyword to easily define a range of
+  interfaces. Value has to be a list with two integer values that
+  specify the range of interfaces. For example, for an "example"
+  interface with "array: [0, 2]" two interfaces called "example[0]"
+  and "example[1]" are created.
+
+* "sidePosition" (optional) - specifies the row on which the interface
+  is rendered. Values for interfaces of the same "side" value have to
+  be unique. If the value is not provided then rows are automatically
+  provided by iterating from the first upper row. This value does not
+  work for "array" keyword, as it produces more than one interface.
+
+Note:
+
+  Only interfaces of the same "type" can be connected together.
+
+
+Subgraphs
+---------
+
+List of graphs defined using "subgraphs" array. Each object represents
+a single subgraph that consists of regular nodes and subgraph
+interfaces. Fields "name", "layer", "category", "icon" are defined the
+same way as in standard nodes. Apart from those, subgraph node
+contains additional properties:
+
+* "nodes" - List of nodes in a subgraph, specified in Dataflow format
+
+* "connections" - List of connections in a subgraph, specified in
+  Dataflow format
+
+* "interfaces" - List of subgraph interfaces, which are represented as
+  separate nodes, specified in Node interface.
+

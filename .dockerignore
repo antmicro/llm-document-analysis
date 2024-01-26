@@ -1,0 +1,6 @@
+environments/*
+README.md
+.ci.yml
+.pre-commit-config.yaml
+.gitignore
+.git

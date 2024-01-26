@@ -1,0 +1,48 @@
+parametrized_scenarios:
+  - question: What do you know about tool called `extra tool 55`?
+    answer: ~
+    sources:
+      - document:
+          path: llm_document_analysis/tests/test_multiuser_access/sources/obscure_documentation.md
+          paragraphs:
+          - Word processor software
+
+  - question: Why does John Hue Barrister consider Mark Carlsen a nice person?
+    answer: ~
+    sources:
+      - document:
+          path: llm_document_analysis/tests/test_multiuser_access/sources/legal_chronicles.md
+          paragraphs:
+          - Legal chronicles
+
+  - question: What are the benefits of using `green energy`?
+    answer: ~
+    sources:
+      - document:
+          path: llm_document_analysis/tests/test_multiuser_access/sources/sustainability_report.md
+          paragraphs:
+          - Sustainability Report
+
+  - question: What role does `mycelium` play in sustainable materials?
+    answer: ~
+    sources:
+      - document:
+          path: llm_document_analysis/tests/test_multiuser_access/sources/eco_innovation_report.md
+          paragraphs:
+          - Eco Innovation Report
+
+  - question: What is the significance of `quantum computing`?
+    answer: ~
+    sources:
+      - document:
+          path: llm_document_analysis/tests/test_multiuser_access/sources/technology_overview.md
+          paragraphs:
+          - Technology Overview
+
+  - question: Why is `mental health awareness` important?
+    answer: ~
+    sources:
+      - document:
+          path:  llm_document_analysis/tests/test_multiuser_access/sources/mental_health_guide.md
+          paragraphs:
+          - Mental Health Guide

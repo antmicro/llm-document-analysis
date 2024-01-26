@@ -1,0 +1,17 @@
+[sources]
+# Scrapping only PDFs, nothing else.
+type = "pdf"
+
+[parsers.pdf]
+# Define path to a Detectron2-based model's directory.
+model_dir = "./dit-b_mrcnn-publaynet"
+
+[logger]
+# Show only errors during parsing.
+verbosity = "ERROR"
+
+[encoder.bge_m3]
+name_or_path = "BAAI/bge-m3"
+
+[reranker.cross_encoder]
+name_or_path = "cross-encoder/ms-marco-MiniLM-L-12-v2"

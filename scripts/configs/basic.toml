@@ -1,0 +1,47 @@
+[database]
+# Location of database for retriever.
+location = "db"
+
+[logger]
+# Available levels are: DEBUG, INFO, WARNING, ERROR, CRITICAL.
+verbosity = "INFO"
+
+[parsers.pdf]
+# Path to model PDF parser model. It runs on the top of Detectron2
+# (platform for visual recognition task).
+model_dir = "./dit-b_mrcnn-publaynet"
+
+[llm]
+
+[llm.vllm]
+# Sane default. Values should be in the ranged [0, 1].
+gpu_memory_utilization = 0.8
+
+[llm.vllm.mistral]
+# Path to directory with Mistral LLM 7B, GPU-only version.
+model_path = "./Mistral-7B-Instruct-v0.2"
+
+[llm.transformers.mistral]
+# Added Mistral 7B LLM with CPU-support.
+model_path = "./Mistral-7B-Instruct-v0.2"
+
+[llm.vllm.smollm]
+# Path to directory with LLM SmolLM 135M, GPU-only version.
+model_path = "./SmolLM-135M-Instruct"
+
+[llm.transformers.smollm]
+# Location of LLM SmolLM 135M, works with both CPU and GPU.
+model_path = "./SmolLM-135M-Instruct"
+
+[llm.debug]
+# Debug model does not require path, link to a null device.
+model_path = "/dev/null"
+
+[encoder.bge_m3]
+# Path to encoder. Given a query, it will encode the query.
+name_or_path = "BAAI/bge-m3"
+
+[reranker.cross_encoder]
+# Path to reranker, which predict similarity between
+# pairs of questions and documents.
+name_or_path = "cross-encoder/ms-marco-MiniLM-L-12-v2"

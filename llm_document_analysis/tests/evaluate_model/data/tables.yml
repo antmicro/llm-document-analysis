@@ -1,0 +1,207 @@
+table_dataset:
+  - table:
+      name: vta
+      description: |
+              VTA (Versatile Tensor Accelerator) is a generic deep
+              learning accelerator designed for efficient linear algebra
+              calculations. It is a simple RISC-like processor consisting
+              of four modules:
+
+              * Fetch module - loads instruction streams from DRAM,
+                decodes them and routes them to one of the following
+                modules based on instruction type:
+
+              * Load module - loads data from shared DRAM with the
+                host to VTA's SRAM for processing,
+
+              * Store module - stores data from VTA's SRAM to shared
+                DRAM,
+
+              * Compute module - takes data and instructions from SRAM
+                and computes micro-Op kernels containing ALU (add, sub,
+                max, ...) and GEMM operations.
+
+              VTA accelerator consists of several SRAM modules. Each
+              of them is characterized by three parameters:
+
+              * "kBits" - number of bits per element,
+
+              * "kLane" - number of lanes in a single element,
+
+              * "kMaxNumElements" - maximum number of elements.
+
+              There are following SRAM modules:
+
+              * UOP SRAM ("VTA_MEM_ID_UOP") - memory for storing micro-op
+                kernels' instructions,
+
+              * WGT SRAM ("VTA_MEM_ID_WGT") - memory for storing weights,
+
+              * INP SRAM ("VTA_MEM_ID_INP") - memory for storing inputs,
+
+              * ACC SRAM ("VTA_MEM_ID_ACC") - accumulator memory, holding
+                the intermediate results and ALU input tensors,
+
+              * OUT SRAM ("VTA_MEM_ID_OUT") - provides the casted 8-bit
+                values from the ACC SRAM.
+
+              The table describes memory types and their characteristics.
+      header: 0
+      content: |
+        "Memory type"    ; "kBits"              ; "kLane"                                   ;"kMaxNumElements"
+        "VTA_MEM_ID_WGT" ; "VTA_WGT_WIDTH" (8)  ; "VTA_BLOCK_IN * VTA_BLOCK_OUT" (16 * 16) ;"VTA_WGT_BUFF_DEPTH" (1024)
+        "VTA_MEM_ID_INP" ; "VTA_INP_WIDTH" (8)  ; "VTA_BATCH * VTA_BLOCK_IN" (1 * 16)      ;"VTA_INP_BUFF_DEPTH" (2048)
+        "VTA_MEM_ID_ACC" ; "VTA_ACC_WIDTH" (32) ; "VTA_BATCH * VTA_BLOCK_OUT" (1 * 16)     ;"VTA_ACC_BUFF_DEPTH" (2048)
+        "VTA_MEM_ID_OUT" ; "VTA_OUT_WIDTH" (8)  ; "VTA_BATCH * VTA_BLOCK_OUT" (1 * 16)     ;"VTA_OUT_BUFF_DEPTH" (2048)
+        "VTA_MEM_ID_UOP" ; "VTA_UOP_WIDTH" (32) ; "1"                                       ;"VTA_UOP_BUFF_DEPTH" (8192)
+    questions:
+      - question: How much bits does an element of WGT memory have? Give the exact number.
+        answer: 8
+        row: 0
+        col: 1
+      - question: How much lanes does an element of output memory have? Give the exact number.
+        answer: 16
+        row: 3
+        col: 2
+      - question: How can I calculate the number of lanes for weight memory?
+        answer: '"VTA_BLOCK_IN" * "VTA_BLOCK_OUT"'
+        row: 0
+        col: 2
+      - question: Which memory types has maximum possible number of elements?
+        answer: VTA_MEM_ID_UOP
+        row: 4
+        col: 0
+      - question: What is the greatest possible number of elements of a memory type? Give the exact number.
+        answer: 8192
+        row: 4
+        col: 3
+  - table:
+      name: memory-map
+      description: |
+        Memory map. Multiple memory areas are used
+        in the system, this includes both register areas for IP
+        cores and shared memory.
+      header: 0
+      content: |
+        Base        ; Size   ; Name
+        0x6000_0000 ; 128 MiB; RPU FW area
+        0x6800_0000 ; 384 MiB; NVMe ramdisk
+        0xA000_0000 ; 64 KiB ; PCIe DMA IP
+        0xA001_0000 ; 64 KiB ; NVMe IP
+        0xB000_0000 ; 4 KiB  ; VTA Fetch IP
+        0xB000_1000 ; 4 KiB  ; VTA Load IP
+        0xB000_2000 ; 4 KiB  ; VTA Compute IP
+        0xB000_3000 ; 4 KiB  ; VTA Store IP
+    questions:
+      - question: What is the size of VTA Store IP area?
+        answer: 4 KiB
+        row: 7
+        col: 1
+      - question: What is the base of a memory area that occupies the greatest amount of memory?
+        answer: "0x6800_0000"
+        row: 1
+        col: 0
+      - question: What is the volume of a memory area that has a base at 0xB000_0000
+        answer: 4 KiB
+        row: 4
+        col: 1
+      - question: What is the name of the area that has a base at 0xB000_0000
+        answer: VTA Fetch IP
+        row: 4
+        col: 2
+  - table:
+      name: quantization
+      description: The table shows the comparison between native model with its quantized versions.
+      header: 0
+      content: |
+        ; Speed boost ; Accuracy     ; Size reduction
+        native        ; 1            ; 0.9572730984 ; 1
+        tflite-fp32   ; 15.79405698  ; 0.9572730984 ; 1.965973551
+        tflite-int8   ; 1.683232669  ; 0.9519662539 ; 7.02033412
+        tvm-avx2-int8 ; 41.61514549  ; 0.9487005035 ; 3.229375069
+    questions:
+      - question: What is the highest accuracy among quantized models? Give the exact number and round it to three decimal places
+        answer: 0.957
+        row: 1
+        col: 2
+      - question: Which quantization scheme improved speed the most?
+        answer: tvm-avx2-int8
+        row: 3
+        col: 0
+      - question: |
+          What is the factor by which the size of the model
+          was reduced after applying quantization to int8
+          using TensorFlow Lite compiler? Give the exact number and round it to two decimal places.
+        answer: 7.02
+        row: 2
+        col: 3
+      - question: What the model that performs almost 16 times faster than a native model?
+        answer: tflite-fp32
+        row: 1
+        col: 0
+  - table:
+      name: pruning
+      description: |
+        The table shows the comparison of a native model with
+        its pruned versions. For each model, a table indicates
+        sparsity(pruned models), accuracy, number of parameters,
+        fine-tuning epochs(pruned models), size reduction(pruned
+        models)
+      content: |
+        ---  ; 0.9632653061 ; 4,130,853 ; --- ; 0.00%
+        0.05 ; 0.9299319728 ; 3,660,421 ; 3   ; 11.27%
+        0.15 ; 0.8102040816 ; 2,813,380 ; 10  ; 31.61%
+    questions:
+      - question: What is the least number of parameters in a given sample of pruned models? Give the exact number
+        answer: 2,813,380
+        row: 2
+        col: 2
+      - question: What is the greatest size reduction compared to a non-pruned model? Give the exact number.
+        answer: 31.61%
+        row: 2
+        col: 4
+      - question: What is the sparsity of a model that has undergone 3 epochs of fine-tuning? Give the exact number.
+        answer: 0.05
+        row: 1
+        col: 0
+      - question: What is the accuracy of a model that has undergone 10 epochs of fine-tuning? Give the exact number and round it to two decimal places.
+        answer: 0.81
+        row: 1
+        col: 1
+  - table:
+      name: renode-monitor
+      description: |
+        The Monitor is Renode's command line interface (CLI). It
+        lets you talk to Renode and control the emulation using a
+        wide range of built-in functions. They allow you to access
+        emulation objects like peripherals, machines, and external
+        connectors. The table shows the supported datatypes by the
+        monitor.
+      header: 0
+      content: |
+        Name of the data type ; Example
+        comment               ; #comment or :comment
+        integer               ; 1
+        float                 ; 1.1
+        hexadecimal           ; 0xfffff000
+        strings               ; 'string'
+        range                 ; <0xdefg 0xefgh>
+        relative range        ; <0x6 0x2>
+        index                 ; [0]
+        path                  ; @path/to/file or @path\ with\ spaces
+        logical values        ; true or false (case insensitive)
+        variables and macros  ; $var
+        enum                  ; Literal
+    questions:
+      - question: How comments are defined?
+        answer: "#comment or :comment"
+        row: 0
+        col: 1
+      - question: What datatype is prepended with a @?
+        answer: path
+        row: 8
+        col: 0
+      - question: "What is the datatype of this literal: <0xA 0x3>?"
+        answer: relative range
+        row: 6
+        col: 0

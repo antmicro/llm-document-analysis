@@ -1,0 +1,168 @@
+prompts:
+  - question: "What is Kenning?"
+    answer: "kenning is a framework for creating deployment flows and runtimes for deep neural network applications on various target hardware."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/project-readme.txt
+          paragraphs:
+          - "Kenning"
+
+  - question: "Which dependencies are required to generate the NVMe IP?"
+    answer: "to just generate the nvme ip, the following dependencies are required scala (2.13.0), sbt, java"
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/fpga-design.txt
+          paragraphs:
+          - "Generating NVMe IP"
+
+  - question: "What are the requirements for running Raviewer?"
+    answer: "To use raviewer you need to have python 3.9 or higher and the following python libraries: numpy, opencv-python, dearpygui == 1.1.1, terminaltables, pytest"
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/installation.txt
+          paragraphs:
+          - "Requirements"
+
+  - question: "What are the parameters of the Kenning Pipeline Manager URL class?"
+    answer: "The URL class parameters are following: name, icon, url."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/specification-format.txt
+          paragraphs:
+          - "Metadata"
+
+  - question: "What are the additional properties of a subgraph node in Kenning Pipeline Manager?"
+    answer: "Subgraph node contains additional properties: nodes, connections, interfaces."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/specification-format.txt
+          paragraphs:
+          - "Subgraphs"
+
+  - question: "Which Kenning Pipeline Manager class is used to describe a set of types of nodes and interfaces?"
+    answer: "Layer is used to describe a set of types of nodes and interfaces."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/specification-format.txt
+          paragraphs:
+          - "Metadata"
+
+  - question: "What are the properties of Interface style in Kenning Pipeline Manager?"
+    answer: "Interface style consists of the following properties: interfaceColor, interfaceConnectionPattern, interfaceConnectionColor"
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/specification-format.txt
+          paragraphs:
+          - "Node"
+
+  - question: "Which Kenning Pipeline Manager Node property cannot be derived from existing node types?"
+    answer: "name cannot be derived from existing node types"
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/specification-format.txt
+          paragraphs:
+          - "Node"
+
+  - question: "What is the default value of the performance setting in Renode?"
+    answer: "The default value of the performance setting is 100 MIPS."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/time_framework.txt
+          paragraphs:
+          - "Time and performance units"
+
+  - question: "What is the name of a configuration of time sources and time slaves connected together?"
+    answer: "A configuration of time sources and time slaves connected together is called a time domain."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/time_framework.txt
+          paragraphs:
+          - "Time domain"
+
+  - question: "What are objects that act as both sink and source in Renode called?"
+    answer: "Objects that play both roles: sink and source are called slave time sources."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/time_framework.txt
+          paragraphs:
+          - "Time sources and sinks"
+
+  - question: "Why is it illegal to set quantum to zero in Renode?"
+    answer: "It is illegal to set quantum to zero as it would not allow the virtual time to pass at all."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/time_framework.txt
+          paragraphs:
+          - "Configuration and monitoring"
+
+  - question: "What is the amount of virtual time between two synchronization phases called in Renode?"
+    answer: "The amount of virtual time between two synchronization phases is called a quantum."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/time_framework.txt
+          paragraphs:
+          - "Configuration and monitoring"
+
+  - question: "How many time domains are there by default in a Renode emulation?"
+    answer: "There is one time domain by default in the emulation."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/time_framework.txt
+          paragraphs:
+          - "Time domain"
+
+  - question: "What is the NVMe register module?"
+    answer: "The NVMe register module is an IP core written in Chisel that implements Controller Registers described in the NVMe Specification."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/fpga-design.txt
+          paragraphs:
+          - "NVMe register module"
+
+  - question: "Which Kenning submodule contains executable scripts for running training, inference, benchmarks and other tests on target devices?"
+    answer: "The scenarios submodule contains executable scripts for running training, inference, benchmarks and other tests on target devices."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/project-readme.txt
+          paragraphs:
+          - "Kenning structure"
+
+  - question: "Which Kenning submodule provides methods for rendering plots for reports?"
+    answer: "The drawing submodule provides methods for rendering plots for reports"
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/project-readme.txt
+          paragraphs:
+          - "Kenning structure"
+
+  - question: "Which Kenning class represents a single runtime processing block?"
+    answer: "The Runner class represents single runtime processing block."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/project-readme.txt
+          paragraphs:
+          - "Kenning structure"
+
+  - question: "Which repository contains FPGA design sources for the Alkali project?"
+    answer: "alkali-csd-hw contains FPGA design sources for the Alkali project."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/repositories.txt
+          paragraphs:
+          - "Repository reference"
+
+  - question: "Which Alkali repository contains drivers and software for the accelerator?"
+    answer: "alkali-csd-fw contains drivers, as well as delegate software and test scripts and software for the accelerator?"
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/repositories.txt
+          paragraphs:
+          - "Repository reference"
+
+  - question: "What is the core repository for building hardware and software for Western Digital NVMe accelerator test platform?"
+    answer: "alkali-csd-projects is a core repository for building hardware and software for Western Digital NVMe accelerator test platform."
+    sources:
+      - document:
+          path: llm_document_analysis/tests/evaluate_model/docs/repositories.txt
+          paragraphs:
+          - "Repository reference"

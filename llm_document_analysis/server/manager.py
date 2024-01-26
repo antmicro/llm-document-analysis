@@ -1,0 +1,510 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module with session mapping.
+"""
+
+
+from typing import Iterable, Optional
+
+from llm_document_analysis.chat.chat import Chat
+from llm_document_analysis.chat.history import HistoryEntry
+from llm_document_analysis.chat.llms.model_registry import (
+    init_model_from_config,
+)
+from llm_document_analysis.config import Config
+from llm_document_analysis.db import Database
+from llm_document_analysis.extract.scraping import ensure_nltk_corpus
+from llm_document_analysis.retrieval.storage.entry import (
+    ChatDocumentInformation,
+    ChatId,
+    DocId,
+    DocumentEntry,
+    UserId,
+)
+from llm_document_analysis.server.session import Session
+from llm_document_analysis.utils.global_types import SourceTypes
+from llm_document_analysis.website.message_types import PreambleData
+
+
+class SessionManager:
+    """
+    Class for mapping session IDs to data.
+    """
+
+    def __init__(self):
+        """
+        Creates empty dictionary.
+        """
+        self.session_mapping: dict[str, Session] = {}
+        self.db = None
+        self.chat_model = None
+        self.llm_model_name = None
+
+    #########
+    # State #
+    #########
+
+    def prepare_model(
+        self,
+        llm_model_name: str,
+        config: Config,
+    ):
+        """
+        Prepares the LLM for all sessions to use.
+        Called when the first session is initialized.
+
+        Parameters
+        ----------
+        llm_model_name : str
+            Name of the model
+        config : Config
+            Configuration.
+        """
+        # Initialize model
+        self.llm_model_name = llm_model_name
+        self.config = config
+
+        self.db = Database(**config.get(Database), config=config)
+
+        llm = init_model_from_config(llm_model_name, config)
+
+        ensure_nltk_corpus()
+        self.chat_model = llm
+        self.chat_model.prepare_model()
+
+    def reload(self):
+        """
+        Reloads chat and retriever models.
+        """
+        if self.chat_model is None or self.db is None:  # noqa: E501
+            msg = "Trying to reload the model which has not been initialized"
+            raise ValueError(msg)
+
+        self.db.retriever.unload()
+        self.chat_model.unload()
+
+        self.db.retriever.load()
+        self.chat_model.prepare_model()
+
+    ############
+    # Sessions #
+    ############
+
+    def new_session(self, id: str, user_id: UserId):
+        """
+        Starts a new session.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+        user_id : UserId
+            User ID
+
+        Raises
+        ------
+        ValueError
+            Raised if manager is not initialized
+        """
+        if self.db is None:
+            raise ValueError(
+                "Trying to create new session with uninitialized database"
+            )
+
+        # TODO (achmutov): Support chat switching
+        # When we have improved UI, we will have separate
+        # requests for creating and loading chats. For now, it is okay to load
+        # during "creation", especially when we don't have persisting
+        # chat history so far
+        if not self.exists(id):
+            self.session_mapping[id] = Session(
+                db=self.db,
+                id=id,
+                user_id=user_id,
+            )
+
+    def save_exception(self, id: str, exception: str, trace: str):
+        """
+        Stores description and stack trace of past exception.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+        exception: str
+            Exception description
+        trace: str
+            Full exception stack trace
+        """
+        self.session_mapping[id].save_exception(exception, trace)
+
+    def exists(self, id: str) -> bool:
+        """
+        Checks if session ID is in dictionary.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+
+        Returns
+        -------
+        bool
+            Whether session exists or not
+        """
+        return id in self.session_mapping
+
+    def close(self, id: str):
+        """
+        Closes a session.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+        """
+        # Remove session id from dictionary
+        del self.session_mapping[id]
+
+    #############
+    # Documents #
+    #############
+
+    def add_to_database(
+        self,
+        id: str,
+        path: str,
+        source_type: SourceTypes,
+        tag: str,
+        name: str,
+        preamble: Optional[PreambleData] = None,
+    ) -> DocId:
+        """
+        Adds new document to the database.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        path : str
+            Path to the document
+        source_type : SourceTypes
+            Source type of the document
+        tag : str
+            Tag of the document
+        name : str
+            Name of the document
+        preamble : Optional[PreambleData]
+            Preamble of the document for a LLM, describing a type
+            of a document and optionally an electronic component
+            it is associated with. By default, None.
+
+        Returns
+        -------
+        DocId
+            ID of the inserted document
+        """
+        return self.session_mapping[id].add_to_database(
+            path, source_type, name, tag, preamble
+        )
+
+    def get_document_id(
+        self, id: str, path: str, source_type: SourceTypes, tag: str, name: str
+    ) -> DocId:
+        """
+        Queries and returns document's id.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        path : str
+            Path to the document
+        source_type : SourceTypes
+            Source type of the document
+        tag : str
+            Tag of the document
+        name : str
+            Name of the document
+
+        Returns
+        -------
+        DocId
+            ID of the document
+        """
+        return self.session_mapping[id].get_document_id(
+            path, source_type, name, tag
+        )
+
+    def remove_from_database(self, id: str, doc_id: DocId):
+        """
+        Removes document entries from the database.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        doc_id: DocId
+            Document ID
+        """
+        self.session_mapping[id].remove_from_database(doc_id)
+
+    def refresh(self, id: str, doc_id: DocId):
+        """
+        Refreshes existing document in the context.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        doc_id : DocId
+            Document ID
+        """
+        self.session_mapping[id].refresh(doc_id)
+
+    def share_document(self, id: str, doc_id: DocId, user_id: UserId):
+        """
+        Grants user access to a shared document.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        doc_id : DocId
+            Document ID
+        user_id : UserId
+            User ID
+        """
+        self.session_mapping[id].share_document(doc_id, user_id)
+
+    def get_document_entry(self, id: str, doc_id: DocId) -> DocumentEntry:
+        """
+        Retrieves document entry from the database.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        DocumentEntry
+            Retrieved entry
+        """
+        return self.session_mapping[id].get_document_entry(doc_id)
+
+    #########
+    # Users #
+    #########
+
+    def get_user_tags(self, id: str) -> Iterable[str]:
+        """
+        Retrieves user tags.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved document tags
+        """
+        return self.session_mapping[id].get_user_tags()
+
+    #########
+    # Chats #
+    #########
+
+    def new_chat(self, id: str) -> Chat:
+        """
+        Creates new chat in a session.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+
+        Returns
+        -------
+        Chat
+            Created chat
+
+        Raises
+        ------
+        ValueError
+            Raised if manager is not initialized
+        """
+        if self.chat_model is None:
+            msg = "Trying to create chat without uninitialized model"
+            raise ValueError(msg)
+
+        return self.session_mapping[id].new_chat(self.chat_model)
+
+    def remove_chat(self, id: str, chat_id: ChatId):
+        """
+        Removes chat from the session.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        """
+        self.session_mapping[id].remove_chat(chat_id)
+
+    def add_to_chat(
+        self, id: str, chat_id: ChatId, doc_id: DocId, context: bool = True
+    ):
+        """
+        Adds document to the session chat.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        context : bool
+            Whether document should be added to context
+        """
+        self.session_mapping[id].add_to_chat(chat_id, doc_id, context)
+
+    def remove_from_chat(self, id: str, chat_id: ChatId, doc_id: DocId):
+        """
+        Removes document from the session chat.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        self.session_mapping[id].remove_from_chat(chat_id, doc_id)
+
+    def add_to_context(self, id: str, chat_id: ChatId, doc_id: DocId):
+        """
+        Adds new document to the context.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        self.session_mapping[id].add_to_context(chat_id, doc_id)
+
+    def remove_from_context(self, id: str, chat_id: ChatId, doc_id: DocId):
+        """
+        Removes sentences, headings and paragraphs from the
+        database and deletes corresponding entries in the
+        vector database.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        self.session_mapping[id].remove_from_context(chat_id, doc_id)
+
+    def get_chat_document_entries(
+        self, id: str, chat_id: ChatId
+    ) -> Iterable[ChatDocumentInformation]:
+        """
+        Retrieves chat entries from the database.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[ChatDocumentInformation]
+            Retrieved chat document entries
+        """
+        return self.session_mapping[id].get_chat_document_entries(chat_id)
+
+    def get_chat_tags(self, id: str, chat_id: ChatId) -> Iterable[str]:
+        """
+        Retrieves chat tags.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved document tags
+
+        Raises
+        ------
+        ValueError
+            Raised if manager is not initialized
+        """
+        if self.db is None:
+            msg = "Trying to get chat tags with uninitialized database"
+            raise ValueError(msg)
+        return self.session_mapping[id].get_chat_tags(chat_id)
+
+    ############
+    # Chatting #
+    ############
+
+    def request(self, id: str, chat_id: ChatId, content: str) -> HistoryEntry:
+        """
+        Assigns an incoming query to a chat.
+        This method should be called in worker_main.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        content: str
+            User request received by server
+
+        Returns
+        -------
+        HistoryEntry
+            Response and information about used paragraphs to be displayed
+
+        Raises
+        ------
+        ValueError
+            Raised when session ID is not in dictionary
+        """
+        # Check if session ID is mapped
+        if id not in self.session_mapping:
+            msg = f"Session '{id}' does not exist"
+            raise ValueError(msg)
+
+        # Call function processing request
+        return self.session_mapping[id].process(chat_id, content)

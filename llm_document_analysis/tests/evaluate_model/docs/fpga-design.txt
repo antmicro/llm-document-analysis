@@ -1,0 +1,114 @@
+FPGA design
+***********
+
+This chapter describes the FPGA design that will be used on the target
+platform. It will utilize Zynq US+ MPSoC's PCIe hard block and
+additional supporting logic to handle NVMe physical layer and expose
+the NVMe configuration registers and DMAs to the RPU.
+
+A diagram that presents the connections between various elements of
+the design is shown below:
+
+   [image: design schematic][image]
+
+There are four major parts that can be distinguished:
+
+* PCIe core, which will handle the basic PCIe protocol and will
+  provide:
+
+  * Host access to NVMe control registers using BAR space
+
+  * Access to Host memory for PCIe DMA.
+
+  * Support for generating Host interrupts.
+
+* The RPU core, NVMe control registers and PCIe DMA that will be
+  responsible for handling the base NVMe protocol:
+
+  * RPU will implement NVMe handling logic.
+
+  * NVMe control registers will provide register space required by the
+    NVMe specification and will generate required interrupts, e.g. on
+    writes to "Doorbell" registers).
+
+  * PCIe DMA will be responsible for transferring data to and from the
+    Host memory.
+
+* The APU core and PS IPI core that will be responsible for handling
+  custom NVMe commands:
+
+  * The IPI core will be used to communicate between RPU and APU.
+
+  * APU will implement logic that handles custom NVMe commands.
+
+* Shared PS DDR memory will be used by both APU and RPU cores and will
+  be used as buffer before transferring NVMe data to/from the Host.
+
+
+NVMe register module
+====================
+
+The NVMe register module is an IP core written in Chisel that
+implements Controller Registers described in the NVMe Specification.
+
+The register map follows the register layout from the specification
+and by default contains 5 pairs of doorbell registers.
+
+On top of implementing basic Controller Registers, this module
+contains additional logic that is used by the firmware running on the
+RPU for:
+
+* Generating RPU interrupts on Host writes
+
+     On each Host write, register address is saved to Host Write
+     Address FIFO which can later be accessed by the RPU to see which
+     registers have been written and require action.
+
+* Generating Host interrupts
+
+     RPU can trigger one of the 32 MSI interrupts by writing to a
+     control register with correct bits set, e.g. writing a value with
+     bit 31 set sends interrupt 31.
+
+To be able to use those additional features, the core contains three
+additional registers:
+
+* Interrupt Status Register - by default located at "0x1028" which
+  returns "1" when there is at least one entry in Host Write Address
+  FIFO.
+
+* Interrupt Data Register - located at "0x102c" returns oldest entry
+  from Host Write Address FIFO when read.
+
+* Host Interrupt Register - located at "0x1030" triggers Host
+  interrupt when written.
+
+
+Generating NVMe IP
+------------------
+
+NVMe IP is written in Chisel which means that synthesizable Verilog
+must be first generated from sources. The sources for generating NVMe
+IP is present in alkali-csd-hw/tree/main/chisel.
+
+It is built within alkali-csd-hw build flow, described in its README.
+
+To just generate the NVMe IP, the following dependencies are required:
+
+* Scala (2.13.0)
+
+* SBT
+
+* Java
+
+Note:
+
+  A Dockerfile for building HW artifacts is a recommended environment
+  for generating the NVMe IP.
+
+Once the dependencies are present, run:
+
+   git clone https://github.com/antmicro/alkali-csd-hw.git
+   cd chisel
+   make verilog
+

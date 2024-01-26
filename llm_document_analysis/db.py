@@ -1,0 +1,660 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module containing a `Database`.
+"""
+
+from dataclasses import dataclass
+from hashlib import md5
+from pathlib import Path
+from typing import Iterable, Optional, Sequence
+
+from llm_document_analysis.chat.history import (
+    HistoryEntry,
+)
+from llm_document_analysis.config import Config, Configurable
+from llm_document_analysis.extract.formats import (
+    Document,
+    SourcedParagraph,
+)
+from llm_document_analysis.extract.scraping import parse_file
+from llm_document_analysis.retrieval.base import Retriever
+from llm_document_analysis.retrieval.simple import SimpleRetriever
+from llm_document_analysis.retrieval.storage.base import (
+    ChatId,
+    DocId,
+    DocumentEntry,
+    UserId,
+)
+from llm_document_analysis.retrieval.storage.entry import (
+    ChatDocumentInformation,
+    ChatDocumentInsertQuery,
+    ChatEntry,
+    DocumentInsertQuery,
+    DocumentInsertQueryWithHash,
+)
+from llm_document_analysis.retrieval.storage.exception import (
+    ChatAlreadyExistsError,
+    UserAlreadyExistsError,
+)
+from llm_document_analysis.retrieval.storage.sqlite import SqliteStorage
+from llm_document_analysis.utils.global_types import SourceTypes
+
+LOCAL_ID = "local"
+
+
+@dataclass()
+class DocumentInsertQueryDB(DocumentInsertQuery):
+    """
+    Query used to insert document into the storage.
+    """
+
+    def to_storage_query(self, hash) -> DocumentInsertQueryWithHash:
+        return DocumentInsertQueryWithHash(
+            path=self.path,
+            owner_id=self.owner_id,
+            source_type=self.source_type,
+            name=self.name,
+            tag=self.tag,
+            preamble=self.preamble,
+            hash=hash,
+        )
+
+
+class Database(Configurable):
+    """
+    Combination of standard and embedded databases.
+    """
+
+    def __init__(
+        self, location: str = "db", config: Config | None = None
+    ) -> None:
+        """
+        Creates `Database` instance.
+
+        Parameters
+        ----------
+        location : str
+            Location of the database
+        config : Config | None
+            Configuration.
+        """
+        config = config or Config({})
+        self.location = location
+
+        if location == ":memory:":
+            sqlite_location = ":memory:"
+        else:
+            path = Path(location)
+            path.mkdir(exist_ok=True)
+            sqlite_location = str(path / "document.db")
+
+        self.storage = SqliteStorage(str(sqlite_location))
+        self.retriever = SimpleRetriever(
+            **({"location": location} | config.get(Retriever)), config=config
+        )
+        self.config = config
+
+        # Add local user and chat to reserve their IDs
+        self.add_user(LOCAL_ID, exist_ok=True)
+        self.add_chat(LOCAL_ID, LOCAL_ID, exist_ok=True)
+
+    #############
+    # Documents #
+    #############
+
+    def add_document(self, query: DocumentInsertQueryDB) -> DocId:
+        """
+        Adds the document to the database.
+
+        Parameters
+        ----------
+        query : DocumentInsertQueryDB
+            Query with document information
+
+        Returns
+        -------
+        DocId
+            ID of the inserted document
+        """
+        content = Path(query.path).read_bytes()
+        hash = self._hash_document(content)
+
+        exists_hash = self.storage.contains_document_hash(hash)
+
+        if not exists_hash:
+            # Parse document
+            preamble = (
+                str(query.preamble) if query.preamble is not None else None
+            )
+            doc = self._parse(Path(query.path), query.source_type, preamble)
+            query.source_type = doc.source_type
+            new_id = self.storage.add_document(
+                query=query.to_storage_query(hash)
+            )
+
+            # Add paragraphs and embeddings with a preamble.
+            if preamble is not None:
+                preamble_paragraph = SourcedParagraph(
+                    headings=["Information about document"],
+                    sentences=[preamble],
+                    source=query.path,
+                )
+                self.storage.add_document_paragraphs(
+                    hash=hash,
+                    paragraphs=(preamble_paragraph, *doc.entries),
+                )
+            # Add paragraphs and embeddings without a preamble.
+            else:
+                self.storage.add_document_paragraphs(
+                    hash=hash,
+                    paragraphs=doc.entries,
+                )
+            uuids = self.storage.get_document_sentence_uuids_by_hash(hash=hash)
+            self.retriever.add_embeddings(doc, uuids)
+        else:
+            if query.source_type == SourceTypes.AUTO:
+                query.source_type = SourceTypes(
+                    self.storage.get_document_type_by_hash(hash=hash)
+                )
+            new_id = self.storage.add_document(
+                query=query.to_storage_query(hash)
+            )
+        return new_id
+
+    def get_document_id(self, query: DocumentInsertQueryDB) -> DocId:
+        """
+        Queries and returns document's id.
+
+        Parameters
+        ----------
+        query: DocumentInsertQueryDB
+            Query with document information
+
+        Returns
+        -------
+        DocId
+            ID of the document
+        """
+        content = Path(query.path).read_bytes()
+        hash = self._hash_document(content)
+
+        return self.storage.get_document_id(query.to_storage_query(hash))
+
+    def remove_document(self, doc_id: DocId):
+        """
+        Removes the document from the database.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        """
+        hash = self.storage.get_document_entry(doc_id=doc_id).hash
+        uuids = self.storage.get_document_sentence_uuids_by_hash(hash=hash)
+        self.storage.remove_document(doc_id=doc_id)
+        exists_hash = self.storage.contains_document_hash(hash=hash)
+
+        if not exists_hash:
+            self.retriever.remove_embeddings(uuids)
+            self.storage.remove_document_paragraphs(hash=hash)
+
+    def refresh(
+        self,
+        doc_id: DocId,
+        force: bool = False,
+    ):
+        """
+        Refreshes the document in the database.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        force : bool
+            If True, documents are refreshed even if unchanged
+        """
+        old_document_entry = self.storage.get_document_entry(doc_id=doc_id)
+        path = old_document_entry.path
+        old_hash = old_document_entry.hash
+        source_type = SourceTypes(old_document_entry.source_type)
+
+        new_hash = self._hash_document(Path(path).read_bytes())
+
+        if new_hash != old_hash or force:
+            exists_new = self.storage.contains_document_hash(new_hash)
+            self.storage.update_document_hash(hash=new_hash, doc_id=doc_id)
+            exists_old = self.storage.contains_document_hash(old_hash)
+
+            if not exists_old or force:
+                uuids = self.storage.get_document_sentence_uuids_by_hash(
+                    hash=old_hash
+                )
+                self.storage.remove_document_paragraphs(hash=old_hash)
+                self.retriever.remove_embeddings(uuids)
+
+            if not exists_new or force:
+                doc = self._parse(Path(path), source_type)
+                self.storage.add_document_paragraphs(
+                    hash=new_hash, paragraphs=doc.entries
+                )
+                uuids = self.storage.get_document_sentence_uuids_by_hash(
+                    hash=new_hash
+                )
+                self.retriever.add_embeddings(doc, uuids)
+
+    def share_document(self, doc_id: DocId, user_id: UserId):
+        """
+        Grants user access to a shared document.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        user_id : UserId
+            User ID
+        """
+        self.storage.share_document(doc_id=doc_id, user_id=user_id)
+
+    def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
+        """
+        Retrieves document entry.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        DocumentEntry
+            Retrieved document entry
+        """
+        return self.storage.get_document_entry(doc_id=doc_id)
+
+    #########
+    # Users #
+    #########
+
+    def add_user(self, user_id: UserId, exist_ok: bool = False):
+        """
+        Adds user to the storage.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+        exist_ok : bool
+            Whether to raise an error if user already exists in the database
+
+        Raises
+        ------
+        UserAlreadyExistsError
+            Raised when the chat is already in the database
+            and exist_ok is False.
+        """
+        try:
+            self.storage.add_user(user_id=user_id)
+        except UserAlreadyExistsError:
+            if not exist_ok:
+                raise
+
+    def remove_user(self, user_id: UserId):
+        """
+        Removes user from the storage.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+        """
+        self.storage.remove_user(user_id=user_id)
+
+    def get_user_document_entries(
+        self, user_id: UserId
+    ) -> Iterable[DocumentEntry]:
+        """
+        Retrieves document entries of a given user.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+
+        Returns
+        -------
+        Iterable[DocumentEntry]
+            Retrieved document entries
+        """
+        return self.storage.get_user_document_entries(user_id=user_id)
+
+    def get_user_tags(self, user_id: UserId) -> Iterable[str]:
+        """
+        Retrieves document tags of a given user.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved document tags
+        """
+        return self.storage.get_user_tags(user_id=user_id)
+
+    #########
+    # Chats #
+    #########
+
+    def add_chat(
+        self, chat_id: ChatId, creator_id: UserId, exist_ok: bool = False
+    ):
+        """
+        Adds chat to the storage.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        creator_id : UserId
+            ID of the user that created chat
+        exist_ok : bool
+            Whether to raise an error if chat already exists
+
+        Raises
+        ------
+        ChatAlreadyExistsError
+            Raised when the chat is already in the database
+            and exist_ok is False.
+        """
+        try:
+            self.storage.add_chat(chat_id=chat_id, user_id=creator_id)
+        except ChatAlreadyExistsError:
+            if not exist_ok:
+                raise
+
+    def remove_chat(self, chat_id: ChatId):
+        """
+        Removes chat from the storage.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        """
+        self.storage.remove_chat(chat_id=chat_id)
+
+    def join_chat(self, chat_id: ChatId, user_id: UserId):
+        """
+        Adds user to an already existing chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        user_id : UserId
+            ID of the user joining the chat
+        """
+        self.storage.join_chat(chat_id=chat_id, user_id=user_id)
+
+    def add_chat_document(self, query: ChatDocumentInsertQuery):
+        """
+        Adds document to the chat.
+
+        Parameters
+        ----------
+        query : ChatDocumentInsertQuery
+            Entry to insert
+        """
+        self.storage.add_chat_document(chat_query=query)
+
+    def remove_chat_document(self, chat_id: ChatId, doc_id: DocId):
+        """
+        Remove document from the chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        self.storage.remove_chat_document(chat_id=chat_id, doc_id=doc_id)
+
+    def add_chat_context_document(self, chat_id: ChatId, doc_id: DocId):
+        """
+        Add chat document to the context.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        self.storage.add_chat_context_document(chat_id=chat_id, doc_id=doc_id)
+
+    def remove_chat_context_document(self, chat_id: ChatId, doc_id: DocId):
+        """
+        Removes chat document from the context.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        self.storage.remove_chat_context_document(
+            chat_id=chat_id, doc_id=doc_id
+        )
+
+    def add_history_entry(
+        self,
+        chat_id: ChatId,
+        user_id: UserId,
+        history_entry: HistoryEntry,
+        summary: str,
+        paragraph_ids: list[int],
+    ) -> int:
+        """
+        Save a chat history entry to the database.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        user_id : UserId
+            ID of the user providing the prompt
+        history_entry : HistoryEntry
+            History entry including prompt and response
+        summary : str
+            Summarized chat history added as prompt context
+        paragraph_ids: list[int]
+            Paragraphs based on which the response was generated
+
+        Returns
+        -------
+        int
+            History entry ID
+        """
+        entry_id = self.storage.add_history_entry(
+            chat_id=chat_id,
+            user_id=user_id,
+            response=history_entry.response,
+            prompt=history_entry.prompt,
+            summary=summary,
+        )
+
+        for par_id in paragraph_ids:
+            self.storage.add_paragraph_entry(
+                history_entry_id=entry_id, paragraph_id=par_id
+            )
+
+        return entry_id
+
+    def get_chat_entry(self, chat_id: ChatId) -> ChatEntry:
+        """
+        Retrieve chat entry.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        ChatEntry
+            Retrieved chat entry
+        """
+        return self.storage.get_chat_entry(chat_id=chat_id)
+
+    def get_chat_context(self, chat_id: ChatId) -> Iterable[str]:
+        """
+        Retrieves UUIDs of document sentences that are in the context of the
+        chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved sentence UUIDs
+        """
+        return self.storage.get_chat_context(chat_id=chat_id)
+
+    def get_chat_documents_information(
+        self, chat_id: ChatId
+    ) -> Iterable[ChatDocumentInformation]:
+        """
+        Retrieves information about chat documents.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[ChatDocumentInformation]
+            Retrieved chat document entries
+        """
+        return self.storage.get_chat_documents_information(chat_id=chat_id)
+
+    def get_chat_tags(self, chat_id: ChatId) -> Iterable[str]:
+        """
+        Retrieves document chat tags.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved document tags
+        """
+        return self.storage.get_chat_tags(chat_id=chat_id)
+
+    #############
+    # Retrieval #
+    #############
+
+    def query(
+        self,
+        text: str,
+        limit: int,
+        chat_id: str,
+        before: int = 3,
+        after: int = 3,
+    ) -> tuple[Iterable[SourcedParagraph], Sequence[float], Sequence[int]]:
+        """
+        Looks up relevant paragraphs for the given text.
+
+        Parameters
+        ----------
+        text : str
+            Text used for search
+            database.
+        limit : int
+            Number of relevant paragraphs to fetch
+        chat_id : str
+            Client ID
+        before : int
+            Number of sentences before the selected one to fetch
+        after : int
+            Number of sentences after the selected one to fetch
+
+        Returns
+        -------
+        tuple[Iterable[SourcedParagraph], Sequence[float], Sequence[int]]
+            Sorted list of paragraphs by their proximity to the query,
+            their scores and IDs
+        """
+        return self.retriever.query(
+            storage=self.storage,
+            text=text,
+            limit=limit,
+            chat_id=chat_id,
+            before=before,
+            after=after,
+        )
+
+    def _hash_document(self, content: bytes) -> str:
+        """
+        Hash the document's content and source type.
+
+        Parameters
+        ----------
+        content : bytes
+            Content of the file
+
+        Returns
+        -------
+        str
+            Hash of the document
+        """
+        return md5(content).hexdigest()
+
+    def _parse(
+        self,
+        path: Path,
+        source_type: SourceTypes,
+        preamble: Optional[str] = None,
+    ) -> Document:
+        """
+        Wraps the parsing function from `scraping` module.
+
+        Retrieves source_type from the database if not indicated, and reads
+        the file if content is not passed.
+
+        Parameters
+        ----------
+        path : Path
+            Path to the file
+        source_type : SourceTypes
+            Type of the file
+        preamble : Optional[str]
+            Preamble of the document describing its content or purpose.
+
+        Returns
+        -------
+        Document
+            Parsed document
+        """
+        return parse_file(
+            str(path), source_type, config=self.config, preamble=preamble
+        )
+
+    @classmethod
+    def config_name(cls):
+        return "database"

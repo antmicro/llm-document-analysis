@@ -1,0 +1,18 @@
+test_dataset:
+  - question: What is your favourite C++ compiler?
+    answer: My favourite C++ compiler is gcc.
+    sources:
+      - document:
+          path: llm_document_analysis/tests/test_dataset_loader/complex_example.md
+          paragraphs:
+          - Calculate embeddings
+          - Extract data
+          - Define new reranker
+      - document:
+          path: llm_document_analysis/tests/test_dataset_loader/simple_example.md
+          paragraphs:
+          - Paragraph 1
+          - Paragraph 6
+          - Paragraph 3
+          - Paragraph 2
+          - Paragraph 5

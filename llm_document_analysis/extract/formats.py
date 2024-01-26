@@ -1,0 +1,347 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module containing data formats used during extraction.
+"""
+
+import dataclasses
+from io import StringIO
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    Sequence,
+    Union,
+)
+
+from llm_document_analysis.utils.enum import StrEnum
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from llm_document_analysis.utils.global_types import SourceTypes
+
+
+@dataclasses.dataclass
+class Document:
+    """
+    Container for paragraphs from a single file.
+
+    Arguments
+    ---------
+    path : str
+        Path to the source file
+    source_type: SourceTypes
+        Source type of the document
+    entries : Sequence[Paragraph]
+        List with objects representing paragraphs
+    preamble : str | None
+        Preamble of the document describing its content or purpose.
+    """
+
+    path: str
+    source_type: "SourceTypes"
+    entries: "Sequence[Paragraph]"
+    preamble: str | None = None
+
+    def to_stored(self, hash: str, in_context: bool) -> "StoredDocument":
+        if isinstance(self.preamble, str):
+            if not self.preamble.strip():
+                self.preamble = None
+
+        entries = []
+        if self.preamble is not None:
+            entries.append(
+                Paragraph(headings=["Preamble"], sentences=[self.preamble])
+            )
+        entries.extend(self.entries)
+
+        output = StoredDocument(
+            path=self.path,
+            source_type=self.source_type,
+            entries=entries,
+            hash=hash,
+            in_context=in_context,
+            preamble=self.preamble,
+        )
+        return output
+
+    def __eq__(self, o):
+        """Compares two documents."""
+        return (
+            self.path == o.path
+            and self.source_type == o.source_type
+            and tuple(self.entries) == tuple(o.entries)
+        )
+
+
+@dataclasses.dataclass
+class StoredDocument(Document):
+    """Document with ID and context flag."""
+
+    hash: str = ""
+    in_context: bool = False
+
+
+@dataclasses.dataclass
+class Paragraph:
+    """Collection of sentences and headings belonging to a single paragraph."""
+
+    headings: "Sequence[str]"
+    sentences: "Sequence[str]"
+
+    def format(self):
+        return " ".join(self.sentences)
+
+    def add_source(self, path: str) -> "SourcedParagraph":
+        return SourcedParagraph(
+            headings=self.headings, sentences=self.sentences, source=path
+        )
+
+    def __eq__(self, o):
+        """Compares two paragraphs."""
+        return tuple(self.headings) == tuple(o.headings) and tuple(
+            self.sentences
+        ) == tuple(o.sentences)
+
+
+@dataclasses.dataclass
+class SourcedParagraph(Paragraph):
+    """Paragraph with a path to its file."""
+
+    source: str
+
+
+@dataclasses.dataclass
+class ParserResult:
+    """
+    Raw paragraph extracted by a parser.
+
+    Arguments
+    ---------
+    headings : Sequence[str]
+        List with headers of section, subsections and paragraph
+    raw : str
+        Text with paragraph content
+    """
+
+    headings: "Sequence[str]"
+    raw: str
+
+
+class ParserException(Exception):
+    """Exception raised when parser fails to parse a file."""
+
+    ...
+
+
+@dataclasses.dataclass
+class Extension:
+    """Extension entry for parser registration."""
+
+    text: str
+    priority: int = 0
+
+
+def _keys_to_str(d: Union[Dict, List, Any]) -> Union[Dict, List, Any]:
+    """
+    Transforms keys to strings.
+
+    If the element is dictionary, it transforms all of the keys to
+    strings and applies itself recursively on values.
+
+    If the element is list, it applies itself recursively on each
+    element in the list.
+
+    In any other case, the input is returned.
+
+    Parameters
+    ----------
+    d : Union[Dict, List, Any]
+        Current element
+
+    Returns
+    -------
+    Union[Dict, List, Any]
+        Element with changed keys if needed
+    """
+    if isinstance(d, dict):
+        return {str(k): _keys_to_str(v) for k, v in d.items()}
+    elif isinstance(d, list):
+        return [_keys_to_str(item) for item in d]
+    return d
+
+
+class Table:
+    """Class representing tabular data."""
+
+    class Format(StrEnum):
+        """Supported formats of tables."""
+
+        JSON = "json"
+        HTML = "html"
+        CSV = "csv"
+        TOML = "toml"
+        YAML = "yaml"
+        MARKDOWN = "markdown"
+
+    RendererFunc = Callable[[Format], str]
+
+    def __init__(self, data: "pd.DataFrame"):
+        """
+        Creates table instance.
+
+        Parameters
+        ----------
+        data : pd.DataFrame
+            Pandas dataframe
+        """
+        self.data = data
+
+    @classmethod
+    def from_source(
+        cls,
+        content: str,
+        table_format: Format,
+        table_parser_config: Dict[str, Any] = {},
+    ) -> "Optional[Table]":
+        """
+        Parses the content into a table.
+
+        Parameters
+        ----------
+        content : str
+            Content to parse
+        table_format : Format
+            Type of the table format, e.g. HTML
+        table_parser_config : Dict[str, Any]
+            Config of the table parser
+
+        Returns
+        -------
+        Optional[Table]
+            Table if parsing finishes successfully. Otherwise, None
+
+        Raises
+        ------
+        ParserException
+            Raised when the given table format is not supported
+        """
+        import pandas as pd
+        import toml
+        import yaml
+
+        parser_mapping = {
+            cls.Format.JSON: lambda x, y: pd.read_json(StringIO(x), **y),
+            cls.Format.HTML: lambda x, y: next(
+                iter(pd.read_html(StringIO(x)), **y), None
+            ),
+            cls.Format.CSV: lambda x, y: pd.read_csv(StringIO(x), **y),
+            cls.Format.TOML: lambda x, y: pd.DataFrame(toml.loads(x, **y)),
+            cls.Format.YAML: lambda x, y: pd.DataFrame(yaml.safe_load(x, **y)),
+        }
+        if parser := parser_mapping.get(table_format):
+            try:
+                return cls(parser(content, table_parser_config))
+            except (pd.errors.ParserError, ValueError):
+                pass
+        else:
+            msg = f"Unsupported format for parsing a table: {table_format}"
+            raise ParserException(msg)
+
+        return None
+
+    @classmethod
+    def from_source_batch(
+        cls,
+        content: str,
+        table_format: Format,
+        table_parser_config: Dict[str, Any] = {},
+    ) -> List["Table"]:
+        """
+        Parses the content and creates a list of tables.
+
+        If there are no tables or parsing failed, empty
+        list is returned.
+
+        Parameters
+        ----------
+        content : str
+            Content to parse
+        table_format : Format
+            Type of the table format, e.g. HTML
+        table_parser_config : Dict[str, Any]
+            Config of the table parser
+
+        Returns
+        -------
+        List[Table]
+            Created list of tables
+
+        Raises
+        ------
+        ParserException
+            Raised when the given table format is not supported
+        """
+        import pandas as pd
+
+        if table_format == Table.Format.HTML:
+            try:
+                content = StringIO(content)
+                tables = pd.read_html(content, **table_parser_config)
+                return [Table(data) for data in tables]
+            except (ValueError, pd.errors.ParserError):
+                # No tables found or parsing error
+                return []
+        msg = f"Unsupported format for parsing multiple tables: {table_format}"
+        raise ParserException(msg)
+
+    @classmethod
+    def get_table_renderer(
+        cls, table_format: Format, config: Dict = {}
+    ) -> RendererFunc:
+        """
+        Creates table renderer.
+
+        Parameters
+        ----------
+        table_format : Format
+            Format of the table, e.g. HTML
+        config : Dict
+            Config of the renderer
+
+        Returns
+        -------
+        RendererFunc
+            Renderer function
+
+        Raises
+        ------
+        ValueError
+            Raised when the given table format is not supported
+        """
+        import toml
+        import yaml
+
+        if table_format == cls.Format.JSON:
+            return lambda x: x.data.to_json(**config)
+        elif table_format == cls.Format.HTML:
+            return lambda x: x.data.to_html(**config)
+        elif table_format == cls.Format.CSV:
+            return lambda x: x.data.to_csv(**config)
+        elif table_format == cls.Format.TOML:
+            return lambda x: toml.dumps(
+                _keys_to_str(x.data.to_dict()), **config
+            )
+        elif table_format == cls.Format.MARKDOWN:
+            return lambda x: x.data.to_markdown(**config)
+        elif table_format == cls.Format.YAML:
+            return lambda x: yaml.dump(x.data.to_dict(), **config)
+        msg = f"Unsupported format for table_rendering: {table_format}"
+        raise ValueError(msg)

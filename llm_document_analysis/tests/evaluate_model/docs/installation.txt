@@ -1,0 +1,26 @@
+Installation
+************
+
+
+Requirements
+============
+
+For Raviewer to work, you need to have Python 3.9 or higher installed
+on your system.
+
+You also need the following Python libraries:
+
+* numpy
+
+* opencv-python
+
+* dearpygui == 1.1.1
+
+* terminaltables
+
+* pytest
+
+Note:
+
+  Raviewer will automatically download any missing libraries.
+

@@ -1,0 +1,478 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module with scripts used form CLI.
+"""
+from itertools import zip_longest
+from pathlib import Path
+from typing import Annotated, List, Optional
+
+import typer
+from rich.pretty import pprint
+
+from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.chat.llms.model_registry import (
+    init_model_from_config,
+)
+from llm_document_analysis.cli import (
+    LOCAL_ID,
+    CLICommand,
+    config_option,
+    create_group_and_app,
+    skipped_option,
+)
+from llm_document_analysis.config import Config, Configurable, Recommended
+from llm_document_analysis.db import Database, DocumentInsertQueryDB
+from llm_document_analysis.extract.formats import ParserException
+from llm_document_analysis.extract.parsers import Parser
+from llm_document_analysis.extract.scraping import (
+    expand_patterns,
+)
+from llm_document_analysis.retrieval.base import Retriever
+from llm_document_analysis.retrieval.encoders.base import Encoder
+from llm_document_analysis.retrieval.rerankers.base import Reranker
+from llm_document_analysis.retrieval.storage.entry import (
+    ChatDocumentInsertQuery,
+    DocumentEntry,
+)
+from llm_document_analysis.retrieval.storage.exception import (
+    DocumentAlreadyExistsError,
+    DocumentNotFoundError,
+)
+from llm_document_analysis.server.session import Session
+from llm_document_analysis.utils.global_types import (
+    ModelNames,
+    SourceTypes,
+)
+from llm_document_analysis.utils.logger import Logger
+from llm_document_analysis.website.file_store import FileStore
+from llm_document_analysis.website.website import (
+    Website,
+)
+
+
+@CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])
+def scrap(
+    sources: List[str],
+    preambles: Optional[List[str]] = None,
+    sources_type: SourceTypes = SourceTypes.AUTO,
+    name: Optional[str] = None,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Looks for files, extracts their content, divides it
+    into paragraphs and sentences, calculates embeddings,
+    and insert these information to database.
+
+    Parameters
+    ----------
+    sources : List[str]
+        List of glob patterns to find matching files
+    preambles : Optional[List[str]]
+        List of preambles for scraped documents, one preamble per file.
+    sources_type : SourceTypes
+        Expected type of sources, used for choosing right parser function
+    name : Optional[str]
+        Name of the tag under which the given sources will be shared
+    config : Annotated[Config, config_option]
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when tag name is not valid
+    """
+    import tqdm
+
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+    db = Database(**config.get(Database), config=config)
+
+    if name:
+        from llm_document_analysis.website.backend import ServerWithWorker
+
+        try:
+            sources = ServerWithWorker.share(name, sources, Logger)
+        except ValueError:
+            raise typer.BadParameter(f'Tag name "{name}"')
+
+    if preambles is None:
+        preambles = []
+    # calculate embeddings and insert them
+    for source, preamble in tqdm.tqdm(
+        zip_longest(expand_patterns(sources), preambles)
+    ):
+        try:
+            doc_id = db.add_document(
+                DocumentInsertQueryDB(
+                    path=str(source),
+                    name=source.name,
+                    source_type=sources_type,
+                    tag=name or "",
+                    owner_id=LOCAL_ID,
+                )
+            )
+            db.add_chat_document(
+                ChatDocumentInsertQuery(
+                    doc_id=doc_id,
+                    chat_id=LOCAL_ID,
+                    added_by=LOCAL_ID,
+                    context=True,
+                )
+            )
+        except ParserException as error:
+            Logger.warning(error)
+        except DocumentAlreadyExistsError:
+            Logger.warning(f"Document already exists: {source}")
+        except ValueError as error:
+            Logger.warning(
+                "Could not add the document to the database "
+                f"{source}: {error}"
+            )
+
+
+@CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])
+def refresh(
+    sources: Optional[List[str]] = None,
+    sources_type: SourceTypes = SourceTypes.AUTO,
+    force: bool = False,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Refreshes the indicated documents: removes from the database
+    and scraps them again. If no source is indicated, the whole
+    database is refreshed.
+
+    Parameters
+    ----------
+    sources : Optional[List[str]]
+        List of glob patterns to find matching files
+    sources_type : SourceTypes
+        Expected type of sources, used for choosing right parser function
+    force: bool
+        Whether to update existing documents
+    config : Annotated[Config, config_option]
+        Configuration.
+    """
+    import tqdm
+
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+    db = Database(**config.get(Database), config=config)
+
+    fetched_entries = {
+        entry.path: entry for entry in db.get_user_document_entries(LOCAL_ID)
+    }
+    if sources:
+
+        def ensure(path: str) -> DocumentEntry:
+            if entry := fetched_entries.get(path):
+                return entry
+            raise DocumentNotFoundError(f"Could not find the document: {path}")
+
+        entries = map(ensure, sources)
+    else:
+        entries = fetched_entries.values()
+
+    for entry in tqdm.tqdm(entries):
+        assert entry.id
+        try:
+            db.refresh(entry.id, force)
+        except (ParserException, DocumentNotFoundError) as error:
+            Logger.warning(error)
+        except ValueError as error:
+            Logger.warning(
+                f"Could not refresh the document {entry.path}: {error}"
+            )
+
+
+@CLICommand([Encoder, Reranker, Retriever, Database, type(Logger)])
+def query(
+    question: Optional[str] = None,
+    n_results: int = 5,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Searches the database for the closest match to given sentence
+    and prints it.
+
+    Parameters
+    ----------
+    question : Optional[str]
+        String for whom the closest match will be found
+    n_results : int
+        Maximum number of found matches
+    config : Annotated[Config, config_option]
+        Configuration.
+    """
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+
+    if not question:
+        question = typer.prompt("What do you want to ask for?")
+
+    db = Database(**config.get(Database), config=config)
+
+    # look for similar entries
+    results, scores, _ = db.query(question, n_results, chat_id=LOCAL_ID)
+
+    for result, score in zip(results, scores):
+        print(f">>>>> {result.source} ({score}):\n\n{result.format()}", "\n")
+
+
+@CLICommand([type(Logger)])
+def clear_cache(
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Clears cached files.
+
+    Parameters
+    ----------
+    config : Annotated[Config, config_option]
+        Configuration.
+    """
+    from llm_document_analysis.utils.resource_manager import (
+        DocumentAnalysisResourceManager,
+    )
+
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+    files = DocumentAnalysisResourceManager().list_cached_files()
+    DocumentAnalysisResourceManager().clear_cache()
+    Logger.info(f"Deleted files: {files}")
+
+
+@CLICommand([ChatModel, type(Logger)], configurable=True)
+def llm(
+    llm_model_name: Annotated[
+        ModelNames, Recommended(ModelNames.MISTRAL)
+    ] = None,
+    question: Optional[str] = None,
+    instructions: Optional[str] = None,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Gives response to one question.
+
+    Uses only LLM without any additional context.
+
+    Parameters
+    ----------
+    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+        Name of the model
+    question : Optional[str]
+        Question to be asked
+    instructions : Optional[str]
+        Additional instruction included into prompt
+    config : Annotated[Config, config_option]
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when required option was not specified
+    """
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+    if llm_model_name is None:
+        raise typer.BadParameter("--llm-model-name is required")
+    if not question:
+        question = typer.prompt("What do you want to ask for?")
+    llm = init_model_from_config(llm_model_name.value, config)
+    llm.prepare_model()
+    response = llm.generate([question], instructions=instructions)
+    print("\nResponse:\n")
+    print(response[0])
+
+
+@CLICommand(
+    [Encoder, Reranker, Retriever, Database, ChatModel, type(Logger)],
+    configurable=True,
+)
+def chat(
+    llm_model_name: Annotated[
+        ModelNames, Recommended(ModelNames.MISTRAL)
+    ] = None,
+    questions: Optional[List[str]] = None,
+    with_history: bool = True,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Runs chat which uses LLM and additional context information
+    from database.
+
+    Parameters
+    ----------
+    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+        Name of the model
+    questions : Optional[List[str]]
+        Question to ask model and exit,
+        if None chat will wait until next question is provided
+    with_history : bool
+        Whether chat should include history of conversation
+    config : Annotated[Config, config_option]
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when required option was not specified
+    """
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+    if llm_model_name is None:
+        raise typer.BadParameter("--llm-model-name is required")
+
+    Logger.info("Preparing...")
+
+    llm = init_model_from_config(llm_model_name.value, config)
+    pprint(config._entries, expand_all=True)
+
+    db = Database(**config.get(Database), config=config)
+
+    session = Session(db=db, id=LOCAL_ID, user_id=LOCAL_ID)
+    chat = session.new_chat(
+        llm,
+        without_history=not with_history,
+        id=LOCAL_ID,
+    )
+    chat.start(db, questions)
+
+
+@CLICommand(
+    [
+        FileStore,
+        Encoder,
+        Reranker,
+        Retriever,
+        Database,
+        ChatModel,
+        Parser,
+        type(Logger),
+        Website,
+    ],
+    configurable=True,
+)
+def server(
+    llm_model_name: Annotated[
+        ModelNames, Recommended(ModelNames.MISTRAL)
+    ] = None,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Starts the LLM document analysis server.
+
+    Parameters
+    ----------
+    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+        Name of the model
+    config : Annotated[Config, config_option]
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when required option was not specified
+    """
+    from llm_document_analysis.website.backend import (
+        ServerWithWorker,
+        server_endpoints,
+    )
+    from llm_document_analysis.website.events import sio
+
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+
+    import logging
+
+    import socketio
+    from uvicorn import run
+
+    import llm_document_analysis.website.worker as worker
+    from llm_document_analysis.utils.logger import ServerEndpointFilter
+
+    if llm_model_name is None:
+        raise typer.BadParameter("--llm-model-name is required")
+
+    logging.getLogger("uvicorn.access").addFilter(
+        ServerEndpointFilter(endpoint="/system_state")
+    )
+    Logger.info("Starting server...")
+
+    config = Website.attach_web_config(config=config)
+    web_app = ServerWithWorker(
+        server_endpoints,
+        https=config.get(Website).get("https"),
+        llm_model_name=llm_model_name,
+        config=config,
+    )
+
+    worker.server_resources = config.get(Website).get("server_resources")
+    asgi_app = socketio.ASGIApp(sio, web_app)
+    run(
+        asgi_app,
+        host=config.get(Website).get("host"),
+        port=config.get(Website).get("port"),
+        log_level=logging._nameToLevel[
+            config.get(type(Logger)).get("verbosity", "WARN")
+        ],
+    )
+
+
+@CLICommand(
+    Configurable.supported(),
+    cli_configurables=True,
+    use_recommended=True,
+)
+def create_config(
+    path: Path = Path("llm-analysis.toml"),
+    config: Annotated[Config, skipped_option] = None,
+):
+    """
+    Creates TOML configuration file.
+
+    Parameters
+    ----------
+    path : Path
+        Path to the configuration
+    config : Annotated[Config, skipped_option]
+        Configuration.
+    """
+    content = Config.from_recommended().merge(config).generate_toml()
+    path.write_text(content)
+    Logger.info(f"Saved config in {path}")
+
+
+@CLICommand([type(Logger)])
+def show_document(
+    path: Path,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Prints parsed contents of the given document.
+
+    Parameters
+    ----------
+    path : Path
+        Path to the document
+    config : Annotated[Config, config_option]
+        Configuration.
+    """
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+
+    db = Database(**config.get(Database), config=config)
+    entries = db.get_user_document_entries(LOCAL_ID)
+
+    if entry := next(filter(lambda x: x.path == path, entries), None):
+        paragraphs = db.get_chat_document(chat_id=LOCAL_ID, doc_id=entry.id)
+        for paragraph in paragraphs:
+            print(" > ".join(paragraph.headings))
+            if entry.preamble is not None:
+                print("Preamble: ", entry.preamble)
+            print(paragraph.format())
+            print()
+    else:
+        Logger.warning(f"Document {path} does not exist")
+
+
+group, app = create_group_and_app(__name__)
+
+if __name__ == "__main__":
+    app()

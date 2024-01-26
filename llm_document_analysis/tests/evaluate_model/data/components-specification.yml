@@ -1,0 +1,28 @@
+components-specification:
+  - question: List all types of interfaces that CM4 Baseboard has
+    answer: ant-dual-camera, cm4-baseboard-dsi-adapter, cm4-baseboard-expansion, nfc, i2c, dsi, hdmi, i2c, m.2 key m, micro sd-card, power, rj45, spi, serial, usb-c, wire to board
+  - question: What is type of the interface "uart[4]" of CM4 Baseboard
+    answer: serial
+  - question: What is expansion connector does ADI MAX96724 GMSL Grabber use?
+    answer: Jetson Orin Baseboard expansion connector
+  - question: What devices does SJ-435107 extend?
+    answer: Audio jack 3.5 mm
+  - question: What categories does lfd2nx-40 belong to?
+    answer: FPGA/Lattice Semiconductor/Certus-NX/Certus-NX
+  - question: How much interfaces does GMSL camera system have?
+    answer: 20
+  - question: Provide description of the wsen_pduss sensor
+    answer: Wurth Elektronik WSEN-PDUS differential pressure sensor
+  - question: What does wsen_pdus sensor measure?
+    answer: Differential pressure
+  - question: What are properties of wsen_pdus sensor?
+    answer: address, sensor-type values
+  - question: What possible values does wsen_pdus sensor?
+    answer: 0, 1, 2, 3, 4
+components:
+  - category: Devices/ CM4 Baseboard
+  - category: Devices/Antmicro Generic ADI MAX96724 GMSL Grabber
+  - category: Devices/Analog Devices GMSL camera system
+  - name: CUI Devices SJ-435107
+  - category: Sensor/Pressure/wsen_pdus
+  - category: FPGA/Lattice Semiconductor/Certus-NX/Certus-NX lfd2nx-40

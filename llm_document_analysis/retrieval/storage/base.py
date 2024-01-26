@@ -1,0 +1,671 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module with abstract class definition for document storage wrappers.
+"""
+
+from abc import ABC, abstractmethod
+from typing import Iterable
+
+from llm_document_analysis.extract.formats import (
+    Paragraph,
+    SourcedParagraph,
+)
+from llm_document_analysis.retrieval.storage.entry import (
+    ChatDocumentEntry,
+    ChatDocumentInformation,
+    ChatDocumentInsertQuery,
+    ChatEntry,
+    ChatId,
+    DocId,
+    DocumentEntry,
+    DocumentInsertQueryWithHash,
+    ParagraphId,
+    UserId,
+)
+
+
+class Storage(ABC):
+    """
+    Abstract class representing document storage.
+    """
+
+    def __init__(self, location: str) -> None:
+        self.location = location
+
+    #############
+    # Documents #
+    #############
+
+    @abstractmethod
+    def add_document(self, query: DocumentInsertQueryWithHash) -> DocId:
+        """
+        Adds document to the storage.
+
+        Parameters
+        ----------
+        query : DocumentInsertQueryWithHash
+            Query with document information
+
+        Returns
+        -------
+        DocId
+            ID of the inserted document
+        """
+        ...
+
+    @abstractmethod
+    def remove_document(self, doc_id: DocId):
+        """
+        Removes document from the storage.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        """
+        ...
+
+    @abstractmethod
+    def share_document(self, doc_id: DocId, user_id: UserId):
+        """
+        Grants user access to a shared document.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        user_id : UserId
+            User ID
+        """
+        ...
+
+    @abstractmethod
+    def add_document_paragraphs(
+        self, hash: str, paragraphs: Iterable[Paragraph]
+    ):
+        """
+        Adds paragraphs to the storage that correspond to the given document
+        hash.
+
+        Parameters
+        ----------
+        hash : str
+            Hash of the document
+        paragraphs : Iterable[Paragraph]
+            Paragraphs to add
+        """
+        ...
+
+    @abstractmethod
+    def remove_document_paragraphs(self, hash: str):
+        """
+        Removes paragraphs that correspond to the given document hash.
+
+        Parameters
+        ----------
+        hash : str
+            Hash of the document
+        """
+        ...
+
+    @abstractmethod
+    def update_document_hash(self, hash: str, doc_id: DocId):
+        """
+        Updates hash of the document.
+
+        Parameters
+        ----------
+        hash : str
+            New hash
+        doc_id : DocId
+            Document to update
+        """
+        ...
+
+    @abstractmethod
+    def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
+        """
+        Retrieves document entry.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        DocumentEntry
+            Retrieved document entry
+        """
+        ...
+
+    @abstractmethod
+    def get_document_type_by_hash(self, hash: str) -> str:
+        """
+        Retrieves document source type.
+
+        The assumption is that there is no collision, especially with documents
+        with different source types.
+
+        Parameters
+        ----------
+        hash : str
+            Document hash
+
+        Returns
+        -------
+        str
+            Retrieved document source type
+        """
+        ...
+
+    @abstractmethod
+    def get_document_sentence_uuids_by_hash(self, hash: str) -> Iterable[str]:
+        """
+        Retrieves UUIDs of sentences that correspond to a given document hash.
+
+        Parameters
+        ----------
+        hash : str
+            Document hash
+
+        Returns
+        -------
+        Iterable[str]
+            UUIDs of the retrieved sentences
+        """
+        ...
+
+    @abstractmethod
+    def contains_document_hash(self, hash: str) -> bool:
+        """
+        Checks whether the document hash is in the storage.
+
+        Parameters
+        ----------
+        hash : str
+            Document hash
+
+        Returns
+        -------
+        bool
+            True if hash is in the storage
+        """
+        ...
+
+    @abstractmethod
+    def contains_document(self, doc_id: DocId) -> bool:
+        """
+        Checks whether the document is in the storage.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        bool
+            True if document is in the storage
+        """
+        ...
+
+    #########
+    # Users #
+    #########
+
+    @abstractmethod
+    def add_user(self, user_id: UserId):
+        """
+        Adds user to the storage.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+        """
+        ...
+
+    @abstractmethod
+    def remove_user(self, user_id: UserId):
+        """
+        Removes user from the storage.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+        """
+        ...
+
+    @abstractmethod
+    def get_user_document_entries(
+        self, user_id: UserId
+    ) -> Iterable[DocumentEntry]:
+        """
+        Retrieves document entries of a given user.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+
+        Returns
+        -------
+        Iterable[DocumentEntry]
+            Retrieved document entries
+        """
+        ...
+
+    @abstractmethod
+    def get_user_tags(self, user_id: UserId) -> Iterable[str]:
+        """
+        Retrieves document tags of a given user.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved document tags
+        """
+        ...
+
+    @abstractmethod
+    def contains_user(self, user_id: UserId) -> bool:
+        """
+        Checks whether the user is in the storage.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+
+        Returns
+        -------
+        bool
+            True if the user is in the storage
+        """
+        ...
+
+    #########
+    # Chats #
+    #########
+
+    @abstractmethod
+    def add_chat(self, chat_id: ChatId, user_id: UserId):
+        """
+        Adds chat to the storage.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        user_id : UserId
+            ID of the user that created chat
+        """
+        ...
+
+    @abstractmethod
+    def remove_chat(self, chat_id: ChatId):
+        """
+        Removes chat from the storage.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        """
+        ...
+
+    @abstractmethod
+    def join_chat(self, chat_id: ChatId, user_id: UserId):
+        """
+        Adds user to an already existing chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        user_id : UserId
+            ID of the user joining the chat
+        """
+        ...
+
+    @abstractmethod
+    def add_chat_document(self, chat_query: ChatDocumentInsertQuery):
+        """
+        Adds document to the chat.
+
+        Parameters
+        ----------
+        chat_query : ChatDocumentInsertQuery
+            Entry to insert
+        """
+        ...
+
+    @abstractmethod
+    def remove_chat_document(self, chat_id: ChatId, doc_id: DocId):
+        """
+        Remove document from the chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        ...
+
+    @abstractmethod
+    def add_chat_context_document(self, chat_id: ChatId, doc_id: DocId):
+        """
+        Add chat document to the context.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        ...
+
+    @abstractmethod
+    def remove_chat_context_document(self, chat_id: ChatId, doc_id: DocId):
+        """
+        Removes chat document from the context.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+        """
+        ...
+
+    @abstractmethod
+    def add_history_entry(
+        self,
+        chat_id: ChatId,
+        user_id: UserId,
+        response: str,
+        prompt: str,
+        summary: str,
+    ) -> int:
+        """
+        Save a chat history entry to the database.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        user_id : UserId
+            ID of the user providing the prompt
+        response : str
+            Response generated by LLM
+        prompt : str
+            Question asked by user
+        summary : str
+            Summarized chat history added as prompt context
+
+        Returns
+        -------
+        int
+            History entry ID
+        """
+        ...
+
+    @abstractmethod
+    def add_paragraph_entry(self, history_entry_id: int, paragraph_id: int):
+        """
+        Associate a paragraph with a history entry.
+
+        Parameters
+        ----------
+        history_entry_id : int
+            ID of the history entry
+        paragraph_id : int
+            ID of the paragraph
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_entry(self, chat_id: ChatId) -> ChatEntry:
+        """
+        Retrieve chat entry.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        ChatEntry
+            Retrieved chat entry
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_document_entry(
+        self, chat_id: ChatId, doc_id: DocId
+    ) -> ChatDocumentEntry:
+        """
+        Retrieve chat document entry by document ID.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        ChatDocumentEntry
+            Retrieved chat document entry
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_documents_information(
+        self, chat_id: ChatId
+    ) -> Iterable[ChatDocumentInformation]:
+        """
+        Retrieves information about chat documents.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[ChatDocumentInformation]
+            Retrieved chat document entries
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_context(self, chat_id: ChatId) -> Iterable[str]:
+        """
+        Retrieves UUIDs of document sentences that are in the context of the
+        chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved sentence UUIDs
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_paragraph(
+        self, paragraph_id: ParagraphId, chat_id: ChatId
+    ) -> SourcedParagraph:
+        """
+        Retrieves paragraph from the chat.
+
+        Parameters
+        ----------
+        paragraph_id : ParagraphId
+            Paragraph ID
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        SourcedParagraph
+            Retrieved paragraph
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_unique_paragraphs(
+        self, sentence_ids: Iterable[str], chat_id: ChatId
+    ) -> Iterable[tuple[int, SourcedParagraph]]:
+        """
+        Returns unique paragraphs that are associated with the given sentences.
+
+        Parameters
+        ----------
+        sentence_ids : Iterable[str]
+            UUIDs of the sentences
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[tuple[int, SourcedParagraph]]
+            Retrieved paragraphs and their IDs
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_unique_sentences(
+        self,
+        sentence_ids: Iterable[str],
+        chat_id: ChatId,
+        before: int = 0,
+        after: int = 0,
+    ) -> Iterable[tuple[int, SourcedParagraph]]:
+        """
+        Returns unique sentences wrapped in a paragraph object.
+
+        Surrounding sentences can belong to different paragraphs.
+
+        Parameters
+        ----------
+        sentence_ids : Iterable[str]
+            UUIDs of the sentences
+        chat_id : ChatId
+            Chat ID
+        before : int
+            Number of sentences before the selected one to fetch
+        after : int
+            Number of sentences after the selected one to fetch
+
+        Returns
+        -------
+        Iterable[tuple[int, SourcedParagraph]]
+            Retrieved paragraphs and their IDs
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_unique_sentences_from_paragraph(
+        self,
+        sentence_ids: Iterable[str],
+        chat_id: ChatId,
+        before: int = 0,
+        after: int = 0,
+    ) -> Iterable[tuple[int, SourcedParagraph]]:
+        """
+        Retrieves unique sentences wrapped in a paragraph object.
+        Surrounding sentences have to belong to the same paragraph.
+
+        Parameters
+        ----------
+        sentence_ids : Iterable[str]
+            UUIDs of the sentences
+        chat_id : ChatId
+            Chat ID
+        before : int
+            Number of sentences before the selected one to fetch
+        after : int
+            Number of sentences after the selected one to fetch
+
+        Returns
+        -------
+        Iterable[tuple[int, SourcedParagraph]]
+            Retrieved paragraphs and their IDs
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_tags(self, chat_id: ChatId) -> Iterable[str]:
+        """
+        Retrieves document chat tags.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved document tags
+        """
+        ...
+
+    @abstractmethod
+    def contains_chat(self, chat_id: ChatId) -> bool:
+        """
+        Checks whether the storage contains a chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        bool
+            True if chat is in the storage
+        """
+        ...
+
+    @abstractmethod
+    def contains_chat_document(self, chat_id: ChatId, doc_id: DocId) -> bool:
+        """
+        Checks whether the chat contains a document.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        bool
+            True if document is in the chat
+        """
+        ...

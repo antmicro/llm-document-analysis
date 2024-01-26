@@ -1,0 +1,46 @@
+[database]
+location = "db"
+
+[logger]
+verbosity = "INFO"
+
+[parsers.pdf]
+model_dir = "./dit-b_mrcnn-publaynet"
+
+[llm]
+
+[llm.vllm]
+gpu_memory_utilization = 0.8
+
+[llm.vllm.mistral]
+model_path = "./Mistral-7B-Instruct-v0.2"
+
+[llm.vllm.llama]
+model_path = "./Meta-Llama-3.1-8B-Instruct"
+
+[llm.vllm.smollm]
+model_path = "./SmolLM-135M-Instruct"
+
+[llm.transformers.smollm]
+model_path = "./SmolLM-135M-Instruct"
+
+[llm.llamacpp.mistral]
+model_path = ["TheBloke/Mistral-7B-Instruct-v0.1-GGUF", "mistral-7b-instruct-v0.1.Q4_K_M.gguf"]
+
+[llm.llamacpp.deepseek]
+model_path = ["TheBloke/deepseek-llm-7B-chat-GGUF", "deepseek-llm-7b-chat.Q4_K_M.gguf"]
+
+[llm.llamacpp.tinyllama]
+model_path = ["TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF", "tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"]
+
+[llm.llamacpp.llama]
+model_path = ["bartowski/Llama-3.2-1B-Instruct-GGUF", "Llama-3.2-1B-Instruct-Q4_K_M.gguf"]
+
+[llm.debug]
+model_path = "/dev/null"
+
+[encoder.bge_m3]
+name_or_path = "BAAI/bge-m3"
+
+[reranker.cross_encoder]
+name_or_path = "cross-encoder/ms-marco-MiniLM-L-12-v2"

@@ -1,0 +1,1321 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module with worker process and mechanisms for server-worker communication.
+"""
+import logging
+import sys
+import typing
+from asyncio import Future, get_event_loop
+from datetime import datetime
+from enum import Enum, auto
+from itertools import chain
+from pathlib import Path
+from queue import Empty
+from threading import Thread
+from time import sleep, time
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    Self,
+    Tuple,
+    TypeVar,
+)
+from uuid import uuid4
+
+from torch.multiprocessing import Manager
+
+from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.chat.llms.model_registry import get_model
+from llm_document_analysis.config import Config
+from llm_document_analysis.extract.formats import ParserException
+from llm_document_analysis.retrieval.storage.entry import (
+    ChatId,
+    DocId,
+)
+from llm_document_analysis.retrieval.storage.exception import (
+    DocumentAlreadyExistsError,
+    DocumentAlreadyInContextError,
+    DocumentAlreadyNotInContextError,
+    DocumentNotFoundError,
+)
+from llm_document_analysis.server.manager import SessionManager
+from llm_document_analysis.utils.global_types import SourceTypes
+from llm_document_analysis.website.message_types import (
+    ChatDescription,
+    ClientStatusCode,
+    FileAction,
+    FileActionCode,
+    ManageChatDocs,
+    ManageUserDocs,
+    NewFileDescription,
+    ResponseChatDocumentInfo,
+    ResponseFileActions,
+    ResponseHistoryEntry,
+    ResponseItem,
+    ResponseOptions,
+    SystemMessageType,
+)
+from llm_document_analysis.website.sessions import Sessions
+
+if typing.TYPE_CHECKING:
+    from torch.multiprocessing import Queue
+
+# Process that executes tasks one by one in a queue
+WORKER_PROC = None
+
+# Queue for putting tasks from the main to a worker process
+SUBPROC_INPUT_Q = None
+
+# Queue for retrieving the results from the worker process
+SUBPROC_OUTPUT_Q = None
+
+# Thread for settings results of the futures
+BACKGROUND_TH = None
+THREAD_RUNNING = True
+
+# UUID-Future mapping for async task completion handling
+FUTURE_RESULTS: Dict[str, Future] = {}
+
+# Dictionary for having a shared str between the main process and the worker
+mp_manager = Manager()
+SHARED_DICT = mp_manager.dict()
+
+# UUID of the task that is currently being executed by the worker process
+SHARED_DICT["current_uuid"] = ""
+
+# Path to the directory for storing uploaded files
+server_resources = Path("./server_resources")
+
+# Amount of seconds between two server errors for the latter to be
+# handled. If time does not exceed the given interval, the server
+# stops
+ERROR_COOLDOWN = None
+
+# Chat session manager
+manager = SessionManager()
+
+
+def get_subproc_input_q():
+    """Initializes and returns SUBPROC_INPUT_Q."""
+    from torch.multiprocessing import Queue
+
+    global SUBPROC_INPUT_Q
+    if SUBPROC_INPUT_Q is None:
+        SUBPROC_INPUT_Q = Queue()
+
+    return SUBPROC_INPUT_Q
+
+
+class TaskType(Enum):
+    """
+    Type of the worker tasks.
+    """
+
+    # Generate response to the prompt
+    PROMPT = auto()
+    # Cleanup expired sessions
+    CLEANUP = auto()
+    # Set up session manager
+    SETUP = auto()
+    # Set up new session
+    NEW_SESSION = auto()
+
+    ########
+    # Chat #
+    ########
+    # Set up new chat
+    NEW_CHAT = auto()
+    # Remove chat
+    REMOVE_CHAT = auto()
+    # Request information about files
+    CHAT_DOCUMENTS_INFO = auto()
+    # Request provided tags
+    TAG_OPTIONS = auto()
+
+    #########################
+    # Manage chat documents #
+    #########################
+    # Add documents
+    ADD_CHAT_DOCS = auto()
+    # Load documents
+    LOAD_CHAT_DOCS = auto()
+    # Unload documents
+    UNLOAD_CHAT_DOCS = auto()
+    # Remove files
+    REMOVE_CHAT_DOCS = auto()
+
+    ################
+    # Manage user #
+    ################
+    # Add documents
+    ADD_USER_DOCS = auto()
+    # Refresh files
+    REFRESH_USER_DOCS = auto()
+    # Remove files
+    REMOVE_USER_DOCS = auto()
+
+    # Send exception trace
+    EXCEPTION = auto()
+    # Reload the model
+    RELOAD = auto()
+
+
+WorkerFuncArgs = (
+    list[str]
+    | ChatId
+    | tuple[list[DocId], ChatId]
+    | tuple[list[NewFileDescription], ChatId | None]
+    | tuple[str, Config]
+    | tuple[ChatId, list[str]]
+    | (str | None)
+    | ManageChatDocs
+    | ManageUserDocs
+    | Exception
+    | None
+)
+WorkerFunc = Callable[
+    [str | None, WorkerFuncArgs, logging.Logger], ResponseItem | None
+]
+MAP_TYPE_FUNCTION: dict[TaskType, WorkerFunc] = {}
+
+# Single document
+ManageChatDocArgs = tuple[DocId, ChatId]
+ManageUserDocArgs = DocId
+
+# Multiple documents
+ManageChatDocsArgs = ManageChatDocs
+ManageUserDocsArgs = ManageUserDocs
+
+# Manage tasks
+T = TypeVar("T", bound=(ManageChatDocArgs | ManageUserDocArgs))
+ManageDocTask = Callable[[str, T, logging.Logger], FileActionCode]
+T_b = TypeVar("T_b", bound=(ManageChatDocsArgs | ManageUserDocsArgs))
+ManageDocsTask = Callable[[str, T_b, logging.Logger], ResponseFileActions]
+
+
+class RecoverableException(Exception):
+    """Exception indicating theat the server is trying to recover."""
+
+    ...
+
+
+class FatalException(Exception):
+    """Exception that can't be resolved by a server."""
+
+    ...
+
+
+class ExceptionHandler:
+    """Exception handler for critical server errors."""
+
+    _handlers: list[type[Self]] = []
+    _last_failure = None
+
+    def __init_subclass__(cls):
+        """Regiesters handlers."""
+        super().__init_subclass__()
+        cls._handlers.append(cls)
+
+    @classmethod
+    def dispatch(cls, ex: Exception) -> type[Self] | None:
+        """
+        Returns first exception handler that supports the given exception.
+
+        Parameters
+        ----------
+        ex : Exception
+            Exception to handle
+
+        Returns
+        -------
+        type[Self] | None
+            Handler that supports exception. Returned if none of the handlers
+            support the given exception
+        """
+        if isinstance(ex, RecoverableException):
+            ex = ex.args[0]
+        for handler in cls._handlers:
+            if handler.supports(ex):
+                return handler
+
+    @classmethod
+    def supports(cls, ex: Exception) -> bool:
+        """
+        Verifies whether the given exception is supported.
+
+        Parameters
+        ----------
+        ex : Exception
+            Exception to verify
+
+        Returns
+        -------
+        bool
+            True if the exception is supported
+
+        """
+        ...
+
+    @classmethod
+    def fallback(cls) -> TaskType:
+        """
+        Type of the worker task that would be used as a fallback.
+
+        Returns
+        -------
+        TaskType
+            Type of the task
+        """
+        ...
+
+    @classmethod
+    def client_status_code(cls) -> ClientStatusCode | None:
+        """
+        Status code for broadcasting changed status.
+
+        Returns
+        -------
+        ClientStatusCode | None
+            Status code to broadcast
+        """
+        ...
+
+    @classmethod
+    def message(cls) -> str:
+        """
+        Message to be sent to the clients which wait in the queue.
+
+        Returns
+        -------
+        str
+            Content of the message
+        """
+        ...
+
+    @classmethod
+    def worker_handle(cls, ex: Exception, logger: logging.Logger):
+        """
+        Function to be called right after the worker encounters supported
+        exception.
+
+        Parameters
+        ----------
+        ex : Exception
+            Exception to be handled
+        logger : logging.Logger
+            Object creating logs
+        """
+        ...
+
+    @classmethod
+    async def backend_handle(
+        cls,
+        ex: RecoverableException,
+        sessions: Sessions,
+        logger: logging.Logger,
+    ):
+        """
+        Function to be called after the backend receives the exception from
+        the worker.
+
+        Broadcasts status, if defined, and requests fallback worker task.
+
+        Parameters
+        ----------
+        ex : RecoverableException
+            Exception to handle
+        sessions : Sessions
+            Sessions for status updates
+        logger : logging.Logger
+            Object creating logs
+
+        Raises
+        ------
+        FatalException
+            Raised when error happened too soon after the previous one
+            or when the error occurs during the recovery
+        """
+        if cls._last_failure:
+            if time() - cls._last_failure < ERROR_COOLDOWN:
+                raise FatalException(
+                    "Unacceptable time interval between fatal "
+                    f"errors: {ex}.\nLast error: "
+                    f"{datetime.fromtimestamp(cls._last_failure)}"
+                )
+        cls._last_failure = time()
+
+        if code := cls.client_status_code():
+            sessions.set_default_status(code)
+            sessions.broadcast()
+
+        logger.warn(f"Encountered error {ex}, retrying")
+
+        try:
+            await add_request(cls.fallback(), None, None)[0]
+        except Exception as ex:
+            raise FatalException(f"Couldn't recover after fatal error: {ex}")
+
+        if code := cls.client_status_code():
+            sessions.set_default_status(ClientStatusCode.CONNECTED)
+            sessions.broadcast(predicate=lambda x: x.status == code)
+
+
+class OOMHandler(ExceptionHandler):
+    """Handler for OutOfMemory exceptions."""
+
+    @classmethod
+    def supports(cls, ex: Exception):
+        return type(ex).__name__ == "OutOfMemoryError"
+
+    @classmethod
+    def worker_handle(cls, ex: Exception, logger: logging.Logger):
+        logger.warn(f"Clearing queue with exception: {ex}")
+        clear_queue(ex)
+        logger.warn("Cleared the input queue.")
+
+    @classmethod
+    def message(cls) -> str:
+        return (
+            "Something went wrong, the model is being reloaded. "
+            "Please, try again."
+        )
+
+    @classmethod
+    def fallback(cls) -> TaskType:
+        return TaskType.RELOAD
+
+    @classmethod
+    def client_status_code(cls):
+        return ClientStatusCode.RELOADING
+
+
+def worker_task(type_: TaskType) -> Callable:
+    """
+    Decorator associating function with TaskType.
+
+    Cannot be used twice for the same TaskType.
+
+    Parameters
+    ----------
+    type_ : TaskType
+        Task type to register the function.
+
+    Returns
+    -------
+    Callable
+        Decorator function
+    """
+
+    def _decorator(func: WorkerFunc):
+        assert (
+            type_ not in MAP_TYPE_FUNCTION
+        ), "Cannot register more than one function per task type"
+        MAP_TYPE_FUNCTION[type_] = func
+        return func
+
+    return _decorator
+
+
+@worker_task(TaskType.NEW_SESSION)
+def register_new_session(
+    session_id: str, _content: Any, logger: logging.Logger
+):
+    """
+    Registers a client session.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    _content : Any
+        Redundant parameter to match required signature
+    logger : logging.Logger
+        Object creating logs
+    """
+    manager.new_session(
+        id=session_id,
+        user_id=session_id,  # TODO (achmutov): Use actual user ID
+    )
+
+
+@worker_task(TaskType.NEW_CHAT)
+def new_chat(
+    session_id: str, _content: Any, logger: logging.Logger
+) -> ChatDescription:
+    """
+    Creates a chat.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    _content : Any
+        Redundant parameter to match required signature
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ChatDescription
+        Description of a newly added chat
+    """
+    logger.debug(f"{session_id}: Creating new chat")
+    return ChatDescription(
+        type=SystemMessageType.INFO,
+        message="",
+        id=manager.new_chat(session_id).id,
+    )
+
+
+@worker_task(TaskType.REMOVE_CHAT)
+def remove_chat(session_id: str, chat_id: ChatId, logger: logging.Logger):
+    """
+    Removes the chat.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    chat_id : ChatId
+        ID of the chat to remove
+    logger : logging.Logger
+        Object creating logs
+    """
+    logger.debug(f'{session_id}: Leaving "{chat_id}" chat')
+    manager.remove_chat(session_id, chat_id)
+
+
+@worker_task(TaskType.PROMPT)
+def generate_prompt(
+    session_id: str, content: tuple[ChatId, list[str]], logger: logging.Logger
+) -> ResponseHistoryEntry:
+    """
+    Generates response to the prompt.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content: tuple[ChatId, list[str]]
+        Prompt and ID of the chat to which the response should be added
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseHistoryEntry
+        Generated history entry
+    """
+    from rich.console import Console
+
+    prompt_str = " ".join(content[1])
+    logger.debug(f"Processing prompt: {prompt_str}")
+
+    console = Console()
+    with console.status("Generating response\n"):
+        history_entry = manager.request(session_id, content[0], prompt_str)
+
+    return ResponseHistoryEntry.from_history_entry(
+        message=history_entry.format_str(),
+        history_entry=history_entry,
+    )
+
+
+def manage_chat_task(
+    log_prefix: str
+) -> Callable[
+    [ManageDocTask[ManageChatDocArgs]], ManageDocsTask[ManageChatDocsArgs]
+]:
+    """
+    Creates task for managing multiple chat documents from a function that
+    handles a single chat document.
+
+    Parameters
+    ----------
+    log_prefix : str
+        Name of the task in logs
+
+    Returns
+    -------
+    Callable[[ManageDocTask[ManageChatDocArgs]], ManageDocsTask[ManageChatDocsArgs]]
+        Wrapper function for a task
+    """  # noqa: E501
+
+    def transform(arg: ManageChatDocsArgs) -> Iterable[ManageChatDocArgs]:
+        return [(id, arg.chat_id) for id in arg.document_ids]
+
+    return _manage_task("Chat " + log_prefix, transform=transform)
+
+
+def manage_user_task(
+    log_prefix: str
+) -> Callable[
+    [ManageDocTask[ManageUserDocArgs]], ManageDocsTask[ManageUserDocsArgs]
+]:
+    """
+    Creates task for managing multiple user documents from a function that
+    handles a single user document.
+
+    Parameters
+    ----------
+    log_prefix : str
+        Name of the task in logs
+
+    Returns
+    -------
+    Callable[[ManageDocTask[ManageUserDocArgs]], ManageDocsTask[ManageUserDocsArgs]]
+        Wrapper function for a task
+    """  # noqa: E501
+
+    def transform(arg: ManageUserDocsArgs) -> Iterable[ManageUserDocArgs]:
+        return arg.document_ids
+
+    return _manage_task("User " + log_prefix, transform=transform)
+
+
+def _manage_task(
+    log_prefix: str, transform: Callable[[T_b], Iterable[T]]
+) -> Callable[[ManageDocTask[T]], ManageDocsTask[T_b]]:
+    """
+    Decorator for managing tasks.
+
+    Parameters
+    ----------
+    log_prefix : str
+        Name of the concrete manage task
+    transform : Callable[[T_b], Iterable[T]]
+        Function that transforms multiple documents task argument into single
+        document task argument
+
+    Returns
+    -------
+    Callable[[ManageDocTask[T]], ManageDocsTask[T_b]]
+        Wrapper function for a task
+    """
+
+    def _inner_func(func: ManageDocTask[T]) -> ManageDocsTask[T_b]:
+        def _wrapper(
+            session_id: str,
+            content: T_b,
+            logger: logging.Logger,
+        ) -> ResponseFileActions:
+            results = []
+            logger.info(f"{log_prefix} documents: {content.document_ids}")
+            for doc_id, x in zip(content.document_ids, transform(content)):
+                try:
+                    document_entry = manager.get_document_entry(
+                        session_id, doc_id
+                    )
+                    code = func(session_id, x, logger)
+                    name = document_entry.name
+                    tag = document_entry.tag
+                except DocumentNotFoundError:
+                    code = FileActionCode.NO_SUCH_FILE
+                    name = "undefined"
+                    tag = ""
+                results.append(
+                    FileAction(doc_id=doc_id, name=name, tag=tag, code=code)
+                )
+            return ResponseFileActions(file_actions=results)
+
+        return _wrapper
+
+    return _inner_func
+
+
+#########################
+# Manage user documents #
+#########################
+
+
+@worker_task(TaskType.ADD_USER_DOCS)
+def add_user_docs(
+    session_id: str,
+    content: tuple[list[NewFileDescription], ChatId | None],
+    logger: logging.Logger,
+) -> ResponseFileActions:
+    """
+    Processes the context files.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : tuple[list[NewFileDescription], ChatId | None]
+        List of file descriptions. If chat ID is also specified,
+        files will automatically be added to the chat
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseFileActions
+        Response information
+
+    Raises
+    ------
+    OutOfMemoryError
+        Raised when out of memory occurs. Files that were parsed normally stay
+        in the database
+    """
+    import tqdm
+    from torch.cuda import OutOfMemoryError
+
+    file_items, chat_id = content
+    logger.info(
+        "Received files "
+        f"{[(f.name, f.tag, f.file_type, f.preamble) for f in file_items]}"
+    )
+
+    results = []
+    to_results = FileAction.from_file_description
+
+    for file_item in tqdm.tqdm(file_items):
+        doc_id = None
+
+        # Get source type
+        if file_item.file_type not in SourceTypes.__members__.values():
+            results.append(
+                to_results(file_item, doc_id, FileActionCode.BAD_TYPE)
+            )
+            continue
+        source_type = SourceTypes(file_item.file_type)
+
+        try:
+            doc_id = manager.add_to_database(
+                id=session_id,
+                path=str(file_item.path),
+                source_type=source_type,
+                tag=file_item.tag,
+                name=file_item.name,
+                preamble=file_item.preamble,
+            )
+            if chat_id:
+                manager.add_to_chat(session_id, chat_id, doc_id)
+            file_code = FileActionCode.LOADED
+        except DocumentAlreadyExistsError:
+            doc_id = manager.get_document_id(
+                id=session_id,
+                path=str(file_item.path),
+                source_type=source_type,
+                tag=file_item.tag,
+                name=file_item.name,
+            )
+            if chat_id:
+                manager.add_to_chat(session_id, chat_id, doc_id)
+            file_code = FileActionCode.LOADED
+        except ParserException as error:
+            logger.warning(error)
+            file_code = FileActionCode.FAILED_PARSE
+        except ValueError as error:
+            logger.warning(error)
+            file_code = FileActionCode.FAILED_DATABASE
+        except OutOfMemoryError as error:
+            logger.error(error)
+            raise error
+        results.append(to_results(file_item, doc_id, file_code))
+
+    return ResponseFileActions(file_actions=results)
+
+
+@worker_task(TaskType.REFRESH_USER_DOCS)
+@manage_user_task("Refresh")
+def refresh_user_docs(
+    session_id: str,
+    doc_id: ManageUserDocArgs,
+    logger: logging.Logger,
+) -> FileActionCode:
+    """
+    Refreshes document content.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    doc_id : ManageUserDocArgs
+        Content of the task
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    try:
+        manager.refresh(session_id, doc_id)
+        code = FileActionCode.REFRESHED
+    except ParserException:
+        code = FileActionCode.FAILED_PARSE
+    return code
+
+
+@worker_task(TaskType.REMOVE_USER_DOCS)
+@manage_user_task("Remove")
+def remove_user_docs(
+    session_id: str,
+    doc_id: ManageUserDocArgs,
+    logger: logging.Logger,
+) -> FileActionCode:
+    """
+    Removes user document from the server.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    doc_id : ManageUserDocArgs
+        Content of the task
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    # TODO (achmutov): Implement user document removal
+    # We should tackle somehow links from `chatDocuments` table
+    return FileActionCode.FAILED_DATABASE
+
+
+#########################
+# Manage chat documents #
+#########################
+
+
+@worker_task(TaskType.ADD_CHAT_DOCS)
+@manage_chat_task("Remove")
+def add_chat_docs(
+    session_id: str,
+    content: ManageChatDocArgs,
+    logger: logging.Logger,
+) -> FileActionCode:
+    """
+    Removes a document from the server.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : ManageChatDocArgs
+        Content of the task
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    doc_id, chat_id = content
+    manager.add_to_chat(session_id, chat_id, doc_id)
+    return FileActionCode.ADDED
+
+
+@worker_task(TaskType.REMOVE_CHAT_DOCS)
+@manage_chat_task("Remove")
+def remove_chat_docs(
+    session_id: str,
+    content: ManageChatDocArgs,
+    logger: logging.Logger,
+) -> FileActionCode:
+    """
+    Removes a document from the server.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : ManageChatDocArgs
+        Content of the task
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    doc_id, chat_id = content
+    manager.remove_from_chat(session_id, chat_id, doc_id)
+    return FileActionCode.REMOVED
+
+
+@worker_task(TaskType.LOAD_CHAT_DOCS)
+@manage_chat_task("Load")
+def load_chat_docs(
+    session_id: str,
+    content: ManageChatDocArgs,
+    logger: logging.Logger,
+) -> FileActionCode:
+    """
+    Loads a document to the context.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : ManageChatDocArgs
+        Content of the task
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    doc_id, chat_id = content
+    try:
+        manager.add_to_context(session_id, chat_id, doc_id)
+        code = FileActionCode.LOADED
+    except DocumentAlreadyInContextError:
+        code = FileActionCode.ALREADY_IN_CONTEXT
+    return code
+
+
+@worker_task(TaskType.UNLOAD_CHAT_DOCS)
+@manage_chat_task("Unload")
+def unload_chat_docs(
+    session_id: str,
+    content: ManageChatDocArgs,
+    logger: logging.Logger,
+) -> FileActionCode:
+    """
+    Unloads a document from the context.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : ManageChatDocArgs
+        Content of the task
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    doc_id, chat_id = content
+    try:
+        manager.remove_from_context(session_id, chat_id, doc_id)
+        code = FileActionCode.UNLOADED
+    except DocumentAlreadyNotInContextError:
+        code = FileActionCode.ALREADY_NOT_IN_CONTEXT
+    except ValueError:
+        code = FileActionCode.FAILED_CONTEXT
+    return code
+
+
+@worker_task(TaskType.CHAT_DOCUMENTS_INFO)
+def chat_documents_info(
+    session_id: str, chat_id: ChatId, logger: logging.Logger
+) -> list[ResponseChatDocumentInfo]:
+    """
+    Collects information about chat documents.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    chat_id : ChatId
+        Chat Id
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    list[ResponseChatDocumentInfo]
+        Response with chat documents information
+    """
+    document_infos = [
+        ResponseChatDocumentInfo(
+            doc_id=doc_info.document.id,
+            name=doc_info.document.name,
+            tag=doc_info.document.tag,
+            context=doc_info.chat.context,
+        )
+        for doc_info in manager.get_chat_document_entries(session_id, chat_id)
+    ]
+
+    msg = [(d.name, d.tag, d.context) for d in document_infos]
+    logger.info(f"Document information requested: {msg}")
+    return document_infos
+
+
+@worker_task(TaskType.TAG_OPTIONS)
+def compose_tag_options(
+    session_id: str, chat_id: ChatId, logger: logging.Logger
+) -> ResponseOptions:
+    """
+    Collects information about files of a client.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    chat_id : ChatId
+        Chat Id
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseOptions
+        Response with a list of used tags
+    """
+    options = chain(
+        manager.get_user_tags(session_id),
+        manager.get_chat_tags(session_id, chat_id),
+    )
+    return ResponseOptions(
+        type=SystemMessageType.INFO,
+        message="",
+        options=list(options),
+    )
+
+
+@worker_task(TaskType.CLEANUP)
+def cleanup_expired_sessions(
+    _session_id: None, expired_sessions: list[str], logger: logging.Logger
+) -> None:
+    """
+    Cleans up after expired sessions.
+
+    Parameters
+    ----------
+    _session_id : None
+        ID of the session
+    expired_sessions : list[str]
+        List with IDs of expired sessions
+    logger : logging.Logger
+        Object creating logs
+    """
+    logger.info(f"Old sessions: {expired_sessions}")
+    sleep(1)  # TODO: cleanup sessions
+    return
+
+
+@worker_task(TaskType.SETUP)
+def setup(
+    _session_id: None,
+    llm_parameters: tuple[str, Config],
+    logger: logging.Logger,
+) -> ResponseItem:
+    """
+    Sets up session management.
+
+    Parameters
+    ----------
+    _session_id : None
+        ID of the session
+    llm_parameters: tuple[str, Config]
+        List with parameters used to set up LLM
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseItem
+        Response with the result of the setup
+    """
+    from rich.console import Console
+    from rich.pretty import pprint
+
+    llm_model_name, config = llm_parameters
+    logger.info(f"Model name: {llm_model_name}")
+    logger.info("Config:")
+
+    # Get entries with no empty values and unused models
+    entries = config._entries
+    model = get_model(llm_model_name)
+    entries = {
+        key: value
+        for key, value in entries.items()
+        if value
+        and not (issubclass(key, ChatModel) and not issubclass(model, key))
+    }
+
+    # Pretty print used config
+    pprint(entries, expand_all=True)
+
+    console = Console()
+    with console.status("Preparing environment\n"):
+        manager.prepare_model(
+            llm_model_name,
+            config,
+        )
+
+    logger.info("Model is prepared.")
+
+    return ResponseItem(
+        type=SystemMessageType.INFO,
+        message="Loaded model and database",
+    )
+
+
+@worker_task(TaskType.EXCEPTION)
+def exception(
+    session_id: str, exception_data: list[str], logger: logging.Logger
+) -> None:
+    """
+    Sets up session management.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    exception_data: list[str]
+        List with exception description and stack trace
+    logger : logging.Logger
+        Object creating logs
+    """
+    manager.save_exception(session_id, exception_data[0], exception_data[1])
+
+
+@worker_task(TaskType.RELOAD)
+def reload(_session_id: None, _content: None, logger: logging.Logger):
+    """
+    Reloads the model.
+
+    Parameters
+    ----------
+    _session_id : None
+        ID of the session
+    _content : None
+        Redundant parameter to match required signature
+    logger : logging.Logger
+        Object creating logs
+    """
+    logger.warn("Reloading the model.")
+    manager.reload()
+    logger.warn("Model is reloaded.")
+
+
+def clear_queue(ex: Exception) -> None:
+    """
+    Clears the input queue and for each result sets indicated exception.
+
+    Parameters
+    ----------
+    ex : Exception
+        Exception to be broadcasted
+    """
+    SHARED_DICT["current_uuid"] = None
+    while True:
+        try:
+            inp = SUBPROC_INPUT_Q.get(block=False)
+        except (Empty, ValueError, KeyboardInterrupt):
+            break
+
+        SUBPROC_OUTPUT_Q.put(
+            {
+                "id": inp["id"],
+                "result": ex,
+                "exception": True,
+            },
+            block=True,
+        )
+
+
+def worker_main(input_q: "Queue", output_q: "Queue", logger: logging.Logger):
+    """
+    The main worker loop.
+
+    Takes requests from input queue, process them based on TaskType,
+    and returns results to the output queue.
+
+    Parameters
+    ----------
+    input_q : Queue
+        Queue with requests
+    output_q : Queue
+        Queue for results
+    logger : logging.Logger
+        Object creating logs
+    """
+    while True:
+        try:
+            inp = input_q.get(block=True)
+        except Empty:
+            continue
+        except (ValueError, KeyboardInterrupt):
+            break
+        logger.debug(f"Input {inp}")
+        exception = False
+        SHARED_DICT["current_uuid"] = inp["id"]
+        try:
+            result: ResponseItem | None = MAP_TYPE_FUNCTION[inp["type"]](
+                inp["session_id"],
+                inp["content"],
+                logger,
+            )
+            logger.debug(f"Results {result}")
+        except Exception as ex:
+            if exception_handler := ExceptionHandler.dispatch(ex):
+                ex = RecoverableException(ex)
+                exception_handler.worker_handle(ex, logger)
+            exception = True
+            result = ex
+
+        output_q.put(
+            {
+                "id": inp["id"],
+                "result": result,
+                "exception": exception,
+            },
+            block=True,
+        )
+
+
+def run_worker(input_q: "Queue", output_q: "Queue", logger: logging.Logger):
+    """
+    Starts the worker process.
+
+    Parameters
+    ----------
+    input_q : Queue
+        Queue with requests
+    output_q : Queue
+        Queue for results
+    logger : logging.Logger
+        Object creating logs
+    """
+    from torch.multiprocessing import Process
+
+    global WORKER_PROC
+    WORKER_PROC = Process(
+        name="worker", target=worker_main, args=(input_q, output_q, logger)
+    )
+    WORKER_PROC.start()
+
+
+def run_background_communication():
+    """
+    Starts the thread for server-worker communication.
+    """
+    import coloredlogs
+    from torch.multiprocessing import Queue
+
+    logger = logging.getLogger(__name__)
+    # logger.setLevel(logging.getLogger("uvicorn.asgi").level)
+    stream_handler = logging.StreamHandler(sys.stdout)
+    logger.addHandler(stream_handler)
+    field_styles = coloredlogs.DEFAULT_FIELD_STYLES
+    field_styles["levelname"] = {"color": "green"}
+    coloredlogs.install(
+        logger=logger,
+        level=logging.getLogger("uvicorn.asgi").level,
+        fmt="%(levelname)s: %(asctime)s [%(processName)s]: %(message)s",
+        field_styles=field_styles,
+    )
+
+    output_q = Queue()
+    run_worker(get_subproc_input_q(), output_q, logger)
+
+    global BACKGROUND_TH
+    BACKGROUND_TH = Thread(
+        name="worker-server communication",
+        target=wait_for_response,
+        args=(get_subproc_input_q(), output_q, FUTURE_RESULTS, logger),
+    )
+    BACKGROUND_TH.start()
+
+
+def add_request(
+    type_: TaskType,
+    session_id: str | None,
+    content: WorkerFuncArgs,
+) -> Tuple[Future, str]:
+    """
+    Adds the request to input queue.
+
+    Parameters
+    ----------
+    type_ : TaskType
+        Type of the request
+    session_id : str | None
+        ID of the session (not required only for TaskType.CLEANUP)
+    content : WorkerFuncArgs
+        Content of the request, depends on type_:
+        * TaskType.PROMPT and TaskType.CLEANUP - list[str]
+        * TaskType.CONTEXT - list[UploadFile]
+
+    Returns
+    -------
+    Future
+        Awaitable object which will return ResponseItem
+    str
+        UUID of the future
+    """
+    future = get_event_loop().create_future()
+    uuid = uuid4()
+    FUTURE_RESULTS[uuid] = future
+    get_subproc_input_q().put(
+        {
+            "id": uuid,
+            "session_id": session_id,
+            "type": type_,
+            "content": content,
+        }
+    )
+    return future, uuid
+
+
+def wait_for_response(
+    input_q: "Queue",
+    output_q: "Queue",
+    future_results: dict[str, Future],
+    logger: logging.Logger,
+):
+    """
+    The main loop of the thread managing server-worker communication.
+
+    Parameters
+    ----------
+    input_q : Queue
+        Queue with requests
+    output_q : Queue
+        Queue with responses
+    future_results : dict[str, Future]
+        Storage with Future objects
+    logger : logging.Logger
+        Object creating logs
+    """
+    while THREAD_RUNNING:
+        try:
+            out = output_q.get(True, timeout=5)
+        except Empty:
+            continue
+        logger.debug(out)
+        id_ = out["id"]
+        if id_ in future_results:
+            if out["exception"]:
+                future_results[id_].set_exception(out["result"])
+            else:
+                future_results[id_].set_result(out["result"])
+            del future_results[id_]
+        else:
+            logger.error(f"{id_} received without future object associated")
+
+    input_q.close()
+    output_q.close()
+
+
+def stop_all():
+    """
+    Stops both thread of server-worker communication and the worker process.
+    """
+    global THREAD_RUNNING
+    WORKER_PROC.kill()
+    THREAD_RUNNING = False
+    WORKER_PROC.join()
