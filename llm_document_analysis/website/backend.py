@@ -44,7 +44,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi import status as Status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -1353,6 +1353,26 @@ class ServerWithWorker(FastAPI):
         tag_dir = Path(server_resources) / self.SHARED_RESOURCES
         tags = os.listdir(tag_dir)
         return JSONResponse(tags)
+
+    @server_endpoints.register_method("/request_file/{path:path}", DEFAULT_APP)
+    async def show_file(self, path: str) -> FileResponse:
+        """
+        Endpoint displaying a file from the database in the browser.
+
+        Parameters
+        ----------
+        path : str
+            Path to the file on the server.
+
+        Returns
+        -------
+        FileResponse
+            Requested file
+        """
+        LOGGER.info(f"Requested to view file: {path}")
+        if not os.path.exists(path):
+            LOGGER.exception("Requested file does not exist.")
+        return FileResponse(path)
 
     def _register_session(
         self, session_id: str | None = None

@@ -225,6 +225,15 @@ async function sendPrompt(text) {
 }
 
 /**
+ * Sends request with filename to the backend.
+ * @async
+ * @param {string} path - path to the requested file.
+ */
+async function requestFile(path) {
+  window.open(`/request_file/${path}`, "_blank");
+}
+
+/**
  * Renders Markdown to HTML with a Markdown parser/compiler.
  * @param {element} markdown input in Markdown
  * @returns {element} parsed HTML
