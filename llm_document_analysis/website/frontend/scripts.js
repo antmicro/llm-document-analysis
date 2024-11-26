@@ -87,8 +87,12 @@ class Session {
         await this.refreshSession();
         response = await fetch(...args);
       }
-
-      return await response.json();
+      const contentType = response.headers.get("Content-Type");
+      if(contentType.includes("application/json")) {
+        return await response.json();
+      } else {
+        return await response;
+      }
     } catch (error) {
       return { type: "error", message: error };
     }
