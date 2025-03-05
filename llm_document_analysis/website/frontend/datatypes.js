@@ -473,6 +473,7 @@ class FileServerInfo extends FileDescription {
  * Represents document paragraph.
  * @class
  * @property {string} source - path to the document.
+ * @property {string} filename - name of the document.
  * @property {string[]} headings - headings of the paragraph.
  * @property {string[]} sentences - sentences of the paragraph.
  * @property {number|null} queryScore - normalized score of relevance of the query to paragraph.
@@ -483,15 +484,19 @@ class Paragraph {
    * Represents document paragraph.
    * @constructor
    * @param {string} source - path to the document.
+   * @param {string} filename - name of the document.
    * @param {string[]} headings - headings of the paragraph.
    * @param {string[]} sentences - sentences of the paragraph.
    * @param {number|null} queryScore - normalized score of relevance of the query to paragraph.
    * @param {number|null} responseScore - normalized score of relevance of the response to paragraph.
    */
-  constructor(source, headings, sentences) {
+  constructor(source, filename, headings, sentences, queryScore, responseScore) {
     this.source = source;
+    this.filename = filename;
     this.headings = headings;
     this.sentences = sentences;
+    this.queryScore = queryScore;
+    this.responseScore = responseScore;
   }
 
   /**
@@ -503,6 +508,7 @@ class Paragraph {
   static fromJSON(json) {
     return new Paragraph(
       json.source,
+      json.filename,
       json.headings,
       json.sentences,
       json.query_score ? json.query_score : null,

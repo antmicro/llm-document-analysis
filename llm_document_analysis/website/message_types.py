@@ -194,6 +194,7 @@ class Paragraph(BaseModel):
     """Paragraph representation for client-server communication."""
 
     source: str
+    filename: str
     headings: List[str]
     sentences: List[str]
     query_score: float
@@ -298,6 +299,7 @@ class ResponseHistoryEntry(ResponseItem):
             [
                 Paragraph(
                     source=p.source,
+                    filename=p.filename,
                     headings=list(p.headings),
                     sentences=list(p.sentences),
                     query_score=p.query_score,
