@@ -40,6 +40,7 @@ class TestChat:
                     headings=["ParagraphHeading"],
                     sentences=["ParagraphContent"],
                     source="path",
+                    filename="name",
                 )
             ],
             np.array([0.8]),

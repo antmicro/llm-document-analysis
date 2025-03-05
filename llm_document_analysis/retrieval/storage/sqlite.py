@@ -703,13 +703,14 @@ class SqliteStorage(Storage):
     ) -> SourcedParagraph:
         paragraph = self._get_document_paragraph(paragraph_id=paragraph_id)
         with self.conn:
-            source = self._fetchone(
-                """SELECT path FROM chatContext
+            source, name = self._fetchone(
+                """SELECT chatContext.path, documents.name FROM chatContext
+                    NATURAL JOIN documents
                     WHERE chat_id = ? AND paragraph_id = ?""",
                 chat_id,
                 paragraph_id,
             )
-        return paragraph.add_source(source)
+        return paragraph.add_source(source, name)
 
     @check_chat(should_exist=True)
     def get_chat_unique_paragraphs(

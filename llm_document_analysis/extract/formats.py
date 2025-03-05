@@ -99,9 +99,12 @@ class Paragraph:
     def format(self):
         return " ".join(self.sentences)
 
-    def add_source(self, path: str) -> "SourcedParagraph":
+    def add_source(self, path: str, filename: str) -> "SourcedParagraph":
         return SourcedParagraph(
-            headings=self.headings, sentences=self.sentences, source=path
+            headings=self.headings,
+            sentences=self.sentences,
+            source=path,
+            filename=filename,
         )
 
     def __eq__(self, o):
@@ -113,9 +116,10 @@ class Paragraph:
 
 @dataclasses.dataclass
 class SourcedParagraph(Paragraph):
-    """Paragraph with a path to its file."""
+    """Paragraph with a path and name of its file."""
 
     source: str
+    filename: str
 
 
 @dataclasses.dataclass

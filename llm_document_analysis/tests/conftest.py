@@ -52,6 +52,7 @@ def history_entry_samples() -> List[HistoryEntry]:
                         + "inference on target device.",
                     ],
                     source="test-path1",
+                    filename="test-name1",
                 ),
             ],
             retrieval_time=1.789,

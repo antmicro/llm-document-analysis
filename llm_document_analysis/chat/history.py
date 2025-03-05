@@ -31,6 +31,7 @@ class RankedParagraph(SourcedParagraph):
     ) -> "RankedParagraph":
         return cls(
             source=paragraph.source,
+            filename=paragraph.filename,
             headings=paragraph.headings,
             sentences=paragraph.sentences,
             query_score=query_score,

@@ -33,7 +33,10 @@ class TestSession:
         self.mock_db.query.return_value = (
             [
                 SourcedParagraph(
-                    ["ParagraphHeading"], ["ParagraphContent"], "path"
+                    headings=["ParagraphHeading"],
+                    sentences=["ParagraphContent"],
+                    source="path",
+                    filename="name",
                 )
             ],
             np.array([0.8]),
