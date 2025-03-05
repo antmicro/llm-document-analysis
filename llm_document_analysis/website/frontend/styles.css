@@ -235,6 +235,10 @@ body {
   word-break: break-word;
 }
 
+.__markdown-content a {
+  cursor: pointer;
+}
+
 #input-area {
   flex-grow: 1;
   flex-shrink: 0;
