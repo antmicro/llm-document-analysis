@@ -333,6 +333,7 @@ def chat(
         llm,
         without_history=not with_history,
         id=LOCAL_ID,
+        web_ui=False,
     )
     chat.start(db, questions)
 

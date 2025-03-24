@@ -47,6 +47,7 @@ class CommandHandler:
         session: "Session",
         chat_id: ChatId,
         prefix: str = "!",
+        web_ui: bool = True,
     ):
         """
         Creates instance of the CommandHandler.
@@ -59,10 +60,13 @@ class CommandHandler:
             ID of the chat where commands are executed
         prefix : str
             Prefix of a prompt to identify whether it is a command
+        web_ui : bool
+            Whether chat is in web UI or CLI mode
         """
         self.session = session
         self.chat_id = chat_id
         self.prefix = prefix
+        self.web_ui = web_ui
 
         commands = [
             ("help", "Display this message", self.help),
@@ -592,15 +596,21 @@ class CommandHandler:
             q_score = round(p.query_score * 100, 2)
             r_score = round(p.response_score * 100, 2)
 
+            if self.web_ui:
+                title = (
+                    f"---\n### <a onclick=\"requestFile('{p.source}');\">"
+                    + f"{p.filename}</a> "
+                )
+            else:
+                title = f"---\n### {p.filename} > "
+
             formatted = (
-                f"---\n### <a onclick=\"requestFile('{p.source}');\">"
-                + f"{p.filename}</a> "
-                + " > ".join(p.headings)
+                " > ".join(p.headings)
                 + f" (query relation: {q_score}%) "
                 + f" (response relation: {r_score}%) "
                 + f"\n\n{sentences}"
             )
-            formatted_paragraphs.append(formatted)
+            formatted_paragraphs.append(title + formatted)
 
         return "\n\n".join(formatted_paragraphs)
 

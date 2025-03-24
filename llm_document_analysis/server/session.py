@@ -88,6 +88,7 @@ class Session:
         chat_model: ChatModel,
         without_history: bool = False,
         id: str | None = None,
+        web_ui: bool = True,
     ) -> Chat:
         """
         Creates new chat and adds it to the database.
@@ -100,6 +101,8 @@ class Session:
             Whether chat should track history
         id : str | None
             Chat ID, generated if None
+        web_ui : bool
+            Whether chat is in web UI or CLI mode
 
         Returns
         -------
@@ -107,7 +110,9 @@ class Session:
             Created chat
         """
         new_chat = Chat(chat_model, without_history=without_history, id=id)
-        new_chat.set_command_handler(CommandHandler(self, new_chat.id))
+        new_chat.set_command_handler(
+            CommandHandler(self, new_chat.id, web_ui=web_ui)
+        )
 
         try:
             self.db.add_chat(new_chat.id, self.user_id)
