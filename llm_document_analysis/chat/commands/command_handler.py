@@ -589,10 +589,15 @@ class CommandHandler:
         for p in paragraphs:
             sentences = "\n".join(p.sentences)
             sentences = self.remove_myst_directives(sentences)
+            q_score = round(p.query_score * 100, 2)
+            r_score = round(p.response_score * 100, 2)
 
             formatted = (
-                f"---\n# `{p.source}` "
+                f"---\n### <a onclick=\"requestFile('{p.source}');\">"
+                + f"{p.filename}</a> "
                 + " > ".join(p.headings)
+                + f" (query relation: {q_score}%) "
+                + f" (response relation: {r_score}%) "
                 + f"\n\n{sentences}"
             )
             formatted_paragraphs.append(formatted)
