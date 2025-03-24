@@ -11,11 +11,10 @@ from typing import List
 
 import pytest
 
-from llm_document_analysis.chat.history import HistoryEntry
+from llm_document_analysis.chat.history import HistoryEntry, RankedParagraph
 from llm_document_analysis.extract.formats import (
     Document,
     Paragraph,
-    SourcedParagraph,
     StoredDocument,
 )
 from llm_document_analysis.extract.scraping import extract_context
@@ -42,7 +41,7 @@ def history_entry_samples() -> List[HistoryEntry]:
             + "efficient runtimes on target device,  "
             + "* model evaluation and performance reports.",
             paragraphs=[
-                SourcedParagraph(
+                RankedParagraph(
                     headings=["Kenning API", "Deployment API overview"],
                     sentences=[
                         "The green blocks represent the flow of "
@@ -53,6 +52,8 @@ def history_entry_samples() -> List[HistoryEntry]:
                     ],
                     source="test-path1",
                     filename="test-name1",
+                    query_score=0.99,
+                    response_score=0.85,
                 ),
             ],
             retrieval_time=1.789,
