@@ -55,7 +55,7 @@ def parse_docstring(func: Callable) -> Callable:
             ),
         ]
 
-    func.__doc__ = "\n\n".join(
+    func.__doc__ = "".join(
         [
             docstring.short_description,
             docstring.long_description if docstring.long_description else "",

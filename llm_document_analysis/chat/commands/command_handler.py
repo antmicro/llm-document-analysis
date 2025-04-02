@@ -7,14 +7,27 @@
 Module for working with commands in the interactive mode.
 """
 
+import inspect
 import re
 import shlex
-from argparse import ArgumentError
-from typing import TYPE_CHECKING, Callable, Iterable, List, Optional
-
-from llm_document_analysis.chat.commands.parsing import (
-    parse_arguments_decorator,
+from contextlib import nullcontext, redirect_stdout
+from functools import wraps
+from io import StringIO
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Tuple,
 )
+
+from click import UsageError
+from typer.main import get_command, get_command_from_info
+
+from llm_document_analysis.chat.commands.utils import Indices, indices_option
 from llm_document_analysis.extract.formats import ParserException
 from llm_document_analysis.extract.scraping import (
     expand_patterns,
@@ -31,10 +44,16 @@ from llm_document_analysis.retrieval.storage.exception import (
 )
 from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.utils.logger import Logger
+from llm_document_analysis.utils.typer_parse_docstring import parse_docstring
 
 if TYPE_CHECKING:
     from llm_document_analysis.chat.chat import Chat
     from llm_document_analysis.server.session import Session
+
+
+from typer import BadParameter, Typer
+
+COMMANDS = {}
 
 
 class CommandHandler:
@@ -68,83 +87,59 @@ class CommandHandler:
         self.prefix = prefix
         self.web_ui = web_ui
 
-        commands = [
-            ("help", "Display this message", self.help),
-            (
-                "document_add",
-                "Add documents to the database",
-                self.document_add,
-            ),
-            (
-                "document_remove",
-                "Remove documents from the context",
-                self.document_remove,
-            ),
-            (
-                "ctx_document_add",
-                "Add documents to the context",
-                self.ctx_document_add,
-            ),
-            (
-                "document_refresh",
-                "Refresh selected documents",
-                self.document_refresh,
-            ),
-            ("ctx_clean", "Clean the history", self.ctx_clean),
-            (
-                "print_paragraph",
-                "Print last relevant paragraphs. "
-                "All paragraphs are printed by default",
-                self.print_paragraph,
-            ),
-            (
-                "list",
-                "List documents that are stored in the database/context",
-                self.list,
-            ),
-            (
-                "print_last",
-                "Print the previous query",
-                self.print_last,
-            ),
-            (
-                "direct",
-                "Pass the raw input directly to the model",
-                self.direct,
-            ),
-            (
-                "get_template",
-                "Print the query template of the used model",
-                self.get_template,
-            ),
-            (
-                "print_tokenized",
-                "Print the tokenized version of a prompt. "
-                "If the query is provided, new prompt is used. Otherwise, it "
-                "uses the last prompt",
-                self.print_tokenized,
-            ),
-            (
-                "stats",
-                "Print information about the last query",
-                self.stats,
-            ),
-            (
-                "print_full_error",
-                "Print the full stack trace of a past exception",
-                self.print_full_error,
-            ),
-        ]
+        self.app = Typer(
+            context_settings={"help_option_names": ["-h", "--help"]},
+            add_completion=False,
+            rich_markup_mode=None,
+        )
 
-        self.commands = {
-            name: {
-                "description": description,
-                "function": parse_arguments_decorator(
-                    f"{self.prefix}{name}", function, description
-                ),
-            }
-            for name, description, function in commands
-        }
+        # Bind self to the registered commands
+        for name, (func, typer_args, typer_kwargs) in COMMANDS.items():
+            func = parse_docstring(func)
+
+            # Copy function signature
+            @wraps(func)
+            def copy(*args, **kwargs):
+                pass
+
+            # Remove self from signature
+            signature = inspect.signature(copy)
+            params = dict(signature._parameters)
+            del params["self"]
+            signature._parameters = params
+            copy.__signature__ = signature
+
+            @self.app.command(*typer_args, **typer_kwargs)
+            @wraps(copy)
+            # Bind self and name to the function namespace
+            def _(*args, __self=self, __name=name, **kwargs):
+                return getattr(__self, __name)(*args, **kwargs)
+
+    @staticmethod
+    def register_command(*typer_args: Tuple, **typer_kwargs: Dict) -> Callable:
+        """
+        Wraps and registers an interactive command.
+
+        Parameters
+        ----------
+        *typer_args : Tuple
+            Positional arguments that are passed directly to
+            `typer.Typer.command`
+        **typer_kwargs : Dict
+            Keyword arguments that are passed directly to
+            `typer.Typer.command`
+
+        Returns
+        -------
+        Callable
+            The input function
+        """
+
+        def wrapper(func):
+            COMMANDS[func.__name__] = (func, typer_args, typer_kwargs)
+            return func
+
+        return wrapper
 
     def is_system_command(self, prompt: str) -> bool:
         """
@@ -214,25 +209,23 @@ class CommandHandler:
         except ValueError as error:
             return str(error)
 
-        response = ""
         try:
             input_list = shlex.split(command)
-            command_name = input_list[0]
-            args = input_list[1:]
-
-            if command_name in self.commands:
-                response = self.commands[command_name]["function"](self, args)
-            else:
-                return f"There is no such command: {command_name}"
-        except ArgumentError as error:
-            return f"Parameter error: {error}"
-        except ValueError as error:
-            return f"Parse error: {error}"
-
-        if response:
-            return response
-        else:
-            return "Done!"
+            command = get_command(self.app)
+            if "-h" in prompt or "--help" in prompt:
+                result = StringIO()
+                cli = self.session.is_cli()
+                with (nullcontext if cli else redirect_stdout)(result):
+                    command.main(
+                        input_list, standalone_mode=False, prog_name=""
+                    )
+                return "" if cli else f"```text\n{result.getvalue()}\n```"
+            result = command.main(
+                input_list, standalone_mode=False, prog_name=""
+            )
+            return result or "Done!"
+        except (BadParameter, UsageError) as ex:
+            return str(ex)
 
     def process_documents(
         self,
@@ -297,6 +290,7 @@ class CommandHandler:
             )
         )
 
+    @register_command()
     def ctx_document_add(
         self,
         sources: List[str],
@@ -320,6 +314,7 @@ class CommandHandler:
             ["Added to context", "Already in context"],
         )
 
+    @register_command()
     def document_remove(
         self,
         sources: List[str],
@@ -362,6 +357,7 @@ class CommandHandler:
                 ["Removed from context", "Already not in context"],
             )
 
+    @register_command()
     def document_add(
         self,
         sources: List[str],
@@ -444,6 +440,7 @@ class CommandHandler:
             )
         )
 
+    @register_command()
     def document_refresh(
         self,
         sources: List[str],
@@ -477,6 +474,7 @@ class CommandHandler:
             ["Refreshed", "Failed to parse"],
         )
 
+    @register_command()
     def ctx_clean(self) -> str:
         """
         Cleans up the history.
@@ -490,6 +488,7 @@ class CommandHandler:
 
         return "**Cleaned the context successfully.**"
 
+    @register_command()
     def help(self) -> str:
         """
         Help function for commands.
@@ -499,12 +498,15 @@ class CommandHandler:
         str
             Help text
         """
+        commands = [
+            get_command_from_info(
+                info, pretty_exceptions_short=False, rich_markup_mode=None
+            )
+            for info in self.app.registered_commands
+        ]
         help_text = "# Commands\n"
         help_text += "\n".join(
-            [
-                "  `" + name + "` - " + entry["description"] + "\n"
-                for name, entry in self.commands.items()
-            ]
+            [f"  `{cmd.name}` - {cmd.help}\n" for cmd in commands]
         )
         help_text += (
             "\n\nFor a specific command help, "
@@ -555,14 +557,17 @@ class CommandHandler:
 
         return sentences
 
-    def print_paragraph(self, indices: Optional[List[int]] = None) -> str:
+    @register_command()
+    def print_paragraph(
+        self, indices: Annotated[Optional[Indices], indices_option] = None
+    ) -> str:
         """
         Prints paragraphs that were looked up by the model relevant to
         the last prompt. All paragraphs are printed by default.
 
         Parameters
         ----------
-        indices : Optional[List[int]]
+        indices : Annotated[Optional[Indices], indices_option]
             Optional indices of paragraphs if only specific paragraphs
             are needed
 
@@ -614,6 +619,7 @@ class CommandHandler:
 
         return "\n\n".join(formatted_paragraphs)
 
+    @register_command()
     def list(
         self,
         context_only: Optional[bool] = False,
@@ -684,6 +690,7 @@ class CommandHandler:
                 render_list(not_in_context, "Not in context", "red")
             return response
 
+    @register_command()
     def print_last(
         self,
         brief: Optional[bool] = False,
@@ -714,6 +721,7 @@ class CommandHandler:
 
         return result
 
+    @register_command()
     def print_tokenized(
         self, query: Optional[str] = None, as_text: Optional[bool] = True
     ) -> str:
@@ -759,6 +767,7 @@ class CommandHandler:
             tokens = tokenizer.decode(tokens, merge=False)
         return str(tokens)
 
+    @register_command()
     def direct(
         self,
         query: Optional[str] = None,
@@ -792,12 +801,14 @@ class CommandHandler:
                 "If you would like to ask a question, provide it with --query"
             )
 
+    @register_command()
     def get_template(self) -> str:
         """
         Prints the query template of the used model.
         """
         return self.chat.chat_model.get_template()
 
+    @register_command()
     def stats(self) -> str:
         """
         Prints information about the processing time of the last query.
@@ -819,6 +830,7 @@ class CommandHandler:
             result += f"{round(history_entry.total_time, 3)} s\n"
         return result
 
+    @register_command()
     def print_full_error(self) -> str:
         """
         Print the full stack trace of a past exception.
