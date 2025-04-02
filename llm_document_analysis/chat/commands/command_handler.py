@@ -10,23 +10,34 @@ Module for working with commands in the interactive mode.
 import inspect
 import re
 import shlex
+from collections import defaultdict
 from contextlib import nullcontext, redirect_stdout
 from functools import wraps
 from io import StringIO
+from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Annotated,
+    Any,
     Callable,
     Dict,
     Iterable,
     List,
     Optional,
     Tuple,
+    Union,
 )
 
 from click import UsageError
 from typer.main import get_command, get_command_from_info
 
+from llm_document_analysis.chat.commands.templates import (
+    EXCEPTION_TEMPLATE,
+    HELP_TEMPLATE,
+    LIST_TEMPLATE,
+    QUERY_TEMPLATE,
+    STATS_TEMPLATE,
+)
 from llm_document_analysis.chat.commands.utils import Indices, indices_option
 from llm_document_analysis.extract.formats import ParserException
 from llm_document_analysis.extract.scraping import (
@@ -209,8 +220,8 @@ class CommandHandler:
         except ValueError as error:
             return str(error)
 
+        input_list = shlex.split(command)
         try:
-            input_list = shlex.split(command)
             command = get_command(self.app)
             if "-h" in prompt or "--help" in prompt:
                 result = StringIO()
@@ -227,67 +238,76 @@ class CommandHandler:
         except (BadParameter, UsageError) as ex:
             return str(ex)
 
+    def unwrap_document_id(self, method: Callable, msg: Optional[str] = None):
+        mapped_entries = {
+            entry.document.path: entry for entry in self.get_entries()
+        }
+
+        def processor(source: str, data: Dict):
+            if not (doc_info := mapped_entries.get(source)):
+                raise DocumentNotFoundError(path=source)
+            assert doc_info.document.id is not None
+            method(doc_info.document.id, data)
+            if msg:
+                data[(0, msg)].append(source)
+
+        return processor
+
     def process_documents(
         self,
-        sources: List[str],
-        methods: List[Callable],
-        messages: List[str],
+        processor: Callable[[str, Dict], Any],
+        sources: Optional[Iterable[Union[str, Path]]] = None,
     ) -> str:
         """
         Iterates over a list of documents and processes them.
 
         Parameters
         ----------
-        sources : List[str]
-            Documents to process
-        methods : List[Callable]
-            Methods of processing documents
-        messages : List[str]
-            Messages displayed for processed documents
+        processor : Callable[[str, Dict], Any]
+            Function that processes each document
+        sources: Optional[Iterable[Union[str, Path]]]
+            Documents to process. If not provided, all chat documents are taken
+            into account
 
         Returns
         -------
         str
             Response of the command
         """
-        processed = []
-        not_processed = []
-        not_found = []
+        from tqdm import tqdm
 
-        for source, get_entries in self.get_entries_by_sources(sources):
+        data = defaultdict(list)
+
+        if not sources:
+            sources = map(lambda x: x.document.path, self.get_entries())
+        else:
+            sources = map(str, expand_patterns(sources))
+
+        for source in tqdm(sources):
             try:
-                doc_info = get_entries()
-                assert doc_info.document.id is not None
-                for method in methods:
-                    method(doc_info.document.id)
-                processed.append(doc_info.document.path)
+                processor(source, data)
             except DocumentAlreadyInContextError:
-                Logger.warning(f"Already in context: {sources}")
-                not_processed.append(source)
+                msg = "Already in context"
+                Logger.warning(f"{msg}: {source}")
+                data[(10, msg)].append(source)
             except DocumentAlreadyNotInContextError:
-                Logger.warning(f"Already not in context: {source}")
-                not_processed.append(source)
+                msg = "Already not in context"
+                Logger.warning(f"msg: {source}")
+                data[(20, msg)].append(source)
             except ParserException as ex:
                 Logger.warning(ex)
-                not_processed.append(source)
+                data[(30, "Failed to parse")].append(source)
             except DocumentNotFoundError:
                 Logger.warning(f"No such document: {source}")
-                not_found.append(source)
+                data[40, "Not found"].append(source)
+            except (FileNotFoundError, IsADirectoryError):
+                Logger.warning(f"No such file: {source}")
+                data[40, "Not found"].append(source)
             except ValueError as ex:
-                Logger.warning(
-                    f"Could not remove document {source} "
-                    f"from the database: {ex}"
-                )
+                Logger.warning(f"Unexpected error with {source}: {ex}")
 
         return "\n".join(
-            filter(
-                lambda x: x,
-                [
-                    f"{messages[0]}: {processed}" if processed else "",
-                    f"{messages[1]}: {not_processed}" if not_processed else "",
-                    f"Not found: {not_found}" if not_found else "",
-                ],
-            )
+            f"{key}: {value}" for ((_, key), value) in sorted(data.items())
         )
 
     @register_command()
@@ -309,9 +329,13 @@ class CommandHandler:
             Response of the command
         """
         return self.process_documents(
+            self.unwrap_document_id(
+                lambda doc_id, _: self.session.add_to_context(
+                    self.chat.id, doc_id
+                ),
+                "Added to context",
+            ),
             sources,
-            [lambda doc_id: self.session.add_to_context(self.chat.id, doc_id)],
-            ["Added to context", "Already in context"],
         )
 
     @register_command()
@@ -336,33 +360,30 @@ class CommandHandler:
             Response of the command
         """
         if purge:
-            return self.process_documents(
-                sources,
-                [
-                    lambda doc_id: self.session.remove_from_chat(
-                        self.chat.id, doc_id
-                    ),
-                    self.session.remove_from_database,
-                ],
-                ["Removed from database", "Already not in context"],
-            )
+
+            def processor(doc_id, _):
+                self.session.remove_from_chat(self.chat.id, doc_id)
+                self.session.remove_from_database(doc_id)
+
+            msg = "Removed from database"
         else:
-            return self.process_documents(
-                sources,
-                [
-                    lambda doc_id: self.session.remove_from_context(
-                        self.chat.id, doc_id
-                    )
-                ],
-                ["Removed from context", "Already not in context"],
-            )
+
+            def processor(doc_id, _):
+                self.session.remove_from_context(self.chat.id, doc_id)
+
+            msg = "Removed from context"
+
+        return self.process_documents(
+            self.unwrap_document_id(processor, msg),
+            sources,
+        )
 
     @register_command()
     def document_add(
         self,
         sources: List[str],
         sources_type: Optional[SourceTypes] = SourceTypes.AUTO,
-        tag: Optional[str] = "",
+        tag: str = "",
         force: bool = False,
         context: bool = True,
     ) -> str:
@@ -375,7 +396,7 @@ class CommandHandler:
             Documents to add
         sources_type : Optional[SourceTypes]
             Type of the document
-        tag : Optional[str]
+        tag : str
             Tag of the document
         force : bool
             Whether to update existing documents
@@ -387,58 +408,33 @@ class CommandHandler:
         str
             Response of the command
         """
-        from tqdm import tqdm
 
-        added = []
-        refreshed = []
-        existed = []
-        failed_to_parse = []
-        for source in tqdm(expand_patterns(sources)):
+        def processor(source: str, data: Dict):
             try:
-                try:
-                    doc_id = self.session.add_to_database(
-                        path=str(source),
-                        source_type=sources_type,
-                        tag=tag,
-                        name=source.name,
-                    )
-                    self.session.add_to_chat(
-                        doc_id=doc_id,
-                        chat_id=self.chat.id,
-                        context=context,
-                    )
-                    added.append(source)
-                except DocumentAlreadyExistsError as ex:
-                    if force:
-                        assert ex.id is not None
-                        self.session.refresh(ex.id)
-                        refreshed.append(source)
-                    else:
-                        Logger.warning(
-                            "Document already exists in the database:", source
-                        )
-                        existed.append(source)
-            except ParserException as ex:
-                Logger.warning(ex)
-                failed_to_parse.append(source)
-            except ValueError as ex:
-                Logger.warning(
-                    "Could not add the document to the database "
-                    f"{source}: {ex}"
+                doc_id = self.session.add_to_database(
+                    path=str(source),
+                    source_type=sources_type,
+                    tag=tag,
+                    name=source,
                 )
-        return "\n".join(
-            filter(
-                lambda x: x,
-                [
-                    f"Added: {added}" if added else "",
-                    f"Refreshed: {refreshed}" if refreshed else "",
-                    f"Existed before: {existed}" if existed else "",
-                    f"Failed to parse: {failed_to_parse}"
-                    if failed_to_parse
-                    else "",  # noqa: E501
-                ],
-            )
-        )
+                self.session.add_to_chat(
+                    doc_id=doc_id,
+                    chat_id=self.chat.id,
+                    context=context,
+                )
+                data[(0, "Added")].append(source)
+            except DocumentAlreadyExistsError as ex:
+                if force:
+                    assert ex.id is not None
+                    self.session.refresh(ex.id)
+                    data[(1, "Refreshed")].append(source)
+                else:
+                    Logger.warning(
+                        f"Document already exists in the database: {source}"
+                    )
+                    data[(50, "Existed")].append(source)
+
+        return self.process_documents(processor, sources)
 
     @register_command()
     def document_refresh(
@@ -469,9 +465,11 @@ class CommandHandler:
             )
 
         return self.process_documents(
+            self.unwrap_document_id(
+                lambda doc_id, _: self.session.refresh(doc_id, force),
+                "Refreshed documents",
+            ),
             sources,
-            [lambda doc_id: self.session.refresh(doc_id, force)],
-            ["Refreshed", "Failed to parse"],
         )
 
     @register_command()
@@ -498,21 +496,15 @@ class CommandHandler:
         str
             Help text
         """
+        from jinja2 import Template
+
         commands = [
             get_command_from_info(
                 info, pretty_exceptions_short=False, rich_markup_mode=None
             )
             for info in self.app.registered_commands
         ]
-        help_text = "# Commands\n"
-        help_text += "\n".join(
-            [f"  `{cmd.name}` - {cmd.help}\n" for cmd in commands]
-        )
-        help_text += (
-            "\n\nFor a specific command help, "
-            "type: `<command> -h` or `<command> --help`"
-        )
-        return help_text
+        return Template(HELP_TEMPLATE).render({"commands": commands})
 
     def remove_myst_directives(self, sentences: str) -> str:
         """
@@ -577,20 +569,17 @@ class CommandHandler:
             Formatted list of paragraphs with content
         """
         history_entry = self.session.get_history(self.chat_id).last()
-        paragraphs = []
-
-        if history_entry:
-            paragraphs = history_entry.paragraphs
-        if not paragraphs:
+        if not history_entry or not (paragraphs := history_entry.paragraphs):
             return "**No recent paragraphs.**"
 
+        index_range = range(1, len(paragraphs) + 1)
         if not indices:
-            indices = [i + 1 for i in range(len(paragraphs))]
+            indices = index_range
         else:
-            indices = list(set(indices))
-            for doc_id in indices:
-                if doc_id < 1 or doc_id > len(paragraphs):
-                    return f"**Wrong document index: {doc_id}**"
+            if wrong := next(
+                filter(lambda x: x not in index_range, indices), None
+            ):
+                return f"**Wrong paragraph index: {wrong}**"
 
         paragraphs = [paragraphs[i - 1] for i in indices]
 
@@ -643,52 +632,40 @@ class CommandHandler:
         str
             Formatted list of documents
         """
-        from rich.text import Text
+        from jinja2 import Template
 
         documents = list(self.get_entries())
 
         if sort:
             documents = sorted(documents, key=lambda x: x.document.path)
         if reverse:
-            documents = reversed(documents)
+            documents = list(reversed(documents))
         in_context = [
             document_information.document
             for document_information in documents
             if document_information.chat.context
         ]
+
+        if not documents:
+            return "**No documents loaded.**\n"
+
         if context_only:
             if not in_context:
                 return "**Context is empty.**\n"
 
-            return "\n".join(map(lambda x: x.path, in_context))
-        else:
-            if not documents:
-                return "**No documents loaded.**\n"
+            return "\n".join(map(lambda x: f"* {x.path}", in_context))
 
-            response = Text()
-            not_in_context = [
-                document_information.document
-                for document_information in documents
-                if not document_information.chat.context
-            ]
+        not_in_context = [
+            document_information.document
+            for document_information in documents
+            if not document_information.chat.context
+        ]
 
-            def render_list(docs, label, style):
-                response.append(f"{label}:\n")
-                response.append(
-                    Text("\n").join(
-                        [
-                            Text(f"  {document.path}", style=style)
-                            for document in docs
-                        ]
-                    )
-                )
-                response.append("\n")
-
-            if in_context:
-                render_list(in_context, "In context", "green")
-            if not_in_context:
-                render_list(not_in_context, "Not in context", "red")
-            return response
+        docs = {
+            "In context": in_context,
+            "Not in context": not_in_context,
+        }
+        return Template(LIST_TEMPLATE).render({"docs": docs})
 
     @register_command()
     def print_last(
@@ -708,18 +685,12 @@ class CommandHandler:
         str
             Previous query to the model
         """
+        from jinja2 import Template
+
         history_entry = self.session.get_history(self.chat_id).last()
-
-        if not history_entry:
-            return "**Chat history is empty.**"
-
-        if brief:
-            result = f"## Prompt\n```{history_entry.prompt}```\n"
-        else:
-            result = f"## Full prompt\n```{history_entry.full_prompt}```\n"
-        result += f"\n## Response\n{history_entry.response}"
-
-        return result
+        return Template(QUERY_TEMPLATE).render(
+            {"entry": history_entry, "brief": brief}
+        )
 
     @register_command()
     def print_tokenized(
@@ -728,8 +699,7 @@ class CommandHandler:
         """
         Prints the tokenized version of a prompt.
 
-        If the query is provided, new prompt is used. Otherwise, it
-        uses the last prompt.
+        If the query is provided, new prompt is used. Otherwise, it uses the last prompt.
 
         Parameters
         ----------
@@ -742,7 +712,7 @@ class CommandHandler:
         -------
         str
             Input tokens
-        """
+        """  # noqa: E501
         tokenizer = self.chat.chat_model.tokenizer
 
         if query is None:
@@ -792,53 +762,37 @@ class CommandHandler:
             print(self.session.toggle_direct(self.chat_id))
 
         if query:
-            history_entry = self.session.process(
+            return self.session.process(
                 chat_id=self.chat_id, prompt=query, raw=True
-            )
-            return history_entry.response
-        else:
-            return (
-                "If you would like to ask a question, provide it with --query"
-            )
+            ).response
+
+        return "If you would like to ask a question, provide it with --query"
 
     @register_command()
     def get_template(self) -> str:
         """
         Prints the query template of the used model.
         """
-        return self.chat.chat_model.get_template()
+        return f"```{self.chat.chat_model.get_template()}```"
 
     @register_command()
     def stats(self) -> str:
         """
         Prints information about the processing time of the last query.
         """
+        from jinja2 import Template
+
         history_entry = self.session.get_history(self.chat_id).last()
-
-        if not history_entry:
-            return "**No stats have been collected yet. Please ask a question first.**"  # noqa
-
-        result = "## Stats\n"
-        if history_entry.retrieval_time:
-            result += "Retrieval time: "
-            result += f"{round(history_entry.retrieval_time, 3)} s\n"
-        if history_entry.llm_processing_time:
-            result += "LLM processing time: "
-            result += f"{round(history_entry.llm_processing_time, 3)} s\n"
-        if history_entry.total_time:
-            result += "Overall time: "
-            result += f"{round(history_entry.total_time, 3)} s\n"
-        return result
+        return Template(STATS_TEMPLATE).render({"entry": history_entry})
 
     @register_command()
     def print_full_error(self) -> str:
         """
         Print the full stack trace of a past exception.
         """
-        if not self.session.exception and not self.session.trace:
-            return "**There are no errors to display.**"
-        else:
-            return f"Exception: {self.session.exception}\nStack trace:\n{self.session.trace}"  # noqa
+        from jinja2 import Template
+
+        return Template(EXCEPTION_TEMPLATE).render({"session": self.session})
 
     def get_entries(self) -> Iterable[ChatDocumentInformation]:
         """
@@ -850,46 +804,6 @@ class CommandHandler:
             Retrieved chat document entries
         """
         return self.session.get_chat_document_entries(self.chat.id)
-
-    def get_entries_by_sources(
-        self, sources: List[str]
-    ) -> Iterable[tuple[str, Callable[[], ChatDocumentInformation]]]:
-        """
-        Wrapper for `Database.get_chat_document_entries`.
-
-        It creates callable that throws an exception in case a given source
-        does not exist.
-
-        Parameters
-        ----------
-        sources : List[str]
-            Sources of documents to retrieve
-
-        Returns
-        -------
-        Iterable[tuple[str, Callable[[], ChatDocumentInformation]]]
-            For each document: path and a function that returns entries
-            (document in the database) or raises exception
-            (no such document in the database)
-        """  # noqa: E501
-        entries = self.get_entries()
-
-        if not sources:
-            return map(lambda x: (x.document.path, lambda: x), entries)
-
-        mapped_entries = {
-            entry.document.path: entry for entry in self.get_entries()
-        }
-
-        def ensure(path: str):
-            def _ensure():
-                if entry := mapped_entries.get(path):
-                    return entry
-                raise DocumentNotFoundError(path=path)
-
-            return path, _ensure
-
-        return map(ensure, map(str, expand_patterns(sources)))
 
     @property
     def chat(self) -> "Chat":
