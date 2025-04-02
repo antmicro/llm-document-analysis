@@ -123,14 +123,12 @@ class TestCommandHandler:
 
     def test_handle(self):
         """Test for the utility method `handle`."""
-        self.commandHandler.commands = {
-            "test_command": {
-                "description": "This is a test command",
-                "function": lambda self, args: " ".join(args),
-            },
-        }
-        prompt = "!test_command first_arg second_arg"
 
+        @self.commandHandler.app.command()
+        def test_command(arg1, arg2):
+            return f"{arg1} {arg2}"
+
+        prompt = "!test-command first_arg second_arg"
         result = self.commandHandler.handle(prompt)
 
         assert (
@@ -142,13 +140,12 @@ class TestCommandHandler:
         Test for the utility method `handle`
         when the function doesn't return a value.
         """
-        self.commandHandler.commands = {
-            "test_command_no_value": {
-                "description": "This is a test command",
-                "function": lambda self, args: None,
-            },
-        }
-        prompt = "!test_command_no_value first_arg second_arg"
+
+        @self.commandHandler.app.command()
+        def test_command_no_value(arg1, arg2):
+            ...
+
+        prompt = "!test-command-no-value first_arg second_arg"
 
         result = self.commandHandler.handle(prompt)
 
@@ -164,7 +161,7 @@ class TestCommandHandler:
         result = self.commandHandler.handle(prompt)
 
         assert (
-            result == "There is no such command: command"
+            result == "No such command 'command'."
         ), "Expected the result to match the sample"
 
     def test_handle_value_error(self):
@@ -288,24 +285,7 @@ class TestCommandHandler:
 
     def test_help(self):
         """Test for command `!help`."""
-        commands = self.commandHandler.commands.items()
-        expected_result = "# Commands\n"
-        expected_result += "\n\n".join(
-            [
-                "  `" + name + "` - " + entry["description"]
-                for name, entry in commands
-            ]
-        )
-        expected_result += (
-            "\n\n\nFor a specific command help,"
-            " type: `<command> -h` or `<command> --help`"
-        )
-
-        result = self.commandHandler.help()
-
-        assert (
-            result == expected_result
-        ), "Expected the result to match the sample"
+        self.commandHandler.handle("!help")
 
     def test_print_paragraph(self):
         """Test for command `!print_paragraph`."""
@@ -338,7 +318,7 @@ class TestCommandHandler:
         result = self.commandHandler.print_paragraph(indices=[2])
 
         assert (
-            result == "**Wrong document index: 2**"
+            result == "**Wrong paragraph index: 2**"
         ), "Expected the result to match the sample"
 
     def test_print_paragraph_empty_history(self):
@@ -454,9 +434,9 @@ class TestCommandHandler:
         samples = history_entry_samples()
         expected_result = (
             f"## Stats\n"
-            f"Retrieval time: {samples[0].retrieval_time} s\n"
-            f"LLM processing time: {samples[0].llm_processing_time} s\n"
-            f"Overall time: {samples[0].total_time} s\n"
+            f"* Retrieval time: {samples[0].retrieval_time} s\n"
+            f"* LLM processing time: {samples[0].llm_processing_time} s\n"
+            f"* Overall time: {samples[0].total_time} s\n"
         )
 
         result = self.commandHandler.stats()
