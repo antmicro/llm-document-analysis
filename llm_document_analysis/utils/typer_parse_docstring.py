@@ -8,7 +8,7 @@ Module containing parser which extracts information
 from docstring for typer CLI.
 """
 
-from typing import Annotated, Callable, _AnnotatedAlias
+from typing import Annotated, Callable, _AnnotatedAlias, get_args
 
 SKIP_PARSING = False
 
@@ -38,13 +38,16 @@ def parse_docstring(func: Callable) -> Callable:
 
     name_argument = {param.arg_name: param for param in docstring.params}
 
-    arguments = len(func.__annotations__) - len(func.__defaults__)
+    arguments = len(func.__annotations__) - 1 - len(func.__defaults__ or [])
     for ix, (name, annotation) in enumerate(func.__annotations__.items()):
-        if (
-            isinstance(annotation, _AnnotatedAlias)
-            or name not in name_argument
-        ):
+        if isinstance(annotation, _AnnotatedAlias):
+            _, typer_info = get_args(annotation)
+            if not typer_info.help:
+                typer_info.help = name_argument[name].description
             continue
+        elif name not in name_argument:
+            continue
+
         func.__annotations__[name] = Annotated[
             annotation,
             (Argument if ix < arguments else Option)(
