@@ -82,6 +82,17 @@ class Session:
         except UserAlreadyExistsError:
             Logger.warning("User already exists")
 
+    def is_cli(self) -> bool:
+        """
+        Checks whether the session is used from command line interface.
+
+        Returns
+        -------
+        bool
+            True if the session is used from command line interface.
+        """
+        return self.user_id == "local"
+
     #########
     # Chats #
     #########
