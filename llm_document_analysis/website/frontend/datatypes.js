@@ -717,16 +717,19 @@ class HistoryEntryMessage extends HistoryEntry {
  * Represents information about processed files by a server.
  * @class
  * @property {FileActionResponse[]} fileActionResponses - Information from server.
+ * @property {string} text - Additional message sent along with action codes.
  */
 class HistoryEntryFileAction extends HistoryEntry {
   /**
    * Represents information about processed files by a server.
    * @constructor
    * @param {FileActionResponse[]} fileActionResponses - Information from server.
+   * @param {string} text - Additional message sent along with action codes.
    */
-  constructor(fileActionResponses) {
+  constructor(fileActionResponses, text) {
     super();
     this.fileActionResponses = fileActionResponses;
+    this.text = text;
   }
 
   /**
@@ -750,6 +753,11 @@ class HistoryEntryFileAction extends HistoryEntry {
     });
     entry.textContent = msgs.join("\n\n");
 
+    if(this.text !== "") {
+      entry.textContent += "\n\n";
+      entry.textContent += this.text;
+    }
+
     entry.classList.add("history-bot");
     return entry;
   }
@@ -760,7 +768,7 @@ class HistoryEntryFileAction extends HistoryEntry {
    * @returns {boolean} True when not empty. Otherwise, false.
    */
   isEmpty() {
-    return this.fileActionResponses.length === 0;
+    return this.fileActionResponses.length === 0 && this.text === "";
   }
 
   /**
@@ -783,7 +791,7 @@ class HistoryEntryFileAction extends HistoryEntry {
    */
   static fromJSON(json) {
     return new HistoryEntryFileAction(
-      json.file_actions.map((json) => new FileActionResponse(json.name, json.tag, json.code))
+      json.file_actions.map((json) => new FileActionResponse(json.name, json.tag, json.code)), json.message
     );
   }
 }
