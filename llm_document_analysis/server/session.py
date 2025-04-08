@@ -392,6 +392,41 @@ class Session:
         chat = self._ensure_chat(chat_id, self.process.__qualname__)
         return Capabilities(streaming=chat.chat_model.streaming)
 
+    def process_image(
+        self,
+        chat_id: ChatId,
+        path: Optional[str] = None,
+        url: Optional[str] = None,
+        prompt: Optional[str] = "",
+    ) -> HistoryEntry:
+        """
+        Processes a request containing an image.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        path: Optional[str]
+            Path to the image for multi-modal processing
+        url: Optional[str]
+            URL of the image for multi-modal processing
+        prompt: Optional[str]
+            Prompt that will be passed to the model along with an image
+
+        Returns
+        -------
+        HistoryEntry
+            Response of the model
+        """
+        chat = self._ensure_chat(chat_id, self.process.__qualname__)
+        return chat.process_image(
+            self.db,
+            path=path,
+            url=url,
+            prompt=prompt,
+            user_id=self.user_id,
+        )
+
     def toggle_direct(self, chat_id: ChatId) -> str:
         """
         Toggle processing raw input for a given chat.
