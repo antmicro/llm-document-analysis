@@ -386,6 +386,45 @@ class Chat:
             query_scores=query_scores,
         )
 
+    def process_image(
+        self,
+        db: Database,
+        path: Optional[str] = None,
+        url: Optional[str] = None,
+        prompt: Optional[str] = "",
+        user_id: UserId = LOCAL_ID,
+    ) -> HistoryEntry:
+        """
+        Processes a request containing an image.
+
+        Parameters
+        ----------
+        db : Database
+            Database storing history entries
+        path: Optional[str]
+            Path to the image for multi-modal processing
+        url: Optional[str]
+            URL of the image for multi-modal processing
+        prompt: Optional[str]
+            Prompt that will be passed to the model along with an image
+        user_id : UserId
+            ID of the user who provided the prompt
+
+        Returns
+        -------
+        HistoryEntry
+            Response of the model
+        """
+        response = self.chat_model.process_image(path, url, prompt)
+
+        history_entry = HistoryEntry(
+            response=response,
+            prompt=prompt,
+        )
+        self.history.add_entry(history_entry)
+        db.add_history_entry(self.id, user_id, history_entry, "", [])
+        return history_entry
+
     def iter_question(
         self, prepared_questions: Optional[List[str]] = None
     ) -> Iterator[Optional[str]]:
