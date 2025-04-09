@@ -105,7 +105,7 @@ class Session {
       const chatId = (await (await fetch("/session/new_chat")).json()).id;
       return new Session(jwt_data.id, jwt_data.max_age, chatId);
     } catch (error) {
-      handleException(error, "New session cannot be created due to");
+      reportException(error, "New session cannot be created due to");
       return Promise.reject(error);
     }
   }
@@ -147,7 +147,7 @@ async function refreshSystemState() {
   try {
     response = await (await fetch("/system_state")).json();
   } catch (error) {
-    handleException(error, "System state cannot be refresh due to");
+    reportException(error, "System state cannot be refresh due to");
     return Promise.reject(error);
   }
   const systemState = SystemState.fromJSON(response);
@@ -561,14 +561,33 @@ function setInitialOptions(typeOptions, tagOptions) {
   });
 }
 
-function handleException(error, message) {
+
+/**
+ * Show an exception with the message provided.
+ * the modal.
+ * @param {Exception | string} error - An exception or exception message.
+ * @param {string} context - A description what has happened to provide a context to a user.
+ */
+function reportException(error, context) {
   if (String(error).includes("JSON.parse")) {
     error = "JSON parsing error. Server returned a non-JSON response."
+  }
+  currentMessage = `${context} ${error}`;
+  const history = document.querySelector("#history");
+  if (history.children.length >= 1) {
+    const lastIndex = history.children.length - 1;
+    const history = document.querySelector("#history");
+    const prevMessage = history.children[lastIndex].innerText;
+
+    // Prevent duplicates.
+    if (prevMessage === currentMessage) {
+      return
+    }
   }
   appendHistory(
     new HistoryEntryMessage(
       "error",
-      `${message} ${error}`
+      currentMessage
     )
   );
 }
