@@ -866,4 +866,4 @@ class CommandHandler:
 
     @property
     def chat(self) -> "Chat":
-        return self.session._ensure_chat(self.chat_id, self.chat.__qualname__)
+        return self.session._ensure_chat(self.chat_id, "CommandHandler.chat")
