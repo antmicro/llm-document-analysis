@@ -593,3 +593,47 @@ class SessionManager:
 
         # Call function processing request
         return self.session_mapping[id].check_capabilities(chat_id)
+
+    def request_image(
+        self,
+        id: str,
+        chat_id: ChatId,
+        path: Optional[str] = None,
+        url: Optional[str] = None,
+        prompt: Optional[str] = "",
+    ) -> HistoryEntry:
+        """
+        Assigns an incoming image query to a chat.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        path: Optional[str]
+            Path to the image for multi-modal processing
+        url: Optional[str]
+            URL of the image for multi-modal processing
+        prompt: Optional[str]
+            Prompt that will be passed to the model along with an image
+
+        Returns
+        -------
+        HistoryEntry
+            Response of the model
+
+        Raises
+        ------
+        ValueError
+            Raised when session ID is not in dictionary
+        """
+        # Check if session ID is mapped
+        if id not in self.session_mapping:
+            msg = f"Session '{id}' does not exist"
+            raise ValueError(msg)
+
+        # Call function processing request
+        return self.session_mapping[id].process_image(
+            chat_id, path=path, url=url, prompt=prompt
+        )
