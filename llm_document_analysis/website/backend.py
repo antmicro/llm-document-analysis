@@ -1339,12 +1339,13 @@ class ServerWithWorker(FastAPI):
         ResponseTypeOptions
             Response with a list of supported types.
         """
-        options = Parser.list_types()
+        options = list(Parser.list_types())
+        options.append("png")
         LOGGER.info(f"Requested type options: {options}")
         return ResponseTypeOptions(
             type=SystemMessageType.INFO,
             message="",
-            options=list(options),
+            options=options,
             default=Parser.get_default(self.config),
             file_extension_mapping=Parser.get_extension_mapping(
                 self.config, single=True
