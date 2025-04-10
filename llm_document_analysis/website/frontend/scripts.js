@@ -425,6 +425,21 @@ async function postFiles(fileItems) {
     formData.append("files", fileItem.file);
     formData.append("tags", fileItem.tag);
     formData.append("file_types", fileItem.type);
+
+    // Show uploaded image as a chat message
+    if(fileItem.type == "png") {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.createElement("img");
+        img.src = e.target.result;
+
+        const history = document.getElementById("history");
+        img.classList.add("history-user");
+        history.appendChild(img);
+        scrollToBottom(history);
+      }
+      reader.readAsDataURL(fileItem.file);
+    }
   });
 
   await postFormData(formData);
