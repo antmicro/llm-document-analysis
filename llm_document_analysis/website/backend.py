@@ -1333,6 +1333,25 @@ class ServerWithWorker(FastAPI):
         )
         return True
 
+    @server_endpoints.register_method("/get_tags", SESSION_APP)
+    async def get_shared_tags(self, request: Request) -> JSONResponse:
+        """
+        Fetches all tags present in shared resources.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+
+        Returns
+        -------
+        JSONResponse
+            Response with a list of tags in shared resources.
+        """
+        tag_dir = Path(server_resources) / self.SHARED_RESOURCES
+        tags = os.listdir(tag_dir)
+        return JSONResponse(tags)
+
     def _register_session(
         self, session_id: str | None = None
     ) -> tuple[str, dict, str, datetime]:
