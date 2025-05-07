@@ -67,4 +67,6 @@ COPY . /kenning-llm-document-analysis
 RUN $PIPINST --no-deps "/kenning-llm-document-analysis"
 RUN rm -rf /kenning-llm-document-analysis
 
+COPY version.txt /version.txt
+
 ENTRYPOINT ["llm-analysis"]
