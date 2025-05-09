@@ -124,35 +124,18 @@ class Database(Configurable):
         hash = self._hash_document(content)
 
         exists_hash = self.storage.contains_document_hash(hash)
+        preamble = str(query.preamble) if query.preamble else None
 
         if not exists_hash:
-            # Parse document
-            preamble = (
-                str(query.preamble) if query.preamble is not None else None
-            )
             doc = self._parse(Path(query.path), query.source_type, preamble)
             query.source_type = doc.source_type
             new_id = self.storage.add_document(
                 query=query.to_storage_query(hash)
             )
-
-            # Add paragraphs and embeddings with a preamble.
-            if preamble is not None:
-                preamble_paragraph = SourcedParagraph(
-                    headings=["Information about document"],
-                    sentences=[preamble],
-                    source=query.path,
-                )
-                self.storage.add_document_paragraphs(
-                    hash=hash,
-                    paragraphs=(preamble_paragraph, *doc.entries),
-                )
-            # Add paragraphs and embeddings without a preamble.
-            else:
-                self.storage.add_document_paragraphs(
-                    hash=hash,
-                    paragraphs=doc.entries,
-                )
+            self.storage.add_document_paragraphs(
+                hash=hash,
+                paragraphs=doc.entries,
+            )
             uuids = self.storage.get_document_sentence_uuids_by_hash(hash=hash)
             self.retriever.add_embeddings(doc, uuids)
         else:
@@ -163,6 +146,26 @@ class Database(Configurable):
             new_id = self.storage.add_document(
                 query=query.to_storage_query(hash)
             )
+
+        if preamble is not None:
+            if (
+                exists_hash
+                and preamble in self.storage.get_document_type_by_hash(hash)
+            ):
+                return new_id
+
+            preamble_paragraph = SourcedParagraph(
+                headings=["Information about document"],
+                sentences=[preamble],
+                source=query.path,
+            )
+            preamble_id = self.storage.add_document_paragraphs(
+                hash=hash,
+                paragraphs=[preamble_paragraph],
+            )[0]
+            uuids = self.storage.get_paragraph_sentence_uuids(preamble_id)
+            self.retriever.add_preamble_embeddings(preamble, uuids)
+
         return new_id
 
     def get_document_id(self, query: DocumentInsertQueryDB) -> DocId:
