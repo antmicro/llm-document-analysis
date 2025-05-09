@@ -86,7 +86,7 @@ class Storage(ABC):
     @abstractmethod
     def add_document_paragraphs(
         self, hash: str, paragraphs: Iterable[Paragraph]
-    ):
+    ) -> list[ParagraphId]:
         """
         Adds paragraphs to the storage that correspond to the given document
         hash.
@@ -97,6 +97,11 @@ class Storage(ABC):
             Hash of the document
         paragraphs : Iterable[Paragraph]
             Paragraphs to add
+
+        Returns
+        -------
+        list[ParagraphId]
+            IDs of the inserted paragraphs
         """
         ...
 

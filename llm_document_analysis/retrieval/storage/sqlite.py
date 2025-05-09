@@ -280,8 +280,9 @@ class SqliteStorage(Storage):
     @check_hash(should_exist=True)
     def add_document_paragraphs(
         self, hash: str, paragraphs: Iterable[Paragraph]
-    ):
+    ) -> list[ParagraphId]:
         with self.conn:
+            ids = []
             for par in paragraphs:
                 uuids = [str(uuid.uuid4()) for _ in par.sentences]
                 latest = self._get_sentence_number()
@@ -302,6 +303,8 @@ class SqliteStorage(Storage):
                     "INSERT INTO headings(paragraph_id, content)VALUES (?, ?);",  # noqa: E501
                     [(par_id, c) for c in par.headings],
                 )
+                ids.append(par_id)
+            return ids
 
     def remove_document_paragraphs(self, hash: str):
         with self.conn:
