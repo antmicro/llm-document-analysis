@@ -139,6 +139,7 @@ class SimpleRetriever(Retriever):
 
         uuids = set([res.uuid for res in chain(*results.values())])
 
+        # Retrieve paragraphs using the specified method
         if self.sentence and self.same_paragraph:
             paragraphs = storage.get_chat_unique_sentences_from_paragraph(
                 sentence_ids=uuids, chat_id=chat_id, before=before, after=after
@@ -152,27 +153,46 @@ class SimpleRetriever(Retriever):
                 sentence_ids=uuids, chat_id=chat_id
             )
 
-        paragraph_ids = [id for id, _ in paragraphs]
-        paragraph_content = [par for _, par in paragraphs]
-
+        # Order paragraphs based on scores
         scores = self.rank.score(
-            [(text, p.format()) for p in paragraph_content]
+            [(text, paragraph.format()) for _, paragraph in paragraphs]
         )
         if scores.tolist():
             # Calculate softmax
             scores = np.exp(scores) / np.sum(np.exp(scores))
 
-        return [
-            x[1]
-            for x in sorted(
-                zip(scores, paragraph_content), key=lambda x: -x[0]
+        paragraphs = [
+            x for x in sorted(zip(scores, paragraphs), key=lambda x: -x[0])
+        ][:limit]
+
+        # Select paragraphs containing preamble
+        new_paragraphs = []
+        preambles = [
+            paragraph
+            for paragraph in paragraphs
+            if paragraph[1][1].headings == ["Information about document"]
+        ]
+        for score, (par_id, preamble) in preambles:
+            sentences = list(preamble.sentences)
+            sentences.insert(
+                0, "The paragraphs below are taken from one document. "
             )
-        ][:limit], [
-            x[0]
-            for x in sorted(
-                zip(scores, paragraph_content), key=lambda x: -x[0]
-            )
-        ][:limit], paragraph_ids
+            preamble.sentences = sentences
+            new_paragraphs.append((score, (par_id, preamble)))
+
+        new_paragraphs.extend(
+            [
+                paragraph
+                for paragraph in paragraphs
+                if paragraph not in preambles
+            ]
+        )
+
+        paragraph_content = [par for _, (_, par) in new_paragraphs]
+        paragraph_scores = [score for score, (_, _) in new_paragraphs]
+        paragraph_ids = [id for _, (id, _) in new_paragraphs]
+
+        return paragraph_content, paragraph_scores, paragraph_ids
 
     def score_response(
         self, paragraphs: Iterable[SourcedParagraph], text: str
