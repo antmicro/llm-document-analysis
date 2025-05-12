@@ -377,6 +377,21 @@ class SqliteStorage(Storage):
             hash,
         )
 
+    def get_document_preambles_by_hash(self, hash: str) -> Iterable[str]:
+        return self._fetchall(
+            "SELECT preamble FROM documents WHERE hash = ?;", hash
+        )
+
+    def get_paragraph_sentence_uuids(
+        self, par_id: ParagraphId
+    ) -> Iterable[str]:
+        return self._fetchall(
+            """SELECT uuid FROM paragraphs
+                JOIN sentences ON paragraphs.id = sentences.paragraph_id
+                WHERE paragraphs.id = ?;""",
+            par_id,
+        )
+
     def contains_document_hash(self, hash: str) -> bool:
         res = self._fetchone("SELECT id FROM documents WHERE hash = ?;", hash)
         return res is not None

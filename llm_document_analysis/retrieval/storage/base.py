@@ -186,6 +186,42 @@ class Storage(ABC):
         ...
 
     @abstractmethod
+    def get_document_preambles_by_hash(self, hash: str) -> Iterable[str]:
+        """
+        Retrieves all preambles associated with the given document.
+
+        Parameters
+        ----------
+        hash : str
+            Document hash
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved document preambles
+        """
+        ...
+
+    @abstractmethod
+    def get_paragraph_sentence_uuids(
+        self, par_id: ParagraphId
+    ) -> Iterable[str]:
+        """
+        Retrieves UUIDs of sentences that correspond to a given paragraph ID.
+
+        Parameters
+        ----------
+        par_id : ParagraphId
+            Paragraph ID
+
+        Returns
+        -------
+        Iterable[str]
+            UUIDs of the retrieved sentences
+        """
+        ...
+
+    @abstractmethod
     def contains_document_hash(self, hash: str) -> bool:
         """
         Checks whether the document hash is in the storage.
