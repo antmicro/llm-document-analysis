@@ -1038,6 +1038,8 @@ class ServerWithWorker(FastAPI):
         ):
             if preamble is None:
                 continue
+            if file_item is None:
+                continue
             file_item.preamble = preamble.message
 
         try:
