@@ -165,13 +165,30 @@ class SimpleRetriever(Retriever):
             x for x in sorted(zip(scores, paragraphs), key=lambda x: -x[0])
         ][:limit]
 
-        # Select paragraphs containing preamble
-        new_paragraphs = []
-        preambles = [
-            paragraph
+        # Retrieve a preamble for each paragraph
+        documents = [
+            storage.get_paragraph_document(paragraph[1][0])
             for paragraph in paragraphs
-            if paragraph[1][1].headings == ["Information about document"]
         ]
+
+        preambles = []
+        for document in documents:
+            preamble = storage.get_preamble_paragraph(
+                document, chat_id=chat_id
+            )
+            if preamble and preamble not in preambles:
+                preambles.append(preamble)
+
+        scores = self.rank.score(
+            [(text, paragraph.format()) for _, paragraph in preambles]
+        )
+        if scores.tolist():
+            scores = np.exp(scores) / np.sum(np.exp(scores))
+
+        preambles = [par for par in zip(scores, preambles)]
+
+        # Order paragraphs based on the document they belong to
+        new_paragraphs = []
         for score, (par_id, preamble) in preambles:
             sentences = list(preamble.sentences)
             sentences.insert(
@@ -180,13 +197,10 @@ class SimpleRetriever(Retriever):
             preamble.sentences = sentences
             new_paragraphs.append((score, (par_id, preamble)))
 
-            doc_hash = storage.get_paragraph_document(par_id)
-
-            # Select paragraphs from the same document as the preamble
             document_paragraphs = [
                 paragraph
                 for paragraph in paragraphs
-                if storage.get_paragraph_document(paragraph[1][0]) == doc_hash
+                if paragraph[1][1].source == preamble.source
             ]
 
             new_paragraphs.extend(
@@ -196,6 +210,15 @@ class SimpleRetriever(Retriever):
                     if paragraph not in preambles
                 ]
             )
+
+        sources = [preamble[1][1].source for preamble in preambles]
+        new_paragraphs.extend(
+            [
+                paragraph
+                for paragraph in paragraphs
+                if paragraph[1][1].source not in sources
+            ]
+        )
 
         paragraph_content = [par for _, (_, par) in new_paragraphs]
         paragraph_scores = [score for score, (_, _) in new_paragraphs]
