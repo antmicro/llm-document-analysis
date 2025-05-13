@@ -180,13 +180,22 @@ class SimpleRetriever(Retriever):
             preamble.sentences = sentences
             new_paragraphs.append((score, (par_id, preamble)))
 
-        new_paragraphs.extend(
-            [
+            doc_hash = storage.get_paragraph_document(par_id)
+
+            # Select paragraphs from the same document as the preamble
+            document_paragraphs = [
                 paragraph
                 for paragraph in paragraphs
-                if paragraph not in preambles
+                if storage.get_paragraph_document(paragraph[1][0]) == doc_hash
             ]
-        )
+
+            new_paragraphs.extend(
+                [
+                    paragraph
+                    for paragraph in document_paragraphs
+                    if paragraph not in preambles
+                ]
+            )
 
         paragraph_content = [par for _, (_, par) in new_paragraphs]
         paragraph_scores = [score for score, (_, _) in new_paragraphs]
