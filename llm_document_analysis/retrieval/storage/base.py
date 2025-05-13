@@ -222,6 +222,23 @@ class Storage(ABC):
         ...
 
     @abstractmethod
+    def get_paragraph_document(self, par_id: ParagraphId) -> str:
+        """
+        Returns the document hash of a given paragraph ID.
+
+        Parameters
+        ----------
+        par_id : ParagraphId
+            Paragraph ID
+
+        Returns
+        -------
+        str
+            Hash of the document that the paragraph belongs to
+        """
+        ...
+
+    @abstractmethod
     def contains_document_hash(self, hash: str) -> bool:
         """
         Checks whether the document hash is in the storage.

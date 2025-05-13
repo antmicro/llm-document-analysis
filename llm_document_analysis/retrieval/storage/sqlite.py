@@ -392,6 +392,11 @@ class SqliteStorage(Storage):
             par_id,
         )
 
+    def get_paragraph_document(self, par_id: ParagraphId) -> str:
+        return self._fetchone(
+            "SELECT doc_hash FROM paragraphs WHERE id = ?;", par_id
+        )
+
     def contains_document_hash(self, hash: str) -> bool:
         res = self._fetchone("SELECT id FROM documents WHERE hash = ?;", hash)
         return res is not None
