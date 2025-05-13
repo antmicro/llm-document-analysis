@@ -19,7 +19,6 @@ from collections.abc import Coroutine
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from itertools import zip_longest
 from pathlib import Path
 from time import localtime, strftime
 from typing import (
@@ -211,6 +210,7 @@ class Preamble:
 
     session_id: str
     message: str
+    tag: str
 
 
 class ServerWithWorker(FastAPI):
@@ -1033,14 +1033,11 @@ class ServerWithWorker(FastAPI):
             if preamble.session_id == session_id
         ]
 
-        for file_item, preamble in zip_longest(
-            collected_file_items, matching_preambles
-        ):
-            if preamble is None:
-                continue
-            if file_item is None:
-                continue
-            file_item.preamble = preamble.message
+        for file_item in collected_file_items:
+            for preamble in matching_preambles:
+                if preamble.tag != file_item.tag:
+                    continue
+                file_item.preamble = preamble.message
 
         try:
             return await self.add_request(
@@ -1331,7 +1328,11 @@ class ServerWithWorker(FastAPI):
         # Attach a preamble to a subsequent file upload message.
         associated_session = request.cookies.get(SESSION_KEY)
         self._preambles.append(
-            Preamble(session_id=associated_session, message=str(body))
+            Preamble(
+                session_id=associated_session,
+                message=body.content,
+                tag=body.tag,
+            )
         )
         return True
 

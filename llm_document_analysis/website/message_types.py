@@ -210,16 +210,12 @@ class PreambleData(BaseModel):
     ----------
     content : str
         Textual content of a preamble.
+    tag : str
+        Shared tag of the document associated with the preamble
     """
 
     content: str
-
-    def __str__(self) -> str:
-        """
-        Convert the preamble data to the string
-        describing the document.
-        """
-        return self.content
+    tag: str
 
 
 class FileAction(FileDescription):

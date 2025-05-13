@@ -43,7 +43,7 @@ window.addEventListener("message", async (event) => {
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ content: messageData.content }),
+    body: JSON.stringify({ content: messageData.content, tag: messageData.tag }),
   });
 
   if (!response) {
