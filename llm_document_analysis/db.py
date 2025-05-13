@@ -10,7 +10,7 @@ Module containing a `Database`.
 from dataclasses import dataclass
 from hashlib import md5
 from pathlib import Path
-from typing import Iterable, Optional, Sequence
+from typing import Iterable, Sequence
 
 from llm_document_analysis.chat.history import (
     HistoryEntry,
@@ -127,7 +127,7 @@ class Database(Configurable):
         preamble = str(query.preamble) if query.preamble else None
 
         if not exists_hash:
-            doc = self._parse(Path(query.path), query.source_type, preamble)
+            doc = self._parse(Path(query.path), query.source_type)
             query.source_type = doc.source_type
             new_id = self.storage.add_document(
                 query=query.to_storage_query(hash)
@@ -158,6 +158,7 @@ class Database(Configurable):
                 headings=["Information about document"],
                 sentences=[preamble],
                 source=query.path,
+                filename=query.path,
             )
             preamble_id = self.storage.add_document_paragraphs(
                 hash=hash,
@@ -632,7 +633,6 @@ class Database(Configurable):
         self,
         path: Path,
         source_type: SourceTypes,
-        preamble: Optional[str] = None,
     ) -> Document:
         """
         Wraps the parsing function from `scraping` module.
@@ -646,17 +646,13 @@ class Database(Configurable):
             Path to the file
         source_type : SourceTypes
             Type of the file
-        preamble : Optional[str]
-            Preamble of the document describing its content or purpose.
 
         Returns
         -------
         Document
             Parsed document
         """
-        return parse_file(
-            str(path), source_type, config=self.config, preamble=preamble
-        )
+        return parse_file(str(path), source_type, config=self.config)
 
     @classmethod
     def config_name(cls):

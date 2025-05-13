@@ -70,7 +70,6 @@ def parse_file(
     sentence_tokenizer: Optional[Callable[[str], List[str]]] = None,
     ensure_nltk: bool = True,
     config: Config = None,
-    preamble: str | None = None,
 ) -> Document:
     """
     Parses the file and returns composed Document.
@@ -88,9 +87,6 @@ def parse_file(
         and downloads it.
     config : Config
         Configuration.
-    preamble : str | None
-        Preamble of the document describing type and content
-        of the document. By default, None.
 
     Returns
     -------
@@ -124,16 +120,10 @@ def parse_file(
         msg = f"Could not parse file {path} of type {type.value}"
         raise ParserException(msg)
 
-    if isinstance(preamble, str) and preamble.strip():
-        paragraphs.insert(
-            0, Paragraph(["Information about the document"], preamble)
-        )
-
     return Document(
         path=path,
         source_type=SourceTypes(parser.source_type),
         entries=paragraphs,
-        preamble=preamble,
     )
 
 
