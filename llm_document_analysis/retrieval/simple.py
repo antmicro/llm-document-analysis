@@ -189,13 +189,13 @@ class SimpleRetriever(Retriever):
 
         # Order paragraphs based on the document they belong to
         new_paragraphs = []
-        for score, (par_id, preamble) in preambles:
+        for score, (preamble_id, preamble) in preambles:
             sentences = list(preamble.sentences)
             sentences.insert(
                 0, "The paragraphs below are taken from one document. "
             )
             preamble.sentences = sentences
-            new_paragraphs.append((score, (par_id, preamble)))
+            new_paragraphs.append((score, (preamble_id, preamble)))
 
             document_paragraphs = [
                 paragraph
@@ -205,9 +205,9 @@ class SimpleRetriever(Retriever):
 
             new_paragraphs.extend(
                 [
-                    paragraph
-                    for paragraph in document_paragraphs
-                    if paragraph not in preambles
+                    (score, (par_id, paragraph))
+                    for score, (par_id, paragraph) in document_paragraphs
+                    if par_id != preamble_id
                 ]
             )
 
