@@ -190,6 +190,15 @@ class ManageChatDocs(BaseModel):
     chat_id: ChatId
 
 
+class ManageChatTag(BaseModel):
+    """
+    The format for managing chat documents based on their tags.
+    """
+
+    tag: str
+    chat_id: ChatId
+
+
 class Paragraph(BaseModel):
     """Paragraph representation for client-server communication."""
 
