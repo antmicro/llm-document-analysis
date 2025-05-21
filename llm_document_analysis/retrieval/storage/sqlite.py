@@ -692,6 +692,16 @@ class SqliteStorage(Storage):
         )
 
     @check_chat(should_exist=True)
+    def get_chat_document_by_tag(self, chat_id: ChatId, tag: str) -> DocId:
+        return self._fetchone(
+            """SELECT doc_id FROM chatContext
+                JOIN documents on doc_id = documents.id
+                WHERE chat_id = ? AND tag = ?;""",
+            chat_id,
+            tag,
+        )
+
+    @check_chat(should_exist=True)
     def get_chat_document_by_sentence(
         self, sentence_id: str, chat_id: ChatId
     ) -> Document:

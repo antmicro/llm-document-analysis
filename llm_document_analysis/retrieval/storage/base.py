@@ -557,6 +557,25 @@ class Storage(ABC):
         ...
 
     @abstractmethod
+    def get_chat_document_by_tag(self, chat_id: ChatId, tag: str) -> DocId:
+        """
+        Retrieve chat document ID by shared tag.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        tag : str
+            Shared tag of the document
+
+        Returns
+        -------
+        DocId
+            Retrieved chat document ID
+        """
+        ...
+
+    @abstractmethod
     def get_chat_documents_information(
         self, chat_id: ChatId
     ) -> Iterable[ChatDocumentInformation]:
