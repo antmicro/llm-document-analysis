@@ -380,7 +380,13 @@ class SessionManager:
         """
         self.session_mapping[id].add_to_chat(chat_id, doc_id, context)
 
-    def remove_from_chat(self, id: str, chat_id: ChatId, doc_id: DocId):
+    def remove_from_chat(
+        self,
+        id: str,
+        chat_id: ChatId,
+        doc_id: Optional[DocId] = None,
+        tag: Optional[str] = None,
+    ):
         """
         Removes document from the session chat.
 
@@ -390,10 +396,14 @@ class SessionManager:
             Session ID
         chat_id : ChatId
             Chat ID
-        doc_id : DocId
+        doc_id : Optional[DocId]
             Document ID
+        tag : Optional[str]
+            Shared tag of the document
         """
-        self.session_mapping[id].remove_from_chat(chat_id, doc_id)
+        self.session_mapping[id].remove_from_chat(
+            chat_id, doc_id=doc_id, tag=tag
+        )
 
     def add_to_context(self, id: str, chat_id: ChatId, doc_id: DocId):
         """
@@ -410,7 +420,13 @@ class SessionManager:
         """
         self.session_mapping[id].add_to_context(chat_id, doc_id)
 
-    def remove_from_context(self, id: str, chat_id: ChatId, doc_id: DocId):
+    def remove_from_context(
+        self,
+        id: str,
+        chat_id: ChatId,
+        doc_id: Optional[DocId] = None,
+        tag: Optional[str] = None,
+    ):
         """
         Removes sentences, headings and paragraphs from the
         database and deletes corresponding entries in the
@@ -422,10 +438,14 @@ class SessionManager:
             Session ID
         chat_id : ChatId
             Chat ID
-        doc_id : DocId
+        doc_id : Optional[DocId]
             Document ID
+        tag : Optional[str]
+            Shared tag of the document
         """
-        self.session_mapping[id].remove_from_context(chat_id, doc_id)
+        self.session_mapping[id].remove_from_context(
+            chat_id, doc_id=doc_id, tag=tag
+        )
 
     def get_chat_document_entries(
         self, id: str, chat_id: ChatId
