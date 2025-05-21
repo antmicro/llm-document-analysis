@@ -10,7 +10,7 @@ Module containing a `Database`.
 from dataclasses import dataclass
 from hashlib import md5
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Iterable, Optional, Sequence
 
 from llm_document_analysis.chat.history import (
     HistoryEntry,
@@ -417,7 +417,12 @@ class Database(Configurable):
         """
         self.storage.add_chat_document(chat_query=query)
 
-    def remove_chat_document(self, chat_id: ChatId, doc_id: DocId):
+    def remove_chat_document(
+        self,
+        chat_id: ChatId,
+        doc_id: Optional[DocId] = None,
+        tag: Optional[str] = None,
+    ):
         """
         Remove document from the chat.
 
@@ -425,9 +430,15 @@ class Database(Configurable):
         ----------
         chat_id : ChatId
             Chat ID
-        doc_id : DocId
+        doc_id : Optional[DocId]
             Document ID
+        tag : Optional[str]
+            Shared tag of the document
         """
+        if tag:
+            doc_id = self.storage.get_chat_document_by_tag(
+                chat_id=chat_id, tag=tag
+            )
         self.storage.remove_chat_document(chat_id=chat_id, doc_id=doc_id)
 
     def add_chat_context_document(self, chat_id: ChatId, doc_id: DocId):
@@ -443,7 +454,12 @@ class Database(Configurable):
         """
         self.storage.add_chat_context_document(chat_id=chat_id, doc_id=doc_id)
 
-    def remove_chat_context_document(self, chat_id: ChatId, doc_id: DocId):
+    def remove_chat_context_document(
+        self,
+        chat_id: ChatId,
+        doc_id: Optional[DocId] = None,
+        tag: Optional[str] = None,
+    ):
         """
         Removes chat document from the context.
 
@@ -451,9 +467,15 @@ class Database(Configurable):
         ----------
         chat_id : ChatId
             Chat ID
-        doc_id : DocId
+        doc_id : Optional[DocId]
             Document ID
+        tag : Optional[str]
+            Shared tag of the document
         """
+        if tag:
+            doc_id = self.storage.get_chat_document_by_tag(
+                chat_id=chat_id, tag=tag
+            )
         self.storage.remove_chat_context_document(
             chat_id=chat_id, doc_id=doc_id
         )
