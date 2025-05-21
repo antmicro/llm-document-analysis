@@ -58,6 +58,7 @@ from llm_document_analysis.website.message_types import (
     ChatDescription,
     ClientStatusCode,
     ManageChatDocs,
+    ManageChatTag,
     ManageUserDocs,
     NewFileDescription,
     PreambleData,
@@ -1158,6 +1159,32 @@ class ServerWithWorker(FastAPI):
         session_id = request.cookies.get(SESSION_KEY)
         return await self.add_request(
             TaskType.REMOVE_CHAT_DOCS, session_id, docs
+        )
+
+    @server_endpoints.register_method(
+        "/remove_chat_document_by_tag", SESSION_APP, method="post"
+    )
+    async def remove_chat_document_by_tag(
+        self, request: Request, body: ManageChatTag
+    ) -> ResponseFileActions:
+        """
+        Endpoint removing a document from the chat based on the shared tag.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body : ManageChatTag
+            Shared tags of documents to remove
+
+        Returns
+        -------
+        ResponseFileActions
+            Response with information about removed files
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        return await self.add_request(
+            TaskType.REMOVE_CHAT_DOCUMENT_BY_TAG, session_id, body
         )
 
     @server_endpoints.register_method(
