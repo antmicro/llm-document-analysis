@@ -52,6 +52,7 @@ from llm_document_analysis.website.message_types import (
     FileAction,
     FileActionCode,
     ManageChatDocs,
+    ManageChatTag,
     ManageUserDocs,
     NewFileDescription,
     ResponseChatDocumentInfo,
@@ -149,6 +150,8 @@ class TaskType(Enum):
     UNLOAD_CHAT_DOCS = auto()
     # Remove files
     REMOVE_CHAT_DOCS = auto()
+    # Remove files
+    REMOVE_CHAT_DOCUMENT_BY_TAG = auto()
 
     ################
     # Manage user #
@@ -176,6 +179,7 @@ WorkerFuncArgs = (
     | (str | None)
     | ManageChatDocs
     | ManageUserDocs
+    | ManageChatTag
     | Exception
     | None
 )
@@ -844,7 +848,7 @@ def remove_chat_docs(
         Result of the task
     """
     doc_id, chat_id = content
-    manager.remove_from_chat(session_id, chat_id, doc_id)
+    manager.remove_from_chat(session_id, chat_id, doc_id=doc_id)
     return FileActionCode.REMOVED
 
 
@@ -907,13 +911,44 @@ def unload_chat_docs(
     """
     doc_id, chat_id = content
     try:
-        manager.remove_from_context(session_id, chat_id, doc_id)
+        manager.remove_from_context(session_id, chat_id, doc_id=doc_id)
         code = FileActionCode.UNLOADED
     except DocumentAlreadyNotInContextError:
         code = FileActionCode.ALREADY_NOT_IN_CONTEXT
     except ValueError:
         code = FileActionCode.FAILED_CONTEXT
     return code
+
+
+@worker_task(TaskType.REMOVE_CHAT_DOCUMENT_BY_TAG)
+def remove_chat_document_by_tag(
+    session_id: str,
+    content: ManageChatTag,
+    logger: logging.Logger,
+) -> FileActionCode:
+    """
+    Removes a document from the server.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : ManageChatTag
+        Content of the task
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    (_, tag), (_, chat_id) = content
+    manager.remove_from_chat(session_id, chat_id, tag=tag)
+
+    code = FileActionCode.REMOVED
+    action = FileAction(doc_id=0, name="", tag=tag, code=code)
+    return ResponseFileActions(file_actions=[action])
 
 
 @worker_task(TaskType.CHAT_DOCUMENTS_INFO)
