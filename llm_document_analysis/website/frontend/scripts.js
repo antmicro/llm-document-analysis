@@ -31,6 +31,7 @@ class Session {
     this.maxAge = maxAge;
     this.timeout = undefined;
     this.chatId = chatId;
+    this.streaming = false;
     this.setupRefresh();
   }
 
@@ -107,7 +108,18 @@ class Session {
     try {
       const jwt_data = await (await fetch("/new_session")).json();
       const chatId = (await (await fetch("/session/new_chat")).json()).id;
-      return new Session(jwt_data.id, jwt_data.max_age, chatId);
+      const session = new Session(jwt_data.id, jwt_data.max_age, chatId);
+
+      const capabilities = await session.fetch("/session/capabilities", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id: session.chatId }),
+      });
+      session.streaming = capabilities.streaming;
+
+      return session;
     } catch (error) {
       reportException(error, "New session cannot be created due to");
       return Promise.reject(error);
@@ -229,6 +241,58 @@ async function sendPrompt(text) {
 }
 
 /**
+ * Sends request with received prompt to the backend and displays response chunks.
+ * @async
+ * @param {string} text - received input.
+ */
+async function streamResponse(text) {
+  const session = await Session.instance();
+  session.fetch("/session/streaming", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ prompt: text, chat_id: session.chatId }),
+  }).then(res => {
+    const history = document.getElementById("history");
+    const emptyMessage = new HistoryEntryBot("").message();
+    history.appendChild(renderMarkdown(emptyMessage));
+    scrollToBottom(history);
+    const bubble = history.lastChild;
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+
+    const converter = new showdown.Converter({
+      smartIndentationFix: false,
+      simpleLineBreaks: true,
+      literalMidWordUnderscores: true,
+      tables: true,
+      tasklists: true,
+      underline: true,
+      strikethrough: true,
+      requireSpaceBeforeHeadingText: true,
+    });
+
+    function read(text) {
+      reader.read().then(({ done, value }) => {
+        if (done) return;
+        const chunk = decoder.decode(value, { stream: true });
+        if (chunk.includes(`{"context"`)) {
+          console.log(JSON.parse(chunk));
+        } else {
+          text += chunk;
+          bubble.innerHTML = converter.makeHtml(text);
+          read(text);
+        }
+      });
+    }
+
+    read("");
+  });
+}
+
+/**
  * Sends request with filename to the backend.
  * @async
  * @param {string} path - path to the requested file.
@@ -284,12 +348,20 @@ async function sendButton() {
   const inputText = document.getElementById("input-text");
   if (!inputText.value) return;
   textAreaInput(true);
-  const request = sendPrompt(inputText.value);
 
-  appendHistory(new HistoryEntryUser(inputText.value));
-  inputText.value = "";
-  const historyEntry = await request;
-  appendHistory(historyEntry);
+  const session = await Session.instance();
+
+  if (session.streaming && inputText.value[0] !== "!" ) {
+    appendHistory(new HistoryEntryUser(inputText.value));
+    streamResponse(inputText.value);
+    inputText.value = "";
+  } else {
+    const request = sendPrompt(inputText.value);
+    appendHistory(new HistoryEntryUser(inputText.value));
+    inputText.value = "";
+    const historyEntry = await request;
+    appendHistory(historyEntry);
+  }
   textAreaInput(false);
 }
 
