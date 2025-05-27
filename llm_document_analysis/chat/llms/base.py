@@ -11,7 +11,18 @@ from __future__ import annotations
 
 import gc
 from abc import ABC, abstractmethod
-from typing import Dict, Iterable, List, Optional, Tuple, Type, TypeVar, Union
+from typing import (
+    Any,
+    Dict,
+    Generator,
+    Iterable,
+    List,
+    Optional,
+    Tuple,
+    Type,
+    TypeVar,
+    Union,
+)
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.history import HistoryEntry
@@ -114,6 +125,7 @@ class ChatModel(config.Configurable, ABC):
         -------
         Union[List[str], List[List[int]]]
             Tuple with response to the answer either in form of tokens or text
+            or generator for streaming the response
         """
         ...
 
@@ -282,7 +294,10 @@ class ChatModel(config.Configurable, ABC):
         context: Optional[List[str]] = None,
         history: Optional[Union[Iterable[HistoryEntry], List[str]]] = None,
         ensure_max_length: bool = True,
-    ) -> Tuple[List[str], List[Optional[str]]]:
+        streaming: bool = False,
+    ) -> Union[
+        Tuple[List[str], List[Optional[str]]], Generator[Any, Any, Any]
+    ]:
         """
         Generates answer to given prompt with additional information.
 
@@ -299,14 +314,25 @@ class ChatModel(config.Configurable, ABC):
             or list with previous questions and answers
         ensure_max_length : bool
             Check if request is too long and summarize history to shorten it
+        streaming : bool
+            Whether the response is printed iteratively in chunks
 
         Returns
         -------
-        List[str]
-            Response to the question
-        List[Optional[str]]
-            Optional summarized history
+        Union[Tuple[List[str], List[Optional[str]]], Generator[Any, Any, Any]]
+            Complete response with summarized history
+            or generator for response streaming
         """
+        if streaming:
+            requests, _ = self.create_requests(
+                prompts=prompts,
+                instructions=instructions,
+                context=context,
+                history=history,
+                ensure_max_length=ensure_max_length,
+                return_tokens=False,
+            )
+            return self._generate_stream(requests)
         return self.generate_str_token(
             prompts, instructions, context, history, ensure_max_length, False
         )

@@ -7,7 +7,17 @@
 Module with wrapper for llama-cpp-python models.
 """
 
-from typing import Callable, Dict, Iterable, List, Optional, Type, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generator,
+    Iterable,
+    List,
+    Optional,
+    Type,
+    Union,
+)
 
 from tqdm import tqdm
 
@@ -155,6 +165,16 @@ class LlamaCppModel(ChatModel):
             )
 
         return responses
+
+    def _generate_stream(self, input: List[str]) -> Generator[Any, Any, Any]:
+        for i in input:
+            tokens = self.model.tokenize(
+                bytes(i, encoding="utf-8"), add_bos=False, special=True
+            )
+            for token in self.model.generate(tokens, reset=True):
+                if token == self.model.token_eos():
+                    break
+                yield str(self.model.detokenize([token]), encoding="utf-8")
 
     @classmethod
     def config_name(cls) -> str:
