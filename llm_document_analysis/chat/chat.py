@@ -42,6 +42,7 @@ class Chat:
         without_history: bool = True,
         prompt_prefix: str = ">>>",
         process_raw: bool = False,
+        streaming: bool = False,
     ):
         """
         Creates chat instance.
@@ -61,6 +62,8 @@ class Chat:
             Prefix printed before prompt
         process_raw : bool
             Whether raw input should be passed directly to the model
+        streaming : bool
+            Whether the response should be printed iteratively in chunks
         """
         from rich.console import Console
 
@@ -75,6 +78,7 @@ class Chat:
 
         self.prompt_prefix = prompt_prefix
         self.process_raw = process_raw
+        self.streaming = streaming
         self.command_handler = None
 
     def set_command_handler(self, command_handler: CommandHandler):
@@ -255,16 +259,30 @@ class Chat:
 
         # Generate response
         start_time = time.time()
-        response, summarized_history, request = self.chat_model.generate(
-            [prompt],
-            context=str_context,
-            history=None if self.without_history else iter(self.history),
-        )
-        llm_processing_time = time.time() - start_time
-        response = response[0]
-        summarized_history = summarized_history[0]
-        request = request[0]
 
+        if self.streaming:
+            response = ""
+            for chunk in self.chat_model.generate(
+                [prompt],
+                context=str_context,
+                history=None if self.without_history else iter(self.history),
+                streaming=True,
+            ):
+                print(chunk, end="")
+                response += chunk
+            summarized_history = None
+            request = prompt
+        else:
+            response, summarized_history, request = self.chat_model.generate(
+                [prompt],
+                context=str_context,
+                history=None if self.without_history else iter(self.history),
+            )
+            response = response[0]
+            summarized_history = summarized_history[0]
+            request = request[0]
+
+        llm_processing_time = time.time() - start_time
         response_scores = db.retriever.score_response(paragraphs, response)
 
         ranked_paragraphs = [
