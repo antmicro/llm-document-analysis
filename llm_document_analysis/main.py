@@ -294,6 +294,7 @@ def chat(
     ] = None,
     questions: Optional[List[str]] = None,
     with_history: bool = True,
+    streaming: bool = False,
     config: Annotated[Config, config_option] = "llm-analysis.toml",
 ):
     """
@@ -309,6 +310,8 @@ def chat(
         if None chat will wait until next question is provided
     with_history : bool
         Whether chat should include history of conversation
+    streaming : bool
+        Whether the response should be printed iteratively in chunks
     config : Annotated[Config, config_option]
         Configuration.
 
@@ -334,6 +337,7 @@ def chat(
         without_history=not with_history,
         id=LOCAL_ID,
         web_ui=False,
+        streaming=streaming,
     )
     chat.start(db, questions)
 
