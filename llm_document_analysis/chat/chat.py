@@ -10,7 +10,7 @@ Module containing chatting mechanism.
 import re
 import readline  # noqa
 import time
-from typing import Iterator, List, Optional, Tuple, Union
+from typing import Any, Generator, Iterator, List, Optional, Tuple, Union
 from uuid import uuid4
 
 from rich.text import Text
@@ -150,7 +150,8 @@ class Chat:
                     # Continue when prompt is empty
                     continue
                 entry = self.process(prompt, db)
-                self.print_to_console(entry.format_console())
+                if not self.streaming:
+                    self.print_to_console(entry.format_console())
 
             except EOFError:
                 print("Exiting...")
@@ -322,6 +323,42 @@ class Chat:
             console_status.__exit__(None, None, None)
 
         return history_entry
+
+    def process_stream(
+        self,
+        prompt: str,
+        db: Database,
+        user_id: UserId = LOCAL_ID,
+    ) -> Generator[Any, Any, Any]:
+        """
+        Processes a prompt and saves the history entry.
+
+        If the prompt contained a command, the command is executed,
+        but the history entry is not saved.
+
+        Parameters
+        ----------
+        prompt: str
+            User request received by server
+        db : Database
+            Database used for obtaining context
+        user_id : UserId
+            ID of the user who provided the prompt
+
+        Returns
+        -------
+        Generator[Any, Any, Any]
+            LLM response in chunks
+        """
+        paragraphs, _, _ = db.query(prompt, self.max_context_entries, self.id)
+        str_context = [p.format() for p in paragraphs]
+
+        return self.chat_model.generate(
+            [prompt],
+            context=str_context,
+            history=None if self.without_history else iter(self.history),
+            streaming=True,
+        )
 
     def iter_question(
         self, prepared_questions: Optional[List[str]] = None
