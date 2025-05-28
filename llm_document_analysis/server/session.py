@@ -89,6 +89,7 @@ class Session:
         without_history: bool = False,
         id: str | None = None,
         web_ui: bool = True,
+        streaming: bool = False,
     ) -> Chat:
         """
         Creates new chat and adds it to the database.
@@ -103,13 +104,28 @@ class Session:
             Chat ID, generated if None
         web_ui : bool
             Whether chat is in web UI or CLI mode
+        streaming : bool
+            Whether the response should be printed iteratively in chunks
 
         Returns
         -------
         Chat
             Created chat
         """
-        new_chat = Chat(chat_model, without_history=without_history, id=id)
+        if streaming and "llamacpp" not in get_model_name(type(chat_model)):
+            Logger.warning(
+                "Streaming is not supported for this model."
+                + " The response will be visible after"
+                + " model inference is complete."
+            )
+            streaming = False
+
+        new_chat = Chat(
+            chat_model,
+            without_history=without_history,
+            id=id,
+            streaming=streaming,
+        )
         new_chat.set_command_handler(
             CommandHandler(self, new_chat.id, web_ui=web_ui)
         )
