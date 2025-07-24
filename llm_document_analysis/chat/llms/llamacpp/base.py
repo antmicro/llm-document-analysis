@@ -8,6 +8,7 @@ Module with wrapper for llama-cpp-python models.
 """
 
 from typing import (
+    TYPE_CHECKING,
     Any,
     Callable,
     Dict,
@@ -22,6 +23,10 @@ from typing import (
 from tqdm import tqdm
 
 from llm_document_analysis import config
+from llm_document_analysis.chat.history import (
+    HistoryEntry,
+    RankedParagraph,
+)
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
@@ -30,7 +35,13 @@ from llm_document_analysis.chat.llms.utils.tokenizers.huggingface import (
     HugginFaceTokenizer,
 )
 from llm_document_analysis.config import Parameter
+from llm_document_analysis.extract.formats import SourcedParagraph
+from llm_document_analysis.retrieval.storage.entry import UserId
 from llm_document_analysis.utils.logger import Logger
+
+if TYPE_CHECKING:
+    from llm_document_analysis.chat.chat import Chat
+    from llm_document_analysis.db import Database
 
 
 class LlamaCppModel(ChatModel):
@@ -166,15 +177,72 @@ class LlamaCppModel(ChatModel):
 
         return responses
 
-    def _generate_stream(self, input: List[str]) -> Generator[Any, Any, Any]:
+    def append_history(
+        self,
+        db: "Database",
+        chat: "Chat",
+        user_id: UserId,
+        response: str,
+        prompt: str,
+        full_prompt: str,
+        context: List[str],
+        paragraphs: List[SourcedParagraph],
+        paragraph_ids: List[int],
+        query_scores: List[float],
+    ):
+        response_scores = db.retriever.score_response(paragraphs, response)
+        ranked_paragraphs = [
+            RankedParagraph.from_sourced(p, q, r)
+            for p, q, r in zip(paragraphs, query_scores, response_scores)
+        ]
+
+        history_entry = HistoryEntry(
+            response=response,
+            prompt=prompt,
+            full_prompt=full_prompt,
+            context=context,
+            paragraphs=ranked_paragraphs,
+        )
+        chat.history.add_entry(history_entry)
+        db.add_history_entry(
+            chat.id, user_id, history_entry, "", paragraph_ids
+        )
+
+    def _generate_stream(
+        self,
+        input: List[str],
+        db: "Database",
+        chat: "Chat",
+        user_id: UserId,
+        prompts: List[str],
+        context: List[str],
+        paragraphs: List[SourcedParagraph],
+        paragraph_ids: List[int],
+        query_scores: List[float],
+    ) -> Generator[Any, Any, Any]:
         for i in input:
             tokens = self.model.tokenize(
                 bytes(i, encoding="utf-8"), add_bos=False, special=True
             )
+            text = ""
             for token in self.model.generate(tokens, reset=True):
                 if token == self.model.token_eos():
+                    self.append_history(
+                        db,
+                        chat,
+                        user_id,
+                        text,
+                        prompts[0],
+                        i,
+                        context,
+                        paragraphs,
+                        paragraph_ids,
+                        query_scores,
+                    )
                     break
-                yield str(self.model.detokenize([token]), encoding="utf-8")
+                chunk = str(self.model.detokenize([token]), encoding="utf-8")
+                text += chunk
+                yield chunk
 
     @classmethod
     def config_name(cls) -> str:

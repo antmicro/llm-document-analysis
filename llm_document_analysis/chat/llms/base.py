@@ -12,6 +12,7 @@ from __future__ import annotations
 import gc
 from abc import ABC, abstractmethod
 from typing import (
+    TYPE_CHECKING,
     Any,
     Dict,
     Generator,
@@ -30,8 +31,14 @@ from llm_document_analysis.chat.llms.utils.prompt_formatter import (
     PromptFormatter,
 )
 from llm_document_analysis.chat.llms.utils.tokenizers.base import Tokenizer
+from llm_document_analysis.retrieval.storage.entry import UserId
 from llm_document_analysis.utils.logger import Logger
 from llm_document_analysis.utils.resource_manager import URI
+
+if TYPE_CHECKING:
+    from llm_document_analysis.chat.chat import Chat
+    from llm_document_analysis.db import Database
+    from llm_document_analysis.extract.formats import SourcedParagraph
 
 ModelInputType = TypeVar("ModelInputType")
 
@@ -295,6 +302,12 @@ class ChatModel(config.Configurable, ABC):
         history: Optional[Union[Iterable[HistoryEntry], List[str]]] = None,
         ensure_max_length: bool = True,
         streaming: bool = False,
+        db: Optional["Database"] = None,
+        chat: Optional["Chat"] = None,
+        user_id: Optional[UserId] = None,
+        paragraphs: Optional[List["SourcedParagraph"]] = None,
+        paragraph_ids: Optional[List[int]] = None,
+        query_scores: Optional[List[float]] = [],
     ) -> Union[
         Tuple[List[str], List[Optional[str]]], Generator[Any, Any, Any]
     ]:
@@ -316,6 +329,18 @@ class ChatModel(config.Configurable, ABC):
             Check if request is too long and summarize history to shorten it
         streaming : bool
             Whether the response is printed iteratively in chunks
+        db : Optional[Database]
+            Database used for saving history
+        chat : Optional[Chat]
+            Chat where the request originated from
+        user_id: Optional[UserId]
+            User who provided the request
+        paragraphs : Optional[List[SourcedParagraph]]
+            Additional information in the form of paragraphs
+        paragraph_ids : Optional[List[int]]
+            IDs of the paragraphs
+        query_scores : Optional[List[float]]
+            Paragraph scores
 
         Returns
         -------
@@ -332,7 +357,17 @@ class ChatModel(config.Configurable, ABC):
                 ensure_max_length=ensure_max_length,
                 return_tokens=False,
             )
-            return self._generate_stream(requests)
+            return self._generate_stream(
+                input=requests,
+                db=db,
+                chat=chat,
+                user_id=user_id,
+                prompts=prompts,
+                context=context,
+                paragraphs=paragraphs,
+                paragraph_ids=paragraph_ids,
+                query_scores=query_scores,
+            )
         return self.generate_str_token(
             prompts, instructions, context, history, ensure_max_length, False
         )

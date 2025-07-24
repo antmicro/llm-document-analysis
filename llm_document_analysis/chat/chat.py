@@ -350,7 +350,9 @@ class Chat:
         Generator[Any, Any, Any]
             LLM response in chunks
         """
-        paragraphs, _, _ = db.query(prompt, self.max_context_entries, self.id)
+        paragraphs, query_scores, paragraph_ids = db.query(
+            prompt, self.max_context_entries, self.id
+        )
         str_context = [p.format() for p in paragraphs]
 
         return self.chat_model.generate(
@@ -358,6 +360,12 @@ class Chat:
             context=str_context,
             history=None if self.without_history else iter(self.history),
             streaming=True,
+            db=db,
+            chat=self,
+            user_id=user_id,
+            paragraphs=paragraphs,
+            paragraph_ids=paragraph_ids,
+            query_scores=query_scores,
         )
 
     def iter_question(
