@@ -28,7 +28,7 @@ The following {{project}} subcommands can be used:
 ```
 
 ```{eval-rst}
-.. autofunction:: llm_document_analysis.main.show_command
+.. autofunction:: llm_document_analysis.main.show_document
 ```
 
 ## Define new subcommand
