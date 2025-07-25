@@ -20,7 +20,7 @@ dependencies = [
     "rich<12.0.0",
     "sentence_transformers==2.3.1",
     "tokenizers~=0.19.1",
-    "typer~=0.12.3",
+    "typer~=0.15.4",
     "vllm>=0.5.0",
     "inscriptis~=2.5.0",
     "FlagEmbedding~=1.2.11",
@@ -76,7 +76,7 @@ layoutanalyzer = [
     "timm",
     "pdfplumber",
     "pillow",
-    "opencv-python",
+    "opencv-python==4.11.*",
 ]
 
 [build-system]

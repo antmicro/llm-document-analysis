@@ -59,7 +59,7 @@ RUN $PIPINST \
 RUN $PIPINST --no-build-isolation \
     'git+https://github.com/facebookresearch/detectron2.git'
 
-RUN $PIPINST opencv-python-headless
+RUN $PIPINST "opencv-python-headless==4.11.*"
 
 
 # Install the project without dependencies.
