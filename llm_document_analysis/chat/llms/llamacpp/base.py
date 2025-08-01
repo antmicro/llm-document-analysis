@@ -7,6 +7,7 @@
 Module with wrapper for llama-cpp-python models.
 """
 
+import json
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -189,7 +190,10 @@ class LlamaCppModel(ChatModel):
         paragraphs: List[SourcedParagraph],
         paragraph_ids: List[int],
         query_scores: List[float],
-    ):
+    ) -> List[RankedParagraph]:
+        if not paragraphs:
+            return []
+
         response_scores = db.retriever.score_response(paragraphs, response)
         ranked_paragraphs = [
             RankedParagraph.from_sourced(p, q, r)
@@ -207,6 +211,7 @@ class LlamaCppModel(ChatModel):
         db.add_history_entry(
             chat.id, user_id, history_entry, "", paragraph_ids
         )
+        return ranked_paragraphs
 
     def _generate_stream(
         self,
@@ -227,7 +232,7 @@ class LlamaCppModel(ChatModel):
             text = ""
             for token in self.model.generate(tokens, reset=True):
                 if token == self.model.token_eos():
-                    self.append_history(
+                    ranked_paragraphs = self.append_history(
                         db,
                         chat,
                         user_id,
@@ -239,6 +244,14 @@ class LlamaCppModel(ChatModel):
                         paragraph_ids,
                         query_scores,
                     )
+                    if len(ranked_paragraphs) > 0:
+                        yield json.dumps(
+                            {
+                                "context": [
+                                    p.to_dict() for p in ranked_paragraphs
+                                ]
+                            }
+                        )
                     break
                 chunk = str(self.model.detokenize([token]), encoding="utf-8")
                 text += chunk
