@@ -38,6 +38,16 @@ class RankedParagraph(SourcedParagraph):
             response_score=response_score,
         )
 
+    def to_dict(self):
+        return {
+            "headings": self.headings,
+            "sentences": self.sentences,
+            "source": self.source,
+            "filename": self.filename,
+            "query_score": float(self.query_score),
+            "response_score": float(self.response_score),
+        }
+
 
 @dataclass
 class HistoryEntry:
