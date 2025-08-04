@@ -100,6 +100,20 @@ class DeviceInfo:
     total: float
 
 
+@dataclass
+class Capabilities:
+    """
+    Capabilities of the currently loaded model.
+
+    Attributes
+    ----------
+    streaming : bool
+        Model support for streaming the response
+    """
+
+    streaming: bool
+
+
 class ResponseItem(BaseModel):
     """
     The format of the message that will be shown in web UI.
