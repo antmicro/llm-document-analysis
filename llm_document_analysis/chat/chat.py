@@ -150,7 +150,10 @@ class Chat:
                     # Continue when prompt is empty
                     continue
                 entry = self.process(prompt, db)
-                if not self.streaming:
+                if (
+                    not self.streaming
+                    or self.command_handler.is_system_command(prompt)
+                ):
                     self.print_to_console(entry.format_console())
 
             except EOFError:
@@ -234,7 +237,8 @@ class Chat:
             return HistoryEntry(response=self.command_handler.handle(prompt))
 
         overall_start = time.time()
-        if use_console_status:
+
+        if use_console_status and not self.streaming:
             msg = "Generating response\n"
             console_status = self.console.status(msg)
             console_status.__enter__()
@@ -262,26 +266,35 @@ class Chat:
         start_time = time.time()
 
         if self.streaming:
-            response = ""
             for chunk in self.chat_model.generate(
                 [prompt],
                 context=str_context,
                 history=None if self.without_history else iter(self.history),
                 streaming=True,
+                db=db,
+                chat=self,
+                user_id=user_id,
+                paragraphs=paragraphs,
+                paragraph_ids=paragraph_ids,
+                query_scores=query_scores,
             ):
-                print(chunk, end="")
-                response += chunk
-            summarized_history = None
-            request = prompt
-        else:
-            response, summarized_history, request = self.chat_model.generate(
-                [prompt],
-                context=str_context,
-                history=None if self.without_history else iter(self.history),
-            )
-            response = response[0]
-            summarized_history = summarized_history[0]
-            request = request[0]
+                if '{"context"' in chunk:
+                    break
+                print(chunk, end="", flush=True)
+
+            print("")
+            history_entry = self.history.last()
+            self.print_to_console(history_entry.format_console(response=False))
+            return history_entry
+
+        response, summarized_history, request = self.chat_model.generate(
+            [prompt],
+            context=str_context,
+            history=None if self.without_history else iter(self.history),
+        )
+        response = response[0]
+        summarized_history = summarized_history[0]
+        request = request[0]
 
         llm_processing_time = time.time() - start_time
         response_scores = db.retriever.score_response(paragraphs, response)

@@ -92,10 +92,13 @@ class HistoryEntry:
 
         return text
 
-    def format_console(self) -> Text:
-        text = self.response
-        if not isinstance(text, Text):
-            text = Text(self.response)
+    def format_console(self, response=True) -> Text:
+        if response:
+            text = self.response
+            if not isinstance(text, Text):
+                text = Text(self.response)
+        else:
+            text = Text("")
 
         if not self.paragraphs:
             return text
