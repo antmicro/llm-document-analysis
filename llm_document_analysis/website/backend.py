@@ -751,6 +751,32 @@ class ServerWithWorker(FastAPI):
                 break
             yield item
 
+    @server_endpoints.register_method(
+        "/capabilities", SESSION_APP, method="post"
+    )
+    async def check_capabilities(
+        self, request: Request, body: ChatDescription
+    ) -> JSONResponse:
+        """
+        Checks the capabilities of the loaded model.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body : ChatDescription
+            Chat ID
+
+        Returns
+        -------
+        JSONResponse
+            Response with model capabilities
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        return await self.add_request(
+            TaskType.CHECK_CAPABILITIES, session_id, body.id
+        )
+
     @server_endpoints.register_method("/system_state", DEFAULT_APP)
     def system_state(self, request: Request) -> SystemItem:
         """

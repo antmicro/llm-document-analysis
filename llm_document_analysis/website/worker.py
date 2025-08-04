@@ -46,6 +46,7 @@ from llm_document_analysis.retrieval.storage.exception import (
 from llm_document_analysis.server.manager import SessionManager
 from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.website.message_types import (
+    Capabilities,
     ChatDescription,
     ClientStatusCode,
     FileAction,
@@ -121,6 +122,8 @@ class TaskType(Enum):
     PROMPT = auto()
     # Generate response stream
     STREAMING = auto()
+    # Check model capabilities
+    CHECK_CAPABILITIES = auto()
     # Cleanup expired sessions
     CLEANUP = auto()
     # Set up session manager
@@ -555,6 +558,30 @@ def stream_response(
     for text in stream:
         STREAM_QUEUE.put(text)
     STREAM_QUEUE.put("done")
+
+
+@worker_task(TaskType.CHECK_CAPABILITIES)
+def check_capabilities(
+    session_id: str, chat_id: ChatId, logger: logging.Logger
+) -> Capabilities:
+    """
+    Checks the capabilities of the loaded model.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    chat_id: ChatId
+        Chat ID
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    Capabilities
+        Capabilities of the currently loaded model
+    """
+    return manager.check_capabilities(session_id, chat_id)
 
 
 def manage_chat_task(
