@@ -119,6 +119,7 @@ class LlamaCppModel(ChatModel):
         Logger.debug(self.sampling_params)
         self.use_tqdm = use_tqdm
         self.quantization = quantization
+        self.streaming = True
 
     def prepare_model(self):
         from llama_cpp import Llama
