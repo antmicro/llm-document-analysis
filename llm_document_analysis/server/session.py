@@ -326,6 +326,25 @@ class Session:
             user_id=self.user_id,
         )
 
+    def process_stream(self, chat_id: ChatId, prompt: str) -> HistoryEntry:
+        """
+        Processes a request.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        prompt: str
+            User request received by server
+
+        Returns
+        -------
+        HistoryEntry
+            Response of the model
+        """
+        chat = self._ensure_chat(chat_id, self.process.__qualname__)
+        return chat.process_stream(prompt, self.db, user_id=self.user_id)
+
     def toggle_direct(self, chat_id: ChatId) -> str:
         """
         Toggle processing raw input for a given chat.

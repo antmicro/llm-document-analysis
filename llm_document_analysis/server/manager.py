@@ -8,7 +8,7 @@ Module with session mapping.
 """
 
 
-from typing import Iterable, Optional
+from typing import Any, Generator, Iterable, Optional
 
 from llm_document_analysis.chat.chat import Chat
 from llm_document_analysis.chat.history import HistoryEntry
@@ -528,3 +528,36 @@ class SessionManager:
 
         # Call function processing request
         return self.session_mapping[id].process(chat_id, content)
+
+    def stream_request(
+        self, id: str, chat_id: ChatId, content: str
+    ) -> Generator[Any, Any, Any]:
+        """
+        Assigns an incoming query to a chat.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        content: str
+            User request received by server
+
+        Returns
+        -------
+        Generator[Any, Any, Any]
+            Response stream
+
+        Raises
+        ------
+        ValueError
+            Raised when session ID is not in dictionary
+        """
+        # Check if session ID is mapped
+        if id not in self.session_mapping:
+            msg = f"Session '{id}' does not exist"
+            raise ValueError(msg)
+
+        # Call function processing request
+        return self.session_mapping[id].process_stream(chat_id, content)
