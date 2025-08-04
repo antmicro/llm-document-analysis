@@ -32,7 +32,10 @@ from llm_document_analysis.retrieval.storage.exception import (
 )
 from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.utils.logger import Logger
-from llm_document_analysis.website.message_types import PreambleData
+from llm_document_analysis.website.message_types import (
+    Capabilities,
+    PreambleData,
+)
 
 
 class PermissionError(Exception):
@@ -112,7 +115,7 @@ class Session:
         Chat
             Created chat
         """
-        if streaming and "llamacpp" not in get_model_name(type(chat_model)):
+        if streaming and not chat_model.streaming:
             Logger.warning(
                 "Streaming is not supported for this model."
                 + " The response will be visible after"
@@ -360,6 +363,23 @@ class Session:
         """
         chat = self._ensure_chat(chat_id, self.process.__qualname__)
         return chat.process_stream(prompt, self.db, user_id=self.user_id)
+
+    def check_capabilities(self, chat_id: ChatId) -> Capabilities:
+        """
+        Checks the capabilities of the loaded model.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Capabilities
+            Capabilities of the currently loaded model
+        """
+        chat = self._ensure_chat(chat_id, self.process.__qualname__)
+        return Capabilities(streaming=chat.chat_model.streaming)
 
     def toggle_direct(self, chat_id: ChatId) -> str:
         """

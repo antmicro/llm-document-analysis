@@ -27,7 +27,10 @@ from llm_document_analysis.retrieval.storage.entry import (
 )
 from llm_document_analysis.server.session import Session
 from llm_document_analysis.utils.global_types import SourceTypes
-from llm_document_analysis.website.message_types import PreambleData
+from llm_document_analysis.website.message_types import (
+    Capabilities,
+    PreambleData,
+)
 
 
 class SessionManager:
@@ -561,3 +564,32 @@ class SessionManager:
 
         # Call function processing request
         return self.session_mapping[id].process_stream(chat_id, content)
+
+    def check_capabilities(self, id: str, chat_id: ChatId) -> Capabilities:
+        """
+        Checks the capabilities of the loaded model.
+
+        Parameters
+        ----------
+        id: str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Capabilities
+            Capabilities of the currently loaded model
+
+        Raises
+        ------
+        ValueError
+            Raised when session ID is not in dictionary
+        """
+        # Check if session ID is mapped
+        if id not in self.session_mapping:
+            msg = f"Session '{id}' does not exist"
+            raise ValueError(msg)
+
+        # Call function processing request
+        return self.session_mapping[id].check_capabilities(chat_id)
