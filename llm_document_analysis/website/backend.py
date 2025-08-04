@@ -43,7 +43,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi import status as Status
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -712,6 +712,44 @@ class ServerWithWorker(FastAPI):
         return await self.add_request(
             TaskType.PROMPT, session_id, (body.chat_id, [body.prompt])
         )
+
+    @server_endpoints.register_method("/streaming", SESSION_APP, method="post")
+    async def stream_response(
+        self, request: Request, body: PromptItem
+    ) -> StreamingResponse:
+        """
+        Endpoint generating a streaming response to the prompt.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body : PromptItem
+            Received dictionary with prompt
+
+        Returns
+        -------
+        StreamingResponse
+            Response stream
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        self.sessions.update_status(session_id, ClientStatusCode.PROMPT_QUEUE)
+        asyncio.create_task(
+            self.add_request(
+                TaskType.STREAMING, session_id, (body.chat_id, [body.prompt])
+            )
+        )
+        return StreamingResponse(
+            self.read_stream(),
+            media_type="text/plain",
+        )
+
+    async def read_stream(self):
+        while True:
+            item = worker.STREAM_QUEUE.get()
+            if item == "done":
+                break
+            yield item
 
     @server_endpoints.register_method("/system_state", DEFAULT_APP)
     def system_state(self, request: Request) -> SystemItem:

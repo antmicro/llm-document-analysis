@@ -8,7 +8,6 @@ Module with worker process and mechanisms for server-worker communication.
 """
 import logging
 import sys
-import typing
 from asyncio import Future, get_event_loop
 from datetime import datetime
 from enum import Enum, auto
@@ -28,7 +27,7 @@ from typing import (
 )
 from uuid import uuid4
 
-from torch.multiprocessing import Manager
+from torch.multiprocessing import Manager, Queue
 
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.model_registry import get_model
@@ -64,9 +63,6 @@ from llm_document_analysis.website.message_types import (
 )
 from llm_document_analysis.website.sessions import Sessions
 
-if typing.TYPE_CHECKING:
-    from torch.multiprocessing import Queue
-
 # Process that executes tasks one by one in a queue
 WORKER_PROC = None
 
@@ -89,6 +85,9 @@ SHARED_DICT = mp_manager.dict()
 
 # UUID of the task that is currently being executed by the worker process
 SHARED_DICT["current_uuid"] = ""
+
+# Queue for passing the streamed LLM response between processes
+STREAM_QUEUE = Queue()
 
 # Path to the directory for storing uploaded files
 server_resources = Path("./server_resources")
@@ -120,6 +119,8 @@ class TaskType(Enum):
 
     # Generate response to the prompt
     PROMPT = auto()
+    # Generate response stream
+    STREAMING = auto()
     # Cleanup expired sessions
     CLEANUP = auto()
     # Set up session manager
@@ -529,6 +530,31 @@ def generate_prompt(
         message=history_entry.format_str(),
         history_entry=history_entry,
     )
+
+
+@worker_task(TaskType.STREAMING)
+def stream_response(
+    session_id: str, content: tuple[ChatId, list[str]], logger: logging.Logger
+):
+    """
+    Generates a streaming response to the prompt.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content: tuple[ChatId, list[str]]
+        Prompt and ID of the chat to which the response should be added
+    logger : logging.Logger
+        Object creating logs
+    """
+    prompt_str = " ".join(content[1])
+    logger.debug(f"Processing prompt: {prompt_str}")
+
+    stream = manager.stream_request(session_id, content[0], prompt_str)
+    for text in stream:
+        STREAM_QUEUE.put(text)
+    STREAM_QUEUE.put("done")
 
 
 def manage_chat_task(
