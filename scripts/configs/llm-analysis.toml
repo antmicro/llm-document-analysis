@@ -36,6 +36,10 @@ model_path = "./SmolLM-135M-Instruct"
 [llm.llamacpp.mistralsmall]
 model_path = ["bartowski/mistralai_Mistral-Small-3.1-24B-Instruct-2503-GGUF", "mistralai_Mistral-Small-3.1-24B-Instruct-2503-Q4_K_L.gguf"]
 
+[llm.llamacpp.gptoss]
+model_path = ["bartowski/openai_gpt-oss-20b-GGUF", "openai_gpt-oss-20b-MXFP4.gguf"]
+n_gpu_layers = -1
+
 [llm.debug]
 model_path = "/dev/null"
 
