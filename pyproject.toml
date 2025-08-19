@@ -32,7 +32,7 @@ dependencies = [
     "mistletoe",
     "myst-parser==1.0.0",
     "kenning @ git+https://github.com/antmicro/kenning",
-    "llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.4-cu124/llama_cpp_python-0.3.4-cp311-cp311-linux_x86_64.whl",
+    "llama-cpp-python==0.3.16",
     "gguf",
     "huggingface-hub",
     "markitdown[docx, xlsx, pptx]",
