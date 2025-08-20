@@ -68,7 +68,14 @@ class SummarizeHistory(ChatModel.LongPromptHandler):
             context,
             instructions,
         )
-        tokens = self.tokenizer.encode(to_summarize)
+        if self.tokenizer:
+            tokens = self.tokenizer.encode(to_summarize)
+        else:
+            tokens = self.model.model.tokenize(
+                bytes(to_summarize, encoding="utf-8"),
+                add_bos=False,
+                special=True,
+            )
         if len(tokens) < self.model.max_len - self.model.max_response_len:
             if return_tokens:
                 return tokens

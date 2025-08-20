@@ -32,9 +32,6 @@ from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
-from llm_document_analysis.chat.llms.utils.tokenizers.huggingface import (
-    HugginFaceTokenizer,
-)
 from llm_document_analysis.config import Parameter
 from llm_document_analysis.extract.formats import SourcedParagraph
 from llm_document_analysis.retrieval.storage.entry import UserId
@@ -123,7 +120,6 @@ class LlamaCppModel(ChatModel):
 
     def prepare_model(self):
         from llama_cpp import Llama
-        from transformers import AutoTokenizer
 
         if len(self.model_path) == 2:
             # load model from huggingface
@@ -144,12 +140,7 @@ class LlamaCppModel(ChatModel):
             )
             self.model_path = self.model_path[0].split("/")
 
-        self.tokenizer = HugginFaceTokenizer(
-            AutoTokenizer.from_pretrained(
-                self.model_path[0],
-                gguf_file=self.model_path[1],
-            )
-        )
+        self.tokenizer = None
 
         self.prepare_handler()
         self.model_prepared = True

@@ -236,7 +236,14 @@ class ChatModel(config.Configurable, ABC):
             for prompt in prompts
         ]
         if return_tokens:
-            structures = self.tokenizer.encode(structures)
+            if self.tokenizer:
+                structures = self.tokenizer.encode(structures)
+            else:
+                structures = self.model.model.tokenize(
+                    bytes(structures, encoding="utf-8"),
+                    add_bos=False,
+                    special=True,
+                )
         return [(structure, None) for structure in structures]
 
     def generate_str_token(
@@ -487,16 +494,9 @@ class ChatModel(config.Configurable, ABC):
             ----------
             model : ChatModel
                 LLM based model
-
-            Raises
-            ------
-            LongPromptHandlerError
-                Raised when model does not have available tokenizer
             """
             self.model = model
             self.prompt_formatter = self.model.prompt_formatter
-            if self.model.tokenizer is None:
-                raise LongPromptHandlerError("Method requires tokenizer")
             self.tokenizer = self.model.tokenizer
 
         @abstractmethod
@@ -575,7 +575,15 @@ class ChatModel(config.Configurable, ABC):
             structure = self.prompt_formatter.format(
                 prompt, history, historical_context, context, instructions
             )
-            request_tokens = self.tokenizer.encode(structure)
+            if self.tokenizer:
+                request_tokens = self.tokenizer.encode(structure)
+            else:
+                request_tokens = self.model.model.tokenize(
+                    bytes(structure, encoding="utf-8"),
+                    add_bos=False,
+                    special=True,
+                )
+
             Logger.debug(f"Length of current request: {len(request_tokens)}")
             if (
                 len(request_tokens)
