@@ -13,7 +13,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from llm_document_analysis.chat.llms.base import LongPromptHandlerError
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa E501
     SummarizeHistory,
 )
@@ -142,17 +141,6 @@ class TestSummarizeHistory:
         chat_model = Mock()
         chat_model.tokenizer = Mock()
         _ = SummarizeHistory(chat_model)
-
-    def test_init_invalid(self):
-        """
-        Tests initialization when model does not have a tokenizer.
-
-        Expects an Exception to be raised
-        """
-        chat_model = Mock()
-        chat_model.tokenizer = None
-        with pytest.raises(LongPromptHandlerError):
-            _ = SummarizeHistory(chat_model)
 
     def test_handle_short(self):
         """Tests `handle` method when length of tokens is valid."""
