@@ -184,14 +184,13 @@ class LlamaCppModel(ChatModel):
         query_scores: List[float],
         reasoning: Optional[str] = "",
     ) -> List[RankedParagraph]:
-        if not paragraphs:
-            return []
-
-        response_scores = db.retriever.score_response(paragraphs, response)
-        ranked_paragraphs = [
-            RankedParagraph.from_sourced(p, q, r)
-            for p, q, r in zip(paragraphs, query_scores, response_scores)
-        ]
+        ranked_paragraphs = []
+        if paragraphs:
+            response_scores = db.retriever.score_response(paragraphs, response)
+            ranked_paragraphs = [
+                RankedParagraph.from_sourced(p, q, r)
+                for p, q, r in zip(paragraphs, query_scores, response_scores)
+            ]
 
         history_entry = HistoryEntry(
             response=response,
