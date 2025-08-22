@@ -58,6 +58,8 @@ class HistoryEntry:
     ----------
     response : str
         Answer to the given question
+    reasoning : Optional[str]
+        Analysis performed by the model when answering the question
     prompt : Optional[str]
         Question asked by the user (not full prompt passed to the model)
     full_prompt : Optional[str]
@@ -75,6 +77,7 @@ class HistoryEntry:
     """
 
     response: Union[str, Text]
+    reasoning: Optional[str] = None
     prompt: Optional[str] = None
     full_prompt: Optional[str] = None
     context: Optional[List[str]] = None

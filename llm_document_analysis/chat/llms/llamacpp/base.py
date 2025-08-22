@@ -182,6 +182,7 @@ class LlamaCppModel(ChatModel):
         paragraphs: List[SourcedParagraph],
         paragraph_ids: List[int],
         query_scores: List[float],
+        reasoning: Optional[str] = "",
     ) -> List[RankedParagraph]:
         if not paragraphs:
             return []
@@ -198,6 +199,7 @@ class LlamaCppModel(ChatModel):
             full_prompt=full_prompt,
             context=context,
             paragraphs=ranked_paragraphs,
+            reasoning=reasoning,
         )
         chat.history.add_entry(history_entry)
         db.add_history_entry(

@@ -37,6 +37,10 @@ QUERY_TEMPLATE = """\
 ```{{ entry['full_prompt'] }}```
 {% endif %}\
 
+{% if entry['reasoning'] != None %}\
+## Reasoning
+{{ entry['reasoning'] }}
+{% endif %}\
 ## Response
 {{ entry['response'] }}\
 \

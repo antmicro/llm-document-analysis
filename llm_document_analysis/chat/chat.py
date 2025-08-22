@@ -292,7 +292,11 @@ class Chat:
             context=str_context,
             history=None if self.without_history else iter(self.history),
         )
-        response = response[0]
+        if type(response[0]) is tuple:
+            reasoning, response = response[0]
+        else:
+            response = response[0]
+            reasoning = ""
         summarized_history = summarized_history[0]
         request = request[0]
 
@@ -319,6 +323,7 @@ class Chat:
             self.history.add_entry(history_entry)
         history_entry = HistoryEntry(
             response=response,
+            reasoning=reasoning,
             prompt=prompt,
             full_prompt=request,
             context=str_context,
