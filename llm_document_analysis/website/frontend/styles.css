@@ -239,6 +239,10 @@ body {
   cursor: pointer;
 }
 
+.__markdown-content pre code {
+  overflow: auto !important;
+}
+
 #input-area {
   flex-grow: 1;
   flex-shrink: 0;
