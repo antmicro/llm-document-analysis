@@ -797,8 +797,7 @@ class CommandHandler:
     @register_command()
     def image(
         self,
-        path: Optional[str] = None,
-        url: Optional[str] = None,
+        path: str,
         prompt: Optional[str] = "",
     ) -> str:
         """
@@ -806,10 +805,8 @@ class CommandHandler:
 
         Parameters
         ----------
-        path: Optional[str]
+        path: str
             Path to the image for multi-modal processing
-        url: Optional[str]
-            URL of the image for multi-modal processing
         prompt: Optional[str]
             Prompt that will be passed to the model along with an image
 
@@ -818,18 +815,9 @@ class CommandHandler:
         str
             Response of the command
         """
-        if path:
-            history_entry = self.session.process_image(
-                self.chat.id, path=path, prompt=prompt
-            )
-            return history_entry.response
-        elif url:
-            history_entry = self.session.process_image(
-                self.chat.id, url=url, prompt=prompt
-            )
-            return history_entry.response
-        else:
-            return "Please provide an image using the flag --path or --url"
+        return self.session.process_image(
+            self.chat.id, path=path, prompt=prompt
+        ).response
 
     def get_entries(self) -> Iterable[ChatDocumentInformation]:
         """

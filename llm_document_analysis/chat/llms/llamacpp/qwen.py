@@ -98,7 +98,7 @@ class QwenLlamaCpp(LlamaCppModel):
             base64_data = base64.b64encode(img_file.read()).decode("utf-8")
             return f"data:image/png;base64,{base64_data}"
 
-    def process_image(self, path, url, prompt):
+    def process_image(self, path, prompt):
         uri = self.image_to_base64_data_uri(path)
         if not prompt:
             prompt = "Describe this image in detail please."

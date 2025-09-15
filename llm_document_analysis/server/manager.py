@@ -598,8 +598,7 @@ class SessionManager:
         self,
         id: str,
         chat_id: ChatId,
-        path: Optional[str] = None,
-        url: Optional[str] = None,
+        path: str,
         prompt: Optional[str] = "",
     ) -> HistoryEntry:
         """
@@ -611,10 +610,8 @@ class SessionManager:
             Session ID
         chat_id : ChatId
             Chat ID
-        path: Optional[str]
+        path: str
             Path to the image for multi-modal processing
-        url: Optional[str]
-            URL of the image for multi-modal processing
         prompt: Optional[str]
             Prompt that will be passed to the model along with an image
 
@@ -635,5 +632,5 @@ class SessionManager:
 
         # Call function processing request
         return self.session_mapping[id].process_image(
-            chat_id, path=path, url=url, prompt=prompt
+            chat_id, path=path, prompt=prompt
         )

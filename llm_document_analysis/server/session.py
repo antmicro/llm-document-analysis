@@ -397,8 +397,7 @@ class Session:
     def process_image(
         self,
         chat_id: ChatId,
-        path: Optional[str] = None,
-        url: Optional[str] = None,
+        path: str,
         prompt: Optional[str] = "",
     ) -> HistoryEntry:
         """
@@ -408,10 +407,8 @@ class Session:
         ----------
         chat_id : ChatId
             Chat ID
-        path: Optional[str]
+        path: str
             Path to the image for multi-modal processing
-        url: Optional[str]
-            URL of the image for multi-modal processing
         prompt: Optional[str]
             Prompt that will be passed to the model along with an image
 
@@ -424,7 +421,6 @@ class Session:
         return chat.process_image(
             self.db,
             path=path,
-            url=url,
             prompt=prompt,
             user_id=self.user_id,
         )

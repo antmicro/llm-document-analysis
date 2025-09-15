@@ -389,8 +389,7 @@ class Chat:
     def process_image(
         self,
         db: Database,
-        path: Optional[str] = None,
-        url: Optional[str] = None,
+        path: str,
         prompt: Optional[str] = "",
         user_id: UserId = LOCAL_ID,
     ) -> HistoryEntry:
@@ -401,10 +400,8 @@ class Chat:
         ----------
         db : Database
             Database storing history entries
-        path: Optional[str]
+        path: str
             Path to the image for multi-modal processing
-        url: Optional[str]
-            URL of the image for multi-modal processing
         prompt: Optional[str]
             Prompt that will be passed to the model along with an image
         user_id : UserId
@@ -422,7 +419,7 @@ class Chat:
                 prompt=prompt,
             )
 
-        response = self.chat_model.process_image(path, url, prompt)
+        response = self.chat_model.process_image(path, prompt)
 
         history_entry = HistoryEntry(
             response=response,
