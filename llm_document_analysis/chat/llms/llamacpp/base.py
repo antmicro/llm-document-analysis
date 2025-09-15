@@ -223,6 +223,7 @@ class LlamaCppModel(ChatModel):
                 bytes(i, encoding="utf-8"), add_bos=False, special=True
             )
             text = ""
+            buffer = []
             for token in self.model.generate(tokens, reset=True):
                 if token == self.model.token_eos():
                     ranked_paragraphs = self.append_history(
@@ -246,9 +247,16 @@ class LlamaCppModel(ChatModel):
                             }
                         )
                     break
-                chunk = str(self.model.detokenize([token]), encoding="utf-8")
-                text += chunk
-                yield chunk
+                buffer.append(token)
+                try:
+                    chunk = str(
+                        self.model.detokenize(buffer), encoding="utf-8"
+                    )
+                    text += chunk
+                    buffer = []
+                    yield chunk
+                except UnicodeError:
+                    pass
 
     @classmethod
     def config_name(cls) -> str:
