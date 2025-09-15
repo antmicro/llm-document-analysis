@@ -415,6 +415,13 @@ class Chat:
         HistoryEntry
             Response of the model
         """
+        if not self.chat_model.vision:
+            return HistoryEntry(
+                response="Sorry, the model you are using does not have"
+                + " vision capabilities.",
+                prompt=prompt,
+            )
+
         response = self.chat_model.process_image(path, url, prompt)
 
         history_entry = HistoryEntry(

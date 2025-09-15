@@ -109,9 +109,12 @@ class Capabilities:
     ----------
     streaming : bool
         Model support for streaming the response
+    vision : bool
+        Model support for analyzing images
     """
 
     streaming: bool
+    vision: bool
 
 
 class ResponseItem(BaseModel):

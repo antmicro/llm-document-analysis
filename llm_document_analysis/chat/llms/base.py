@@ -104,7 +104,9 @@ class ChatModel(config.Configurable, ABC):
         self.long_prompt_handler: Optional[ChatModel.LongPromptHandler] = None
 
         self.disable_logging = disable_logging
+
         self.streaming = False
+        self.vision = False
 
     def prepare_handler(self):
         """

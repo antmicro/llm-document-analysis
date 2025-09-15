@@ -66,6 +66,7 @@ class QwenLlamaCpp(LlamaCppModel):
             quantization=quantization,
             gpu_memory_utilization=gpu_memory_utilization,
         )
+        self.vision = True
 
     def prepare_model(self):
         from llama_cpp import Llama
