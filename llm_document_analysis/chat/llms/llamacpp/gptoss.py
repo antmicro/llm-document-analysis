@@ -175,6 +175,8 @@ class GPTOSSLlamaCpp(LlamaCppModel):
                     )
                     buffer = []
                 except UnicodeError:
+                    # Multi-token UTF-8 character detected
+                    # It is added to buffer and decoded with the next chunk
                     continue
                 if chunk == self.control_sequence[index]:
                     index += 1

@@ -256,6 +256,8 @@ class LlamaCppModel(ChatModel):
                     buffer = []
                     yield chunk
                 except UnicodeError:
+                    # Multi-token UTF-8 character detected
+                    # It is added to buffer and decoded with the next chunk
                     pass
 
     @classmethod
