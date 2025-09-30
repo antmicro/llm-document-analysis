@@ -20,7 +20,7 @@ from llm_document_analysis.chat.llms.model_registry import (
 )
 from llm_document_analysis.cli import (
     CLICommand,
-    config_option,
+    config_option_skip_non_existing,
     create_group_and_app,
 )
 from llm_document_analysis.config import Config
@@ -38,7 +38,9 @@ from llm_document_analysis.utils.logger import Logger
 @CLICommand([Encoder, Reranker, Retriever, ChatModel, type(Logger), Database])
 def run_model(
     llm_model_name: ModelNames,
-    config: Annotated[Config, config_option] = "llm-analysis.toml",
+    config: Annotated[
+        Config, config_option_skip_non_existing
+    ] = "llm-analysis.toml",
 ):
     """
     Tests one model on the dataset.
@@ -73,7 +75,7 @@ def run_model(
     for prompt, str_context in zip(data["prompts"], data["context"]):
         collector = SystemStatsCollector(prefix="session_utilization")
         collector.start()
-        response, summarized_history, requests = llm.generate(
+        response, _, _ = llm.generate(
             [prompt],
             context=str_context,
             history=None,
@@ -81,6 +83,11 @@ def run_model(
         collector.stop()
         collector.join()
         measurements.append(collector.get_measurements())
+
+        if type(response[0]) is tuple:
+            _, response = response[0]
+        else:
+            response = response[0]
 
         responses.append(str(response))
         Logger.info(f"{str(response)} \n")

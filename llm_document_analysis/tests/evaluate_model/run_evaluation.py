@@ -20,11 +20,8 @@ import numpy as np
 import tqdm
 import typer
 from kenning.core.dataset import Dataset
-from kenning.core.measurements import MeasurementsCollector
-from kenning.scenarios.render_report import (
-    generate_html_report,
-    generate_report,
-)
+from kenning.core.measurements import Measurements, MeasurementsCollector
+from kenning.report.markdown_report import MarkdownReport
 
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.model_registry import (
@@ -223,6 +220,8 @@ def generate_response(llm: ChatModel, prompt: str, db: Database) -> str:
     paragraphs, _, _ = db.query(prompt, chat_id=LOCAL_ID, limit=5)
     context = [p.format() for p in paragraphs]
     response, _, _ = llm.generate([prompt], context=context)
+    if type(response[0]) is tuple:
+        return response[0][1]
     return response[0]
 
 
@@ -256,9 +255,8 @@ def get_context(
 
 def generate_kenning_report(
     report_path: Path,
-    data: List[dict],
+    measurements: List[Path],
     title: str,
-    report_types: List[str],
     output_html_directory: Optional[Path] = None,
 ):
     """
@@ -268,12 +266,10 @@ def generate_kenning_report(
     ----------
     report_path : Path
         Path to the folder where the generated report will be saved
-    data : List[Dict]
-        Data for each model
+    measurements : List[Path]
+        List of paths to JSON files with collected data
     title : str
         Name for the report
-    report_types : List[str]
-        List of report types to be generated
     output_html_directory : Optional[Path]
         Path to the HTML-rendered report
     """
@@ -282,45 +278,24 @@ def generate_kenning_report(
     img_path = report_path / "img"
     img_path.mkdir(parents=True, exist_ok=True)
 
-    from kenning.core.drawing import (
-        KENNING_COLORS,
-        RED_GREEN_CMAP,
-        SERVIS_PLOT_OPTIONS,
-    )
-
-    SERVIS_PLOT_OPTIONS["colormap"] = KENNING_COLORS
-    cmap = RED_GREEN_CMAP
-    colors = KENNING_COLORS
-
-    generate_report(
+    report = MarkdownReport(
+        measurements=measurements,
         report_name=title,
-        data=data,
-        outputpath=sphinx_path,
-        imgdir=img_path,
-        report_types=report_types,
+        report_path=sphinx_path,
         root_dir=report_path,
-        image_formats=["png"],
-        cmap=cmap,
-        colors=colors,
+        img_dir=img_path,
+        to_html=output_html_directory,
     )
+    report.generate_report(command=[])
     Logger.info(f"Evaluation report saved to {output_html_directory}")
-
-    if output_html_directory:
-        generate_html_report(
-            report_path=sphinx_path,
-            output_folder=output_html_directory,
-        )
-        Logger.info(
-            f"Evaluation report in HTML saved to {output_html_directory}"
-        )
 
 
 @CLICommand([Encoder, Reranker, Retriever, Database, ChatModel, type(Logger)])
 def test_model(
     llm_model_name: ModelNames,
     report_path: Path,
+    measurements_path: Path,
     output_html_directory: Optional[Path] = None,
-    measurements_path: Optional[Path] = None,
     questions: Optional[int] = None,
     config: Annotated[Config, config_option] = "llm-analysis.toml",
 ):
@@ -333,10 +308,10 @@ def test_model(
         Name of the model
     report_path : Path
         Path to the folder where the generated report will be saved
+    measurements_path : Path
+        Path to the file where collected measurements will be saved
     output_html_directory : Optional[Path]
         Path to the HTML-rendered report
-    measurements_path : Optional[Path]
-        Path to the output measurements file, for debug purposes
     questions: Optional[int]
         How many prompts should be included in the evaluation.
         All prompts are included by default.
@@ -382,17 +357,15 @@ def test_model(
     measurements.data["report_name"] = "Report"
     measurements.data["report_name_simple"] = "Report"
 
-    if measurements_path:
-        MeasurementsCollector.measurements += measurements
-        MeasurementsCollector.save_measurements(measurements_path)
+    MeasurementsCollector.measurements += measurements
+    MeasurementsCollector.save_measurements(measurements_path)
 
-    title = f"Evaluation report for {llm_model_name} using {questions} prompts"
+    title = f"Evaluation report for {llm_model_name.value}"
     generate_kenning_report(
         report_path=report_path,
         output_html_directory=output_html_directory,
-        data=[measurements.data],
+        measurements_path=measurements_path,
         title=title,
-        report_types=["text_summarization"],
     )
 
 
@@ -400,8 +373,8 @@ def test_model(
 def compare_models(
     llm_model_names: Optional[List[ModelNames]] = None,
     report_path: Path = Path("./docs/evaluation"),
+    measurements_path: Path = Path("./measurements.json"),
     output_html_directory: Optional[Path] = None,
-    measurements_path: Optional[Path] = None,
     questions: Optional[int] = None,
     config_path: Optional[Path] = None,
     config: Annotated[Config, config_option] = "llm-analysis.toml",
@@ -415,10 +388,10 @@ def compare_models(
         Names of the models
     report_path : Path
         Path to the folder where the generated report will be saved
+    measurements_path : Path
+        Path to the file where collected measurements will be saved
     output_html_directory : Optional[Path]
         Path to the HTML-rendered report
-    measurements_path : Optional[Path]
-        Path to the output measurements directory, for debug purposes
     questions: Optional[int]
         How many prompts should be included in the evaluation.
         All prompts are included by default.
@@ -450,7 +423,8 @@ def compare_models(
         json.dump(data, file, ensure_ascii=False)
 
     # Test each model in separate process
-    data = []
+    measurement_files = []
+    measurements_path.mkdir(parents=True, exist_ok=True)
     for name in names:
         command = f"python3 -m llm_document_analysis.tests.evaluate_model.run_model run_model --config {config_path} {name}"  # noqa: E501
 
@@ -467,24 +441,24 @@ def compare_models(
         with open("output.json") as file:
             result = json.load(file)
 
-        measurements = dataset.evaluate(result["responses"], model_answers)
-        measurements.data["model_name"] = name
-        measurements.data["report_name"] = "Report"
-        measurements.data["report_name_simple"] = "Report"
+        measurements = Measurements()
+        measurements.update_measurements(
+            dataset.evaluate(result["responses"], model_answers)
+        )
+        measurements.add_measurement("model_name", name, lambda: str())
+        measurements.add_measurement("report_name", "Report", lambda: str())
+        measurements.add_measurement(
+            "report_name_simple", "Report", lambda: str()
+        )
 
         for measurement in result["performance"]:
-            measurements.data.update(measurement)
-        data.append(measurements.data)
+            measurements.update_measurements(measurement)
 
-    # Save measurements for each model to json
-    if measurements_path:
-        measurements_path.mkdir(parents=True, exist_ok=True)
-        for model_data in data:
-            name = model_data["model_name"]
-            path = measurements_path / f"{name}.json"
-            MeasurementsCollector.clear()
-            MeasurementsCollector.measurements += model_data
-            MeasurementsCollector.save_measurements(path)
+        path = measurements_path / f"{name}.json"
+        MeasurementsCollector.clear()
+        MeasurementsCollector.measurements = measurements
+        MeasurementsCollector.save_measurements(path)
+        measurement_files.append(path)
 
     # Remove temporary files
     if os.path.exists("input.json"):
@@ -492,15 +466,12 @@ def compare_models(
     if os.path.exists("output.json"):
         os.remove("output.json")
 
-    title = (
-        f"Evaluation report for {', '.join(names)} using {questions} prompts"
-    )
+    title = f"Evaluation report for {', '.join(names)}"
     generate_kenning_report(
         report_path=report_path,
+        measurements=measurement_files,
         output_html_directory=output_html_directory,
-        data=data,
         title=title,
-        report_types=["text_summarization", "performance"],
     )
 
 
