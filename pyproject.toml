@@ -43,11 +43,11 @@ website = [
     "fastapi[all]==0.111.1",
     "PyJWT==2.10.1",
     "uvicorn[standard]~=0.25.0",
-    "psutil~=6.0.0",
+    "psutil>=5.9.5",
     "pynvml~=11.5.3",
     "aiofiles",
     "aiohttp",
-    "python-socketio[asyncio]",
+    "python-socketio",
 ]
 
 test = [
@@ -57,7 +57,7 @@ test = [
     "pytest-cov",
     "pytest-timeout",
     "requests~=2.32.3",
-    "psutil~=6.0.0",
+    "psutil>=5.9.5",
     "tuttest @ https://github.com/antmicro/tuttest/archive/refs/tags/0.1.1.zip",
     "rouge-score~=0.1.2",
     "servis[bokeh,matplotlib] @ git+https://github.com/antmicro/servis.git",
