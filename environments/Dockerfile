@@ -3,6 +3,7 @@ FROM debian:bookworm
 ENV INST="env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends"
 ENV PYTHON="python3"
 ENV PIPINST="${PYTHON} -m pip install --no-cache-dir"
+ENV UVINST="uv pip install --no-cache --system"
 
 RUN apt-get update && $INST \
     gnupg2 curl ca-certificates && \
@@ -47,24 +48,24 @@ ENV PATH=${CUDA_HOME}/bin:${PATH}
 ENV LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
 
 RUN rm /usr/lib/python3.11/EXTERNALLY-MANAGED
-RUN $PIPINST -U pip
+RUN $PIPINST -U pip uv
 
 # Install dependencies in a cache-friendly manner.
 # Cache is updated only when pyproject.toml changes.
 RUN mkdir /kenning-llm-document-analysis
 COPY ./pyproject.toml /kenning-llm-document-analysis/
-RUN $PIPINST \
+RUN $UVINST \
     "/kenning-llm-document-analysis[website,test,layoutanalyzer,docs]"
 
 RUN $PIPINST --no-build-isolation \
     'git+https://github.com/facebookresearch/detectron2.git'
 
-RUN $PIPINST "opencv-python-headless==4.11.*"
+RUN $UVINST "opencv-python-headless==4.11.*"
 
 
 # Install the project without dependencies.
 COPY . /kenning-llm-document-analysis
-RUN $PIPINST --no-deps "/kenning-llm-document-analysis"
+RUN $UVINST --no-deps "/kenning-llm-document-analysis"
 RUN rm -rf /kenning-llm-document-analysis
 
 COPY version.txt /version.txt
