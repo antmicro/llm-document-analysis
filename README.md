@@ -4,16 +4,29 @@ This project provides a set of tools for analyzing documents of various types (t
 
 ## Installation
 
-LLM document analysis can be installed using `pip`:
+To install LLM document analysis we recommend using `uv`, which can be installed using `pip` or `pipx`:
 
 ```bash
-pip install -e .
+pip install uv
+```
+
+Create a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+You can then install the project with required dependencies:
+
+```bash
+uv pip install -e .
 ```
 
 To run the web UI for the project, install additional dependencies for the server with:
 
 ```bash
-pip install -e ".[website]"
+uv pip install -e ".[website]"
 ```
 
 ## Quickstart
@@ -118,7 +131,7 @@ It can be used as a local LLM server accessible through a browser, where multipl
 To use the Web UI, first install additional packages:
 
 ```bash
-pip install -e '.[website]'
+uv pip install -e '.[website]'
 ```
 
 Then, create a JWT token for the session.
@@ -154,12 +167,12 @@ uvicorn --host [HOST] --port [PORT] --reload llm_document_analysis.website.backe
 
 To run tests (during development), first install necessary dependencies with:
 
-```
-pip3 install -e ".[website,test]"
+```bash
+uv pip install -e ".[website,test]"
 ```
 
 After this, tests can be started with:
 
-```
+```bash
 python3 -m pytest
 ```
