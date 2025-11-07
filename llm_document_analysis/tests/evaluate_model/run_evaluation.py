@@ -12,6 +12,7 @@ import os
 import random
 import subprocess
 import tempfile
+from importlib.metadata import PackageNotFoundError, version
 from itertools import groupby
 from pathlib import Path
 from typing import Annotated, Iterable, List, Optional, Tuple
@@ -253,6 +254,30 @@ def get_context(
     return context
 
 
+def get_model_framework(model_name: str) -> Tuple[str, str]:
+    """
+    Infers model framework based on the name from the registry.
+
+    Parameters
+    ----------
+    model_name : str
+        Name of the model
+
+    Returns
+    -------
+    Tuple[str, str]
+        Framework name and version
+    """
+    framework = model_name.split("-")[1] if "-" in model_name else "vllm"
+    if framework == "llamacpp":
+        framework = "llama-cpp-python"
+    try:
+        framework_version = version(framework)
+    except PackageNotFoundError:
+        framework_version = "?"
+    return framework, framework_version
+
+
 def generate_kenning_report(
     report_path: Path,
     measurements: List[Path],
@@ -373,6 +398,10 @@ def evaluate(
         measurements.add_measurement(
             "report_name_simple", "Report", lambda: str()
         )
+
+        framework, version = get_model_framework(name)
+        measurements.data["model_framework"] = framework
+        measurements.data["model_version"] = version
 
         for measurement in result["performance"]:
             measurements.update_measurements(measurement)
