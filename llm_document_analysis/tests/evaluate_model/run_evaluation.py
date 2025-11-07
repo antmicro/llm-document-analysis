@@ -290,88 +290,9 @@ def generate_kenning_report(
     Logger.info(f"Evaluation report saved to {output_html_directory}")
 
 
-@CLICommand([Encoder, Reranker, Retriever, Database, ChatModel, type(Logger)])
-def test_model(
-    llm_model_name: ModelNames,
-    report_path: Path,
-    measurements_path: Path,
-    output_html_directory: Optional[Path] = None,
-    questions: Optional[int] = None,
-    config: Annotated[Config, config_option] = "llm-analysis.toml",
-):
-    """
-    Evaluates responses to the prompts provided in the dataset.
-
-    Parameters
-    ----------
-    llm_model_name : ModelNames
-        Name of the model
-    report_path : Path
-        Path to the folder where the generated report will be saved
-    measurements_path : Path
-        Path to the file where collected measurements will be saved
-    output_html_directory : Optional[Path]
-        Path to the HTML-rendered report
-    questions: Optional[int]
-        How many prompts should be included in the evaluation.
-        All prompts are included by default.
-    config : Annotated[Config, config_option]
-        Configuration.
-
-    Raises
-    ------
-    typer.BadParameter
-        Raised when required option was not specified
-    """
-    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
-    if llm_model_name is None:
-        raise typer.BadParameter("--llm-model-name is required")
-
-    Logger.info(f"Evaluating {llm_model_name} using Kenning...")
-
-    db_location = config.get(Database).get("location", "db")
-    db = scrap_test_docs(db_location)
-    config = Website.attach_web_config(config)
-
-    dataset = DocumentAnalysisDataset(root=Path("./build/dataset/"))
-    prompts, model_answers = get_dataset(dataset, questions)
-
-    # Prepare model
-    llm = init_model_from_config(llm_model_name.value, config)
-
-    ensure_nltk_corpus()
-    llm.prepare_model()
-
-    # Test the model on the dataset
-    responses = []
-    for prompt, answer in zip(prompts, model_answers):
-        response = [generate_response(llm, prompt, db)]
-        responses.append(str(response))
-
-        Logger.info(f"Expected: {answer}")
-        Logger.info(f"{str(response)} \n")
-
-    # Evaluate the responses and generate report
-    measurements = dataset.evaluate(responses, model_answers)
-    measurements.data["model_name"] = llm_model_name.value
-    measurements.data["report_name"] = "Report"
-    measurements.data["report_name_simple"] = "Report"
-
-    MeasurementsCollector.measurements += measurements
-    MeasurementsCollector.save_measurements(measurements_path)
-
-    title = f"Evaluation report for {llm_model_name.value}"
-    generate_kenning_report(
-        report_path=report_path,
-        output_html_directory=output_html_directory,
-        measurements_path=measurements_path,
-        title=title,
-    )
-
-
 @CLICommand([Encoder, Reranker, Retriever, ChatModel, type(Logger), Database])
-def compare_models(
-    llm_model_names: Optional[List[ModelNames]] = None,
+def evaluate(
+    llm_model_name: Optional[List[ModelNames]] = None,
     report_path: Path = Path("./docs/evaluation"),
     measurements_path: Path = Path("./measurements.json"),
     output_html_directory: Optional[Path] = None,
@@ -380,11 +301,13 @@ def compare_models(
     config: Annotated[Config, config_option] = "llm-analysis.toml",
 ):
     """
-    Compares performance of multiple models.
+    Evaluates one or multiple models.
+    Measures performance and accuracy.
+    Generates Kenning report.
 
     Parameters
     ----------
-    llm_model_names : Optional[List[ModelNames]]
+    llm_model_name : Optional[List[ModelNames]]
         Names of the models
     report_path : Path
         Path to the folder where the generated report will be saved
@@ -405,10 +328,10 @@ def compare_models(
     typer.BadParameter
         Raised when required option was not specified
     """
-    if llm_model_names is None:
-        raise typer.BadParameter("--llm-model-names is required")
+    if llm_model_name is None:
+        raise typer.BadParameter("--llm-model-name is required")
 
-    names = [name.value for name in llm_model_names]
+    names = [name.value for name in llm_model_name]
     Logger.info(f"Evaluating {', '.join(names)} using Kenning...")
 
     dataset = DocumentAnalysisDataset(root=Path("./build/dataset/"))
