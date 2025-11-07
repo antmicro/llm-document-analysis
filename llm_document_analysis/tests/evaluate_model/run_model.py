@@ -9,8 +9,10 @@ used for generating the comparison report.
 """
 
 import json
+from time import perf_counter
 from typing import Annotated
 
+import tiktoken
 import typer
 from kenning.core.measurements import SystemStatsCollector
 
@@ -65,6 +67,8 @@ def run_model(
     ensure_nltk_corpus()
     llm.prepare_model()
 
+    encoding = tiktoken.get_encoding("cl100k_base")
+
     # Read data
     with open("input.json") as file:
         data = json.load(file)
@@ -75,19 +79,30 @@ def run_model(
     for prompt, str_context in zip(data["prompts"], data["context"]):
         collector = SystemStatsCollector(prefix="session_utilization")
         collector.start()
+
+        start = perf_counter()
         response, _, _ = llm.generate(
             [prompt],
             context=str_context,
             history=None,
         )
+        duration = perf_counter() - start
+
         collector.stop()
         collector.join()
-        measurements.append(collector.get_measurements())
+        step = collector.get_measurements()
 
         if type(response[0]) is tuple:
             _, response = response[0]
         else:
             response = response[0]
+
+        step += {
+            "target_inference_step": [duration],
+            "target_inference_step_timestamp": [perf_counter()],
+            "tokens": [len(encoding.encode(response))],
+        }
+        measurements.append(step)
 
         responses.append(str(response))
         Logger.info(f"{str(response)} \n")

@@ -62,6 +62,7 @@ test = [
     "rouge-score~=0.1.2",
     "servis[bokeh,matplotlib] @ git+https://github.com/antmicro/servis.git",
     "py-spy",
+    "tiktoken",
 ]
 
 docs = [
