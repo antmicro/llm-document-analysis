@@ -171,8 +171,8 @@ To run tests (during development), first install necessary dependencies with:
 uv pip install -e ".[website,test]"
 ```
 
-After this, tests can be started with:
+For a quick test run, choose:
 
 ```bash
-python3 -m pytest
+python3 -m pytest llm_document_analysis -m "not stress_test"
 ```

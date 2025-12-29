@@ -26,8 +26,12 @@ for key, snippet in snippets.items():
     if "Mistral" in snippet.text:
         snippet.text = snippet.text.replace("Mistral", "./Mistral")
 
+    if "\n" in snippet.text:
+        snippet.text = snippet.text.split("\n")
+
     # Execute the command
     Logger.info(f"[tuttest] Running {snippet.text}")
+
     with subprocess.Popen(
         snippet.text,
         stdin=subprocess.PIPE,
