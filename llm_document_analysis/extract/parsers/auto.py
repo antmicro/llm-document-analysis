@@ -50,10 +50,16 @@ class AutoParser(Parser, source_type=Parser.AUTO, default=True):
             try:
                 # Collect results
                 results = []
-                for result in parser(content):
-                    if raw := result.raw.strip():
-                        result.raw = raw
-                        results.append(result)
+                if source_type == "pdf":
+                    for result in parser(path):
+                        if raw := result.raw.strip():
+                            result.raw = raw
+                            results.append(result)
+                else:
+                    for result in parser(content):
+                        if raw := result.raw.strip():
+                            result.raw = raw
+                            results.append(result)
 
                 # Don't allow empty document
                 if not results:
