@@ -40,9 +40,6 @@ swap_space = 4
 max_seq_len_to_capture = 8192
 model_path = "TheBloke/Mistral-7B-Instruct-v0.2-GPTQ"
 
-[parsers.pdf]
-model_dir = "./dit-b_mrcnn-publaynet"
-
 [llm.llamacpp.llama]
 model_path = ["bartowski/Llama-3.2-3B-Instruct-GGUF", "Llama-3.2-3B-Instruct-Q8_0.gguf"]
 n_gpu_layers = -1

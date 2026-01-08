@@ -6,11 +6,6 @@ location = "db"
 # Available levels are: DEBUG, INFO, WARNING, ERROR, CRITICAL.
 verbosity = "INFO"
 
-[parsers.pdf]
-# Path to model PDF parser model. It runs on the top of Detectron2
-# (platform for visual recognition task).
-model_dir = "./dit-b_mrcnn-publaynet"
-
 [llm]
 
 [llm.vllm]

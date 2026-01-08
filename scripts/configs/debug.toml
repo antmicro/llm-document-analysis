@@ -7,10 +7,6 @@ location = "different_database"
 # Set maximal logger's verbosity.
 verbosity = "DEBUG"
 
-[parsers.pdf]
-# The only available PDF parsing model.
-model_dir = "./dit-b_mrcnn-publaynet"
-
 [llm]
 
 [llm.vllm]

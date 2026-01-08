@@ -4,9 +4,6 @@ location = "db"
 [logger]
 verbosity = "INFO"
 
-[parsers.pdf]
-model_dir = "./dit-b_mrcnn-publaynet"
-
 [llm]
 
 [llm.vllm]

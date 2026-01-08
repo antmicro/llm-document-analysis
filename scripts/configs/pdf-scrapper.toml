@@ -2,10 +2,6 @@
 # Scrapping only PDFs, nothing else.
 type = "pdf"
 
-[parsers.pdf]
-# Define path to a Detectron2-based model's directory.
-model_dir = "./dit-b_mrcnn-publaynet"
-
 [logger]
 # Show only errors during parsing.
 verbosity = "ERROR"
