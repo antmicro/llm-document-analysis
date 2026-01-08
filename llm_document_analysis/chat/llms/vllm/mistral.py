@@ -19,7 +19,6 @@ from llm_document_analysis.chat.llms.utils.prompts import (
 )
 from llm_document_analysis.chat.llms.vllm.base import VLLMModel
 from llm_document_analysis.config import Recommended
-from llm_document_analysis.utils.resource_manager import URI
 
 
 @register_model("mistral")
@@ -30,9 +29,7 @@ class MistralVLLM(VLLMModel):
 
     def __init__(
         self,
-        model_path: Annotated[
-            URI, Recommended(URI("TheBloke/Mistral-7B-Instruct-v0.2-GPTQ"))
-        ],
+        model_path: str,
         chat_template: str = MISTRAL_CHAT_TEMPLATE,
         tokens: Dict[str, str] = {
             "bos_token": "<s>",

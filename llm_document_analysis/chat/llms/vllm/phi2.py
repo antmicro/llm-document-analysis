@@ -18,7 +18,6 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     MISTRAL_CHAT_TEMPLATE,
 )
 from llm_document_analysis.chat.llms.vllm.base import VLLMModel
-from llm_document_analysis.utils.resource_manager import URI
 
 
 @register_model("phi-2")
@@ -29,7 +28,7 @@ class Phi2VLLM(VLLMModel):
 
     def __init__(
         self,
-        model_path: URI,
+        model_path: str,
         chat_template: str = MISTRAL_CHAT_TEMPLATE,
         tokens: Dict[str, str] = {
             "bos_token": "<s>",

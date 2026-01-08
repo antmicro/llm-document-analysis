@@ -18,8 +18,6 @@ from itertools import chain, takewhile
 from pathlib import Path
 from typing import Annotated, Any, Iterable, Optional, get_args, get_origin
 
-from llm_document_analysis.utils.resource_manager import URI
-
 CONFIG_TEMPLATE = """\
 {% for configurable in configurables %}\
 [{{ configurable[0]|join('.') }}]
@@ -152,7 +150,7 @@ class NumberConverter(Converter):
 class PathConverter(Converter):
     """Converts Path."""
 
-    supported_targets = [os.PathLike[str], os.PathLike, URI]
+    supported_targets = [os.PathLike[str], os.PathLike]
 
     @classmethod
     def decode(cls, target: type, param: str):

@@ -220,28 +220,6 @@ def query(
         print(f">>>>> {result.source} ({score}):\n\n{result.format()}", "\n")
 
 
-@CLICommand([type(Logger)])
-def clear_cache(
-    config: Annotated[Config, config_option] = "llm-analysis.toml",
-):
-    """
-    Clears cached files.
-
-    Parameters
-    ----------
-    config : Annotated[Config, config_option]
-        Configuration.
-    """
-    from llm_document_analysis.utils.resource_manager import (
-        DocumentAnalysisResourceManager,
-    )
-
-    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
-    files = DocumentAnalysisResourceManager().list_cached_files()
-    DocumentAnalysisResourceManager().clear_cache()
-    Logger.info(f"Deleted files: {files}")
-
-
 @CLICommand([ChatModel, type(Logger)], configurable=True)
 def llm(
     llm_model_name: Annotated[

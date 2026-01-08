@@ -22,7 +22,6 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     MISTRAL_CHAT_TEMPLATE,
 )
 from llm_document_analysis.chat.llms.utils.tokenizers.base import Tokenizer
-from llm_document_analysis.utils.resource_manager import URI
 
 
 @register_model("debug")
@@ -31,7 +30,7 @@ class DebugModel(ChatModel):
 
     def __init__(
         self,
-        model_path: URI = None,
+        model_path: Optional[str] = None,
         *args,
         chat_template: str = "",
         tokens: Dict[str, str] = {},

@@ -33,7 +33,6 @@ from llm_document_analysis.chat.llms.utils.prompt_formatter import (
 from llm_document_analysis.chat.llms.utils.tokenizers.base import Tokenizer
 from llm_document_analysis.retrieval.storage.entry import UserId
 from llm_document_analysis.utils.logger import Logger
-from llm_document_analysis.utils.resource_manager import URI
 
 if TYPE_CHECKING:
     from llm_document_analysis.chat.chat import Chat
@@ -50,7 +49,7 @@ class ChatModel(config.Configurable, ABC):
 
     def __init__(
         self,
-        model_path: Union[URI, List[str]],
+        model_path: Union[str, List[str]],
         chat_template: str,
         tokens: Dict[str, str],
         max_len: int,
@@ -66,7 +65,7 @@ class ChatModel(config.Configurable, ABC):
 
         Parameters
         ----------
-        model_path : Union[URI, List[str]]
+        model_path : Union[str, List[str]]
             Path to the model
         chat_template : str
             Jinja template used for formatting prompt

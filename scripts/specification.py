@@ -12,13 +12,13 @@ from typing import Annotated, Any, Callable, Dict, Iterator, List
 
 import typer
 import yaml
+from kenning.utils.resource_manager import ResourceURI
 
 from llm_document_analysis.extract.formats import ParserResult
 from llm_document_analysis.extract.parsers.base import Parser
 from llm_document_analysis.retrieval.storage.entry import (
     ChatDocumentInsertQuery,
 )
-from llm_document_analysis.utils.resource_manager import URI
 
 
 class JsonSpecificationSplitter(Parser, source_type="json_specification"):
@@ -128,7 +128,7 @@ def minify(source: str, target: Path, selected_nodes_only: bool = False):
         If true, selects only those nodes that are defined in the dataset with
         questions.
     """
-    content = URI(source).read_text()
+    content = ResourceURI(source).read_text()
     content = json.loads(content)
 
     reduce_dict(content)

@@ -20,7 +20,6 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     CONTEXT,
     MISTRAL_CHAT_TEMPLATE,
 )
-from llm_document_analysis.utils.resource_manager import URI
 
 
 @register_model("mistral-transformers")
@@ -31,7 +30,7 @@ class MistralCausalLM(CausalLMModel):
 
     def __init__(
         self,
-        model_path: URI,
+        model_path: str,
         chat_template: str = MISTRAL_CHAT_TEMPLATE,
         tokens: Dict[str, str] = {
             "bos_token": "<s>",

@@ -19,7 +19,6 @@ from llm_document_analysis.chat.llms.utils.tokenizers.huggingface import (
     HugginFaceTokenizer,
 )
 from llm_document_analysis.utils.logger import Logger
-from llm_document_analysis.utils.resource_manager import URI
 
 
 class CausalLMModel(ChatModel):
@@ -29,7 +28,7 @@ class CausalLMModel(ChatModel):
 
     def __init__(
         self,
-        model_path: URI,
+        model_path: str,
         chat_template: str,
         tokens: Dict[str, str],
         max_len: int,
@@ -49,7 +48,7 @@ class CausalLMModel(ChatModel):
 
         Parameters
         ----------
-        model_path : URI
+        model_path : str
             Path to the model
         chat_template : str
             Jinja template used for formatting prompt
