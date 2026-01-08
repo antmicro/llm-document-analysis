@@ -28,6 +28,7 @@ from typing import (
     Union,
 )
 
+import yaml
 from click import UsageError
 from typer.main import get_command, get_command_from_info
 
@@ -818,6 +819,58 @@ class CommandHandler:
         return self.session.process_image(
             self.chat.id, path=path, prompt=prompt
         ).response
+
+    @register_command()
+    def export(self, path: str) -> str:
+        """
+        Save the current chat to YAML file.
+
+        Parameters
+        ----------
+        path: str
+            Path to the target file
+
+        Returns
+        -------
+        str
+            Response of the command
+        """
+        data = {}
+        data["model"] = self.chat.chat_model.model_path
+
+        history = self.session.get_history(self.chat_id)
+        data["history"] = [
+            {
+                "prompt": entry.prompt,
+                "response": entry.response,
+                "paragraphs": [
+                    {
+                        "source": paragraph.source,
+                        "headings": paragraph.headings,
+                    }
+                    for paragraph in entry.paragraphs
+                ],
+            }
+            for entry in history
+        ]
+
+        documents = list(self.get_entries())
+        data["documents"] = [
+            document_information.document.path
+            for document_information in documents
+            if document_information.chat.context
+        ]
+
+        with open(path, "w", encoding="utf-8") as f:
+            yaml.dump(
+                data,
+                f,
+                default_flow_style=False,
+                sort_keys=False,
+                allow_unicode=True,
+            )
+
+        return f"Saved chat history to {path}"
 
     def get_entries(self) -> Iterable[ChatDocumentInformation]:
         """
