@@ -63,13 +63,7 @@ RUN $PIPINST --no-binary=llama-cpp-python llama-cpp-python
 RUN mkdir /kenning-llm-document-analysis
 COPY ./pyproject.toml /kenning-llm-document-analysis/
 RUN $UVINST \
-    "/kenning-llm-document-analysis[website,test,layoutanalyzer,docs]"
-
-RUN $PIPINST --no-build-isolation \
-    'git+https://github.com/facebookresearch/detectron2.git'
-
-RUN $UVINST "opencv-python-headless==4.11.*"
-
+    "/kenning-llm-document-analysis[website,test,docs]"
 
 # Install the project without dependencies.
 COPY . /kenning-llm-document-analysis

@@ -31,11 +31,11 @@ dependencies = [
     "pandas[html]~=2.2.2",
     "mistletoe",
     "myst-parser==1.0.0",
-    "kenning @ git+https://github.com/antmicro/kenning",
     "llama-cpp-python==0.3.16",
     "gguf",
     "huggingface-hub",
     "markitdown[docx, xlsx, pptx]",
+    "docling",
 ]
 
 [project.optional-dependencies]
@@ -63,6 +63,7 @@ test = [
     "servis[bokeh,matplotlib] @ git+https://github.com/antmicro/servis.git",
     "py-spy",
     "tiktoken",
+    "kenning @ git+https://github.com/antmicro/kenning",
 ]
 
 docs = [
