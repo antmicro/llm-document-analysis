@@ -43,23 +43,19 @@ uv pip install -e ".[website]"
 
    > **Note**: This step is optional. You can add documents directly from CLI and/or GUI mode.
 
-3. Download an LLM, e.g.
-
-   ```
-   git clone https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-   ```
-
-4. Run the project
+3. Run the project
 
    To use LLM document analysis in CLI mode, simply run the following command in you terminal:
 
    ```bash
-   llm-analysis chat --llm-vllm-mistral-model-path ./Mistral-7B-Instruct-v0.2 --llm-model-name mistral
+   llm-analysis chat --llm-model-name gptoss-llamacpp --config ./scripts/configs/llm-analysis.toml
    ```
 
-   Provide the path to an LLM. To see more options, use `--help`.
+   This will automatically download the model from the Hugging Face repository listed in the config and store it in cache.
 
-   Or, if you wish to run the server, execute:
+   If you wish to use a local model, provide the path to it with the appropriate flag. To see the available models and options, use `--help`.
+
+   To run the server, execute:
 
    ```bash
    JWT_SECRET="<jwt-secret-string>" llm-analysis server --llm-vllm-mistral-model-path ./Mistral-7B-Instruct-v0.2 --llm-model-name mistral
@@ -70,8 +66,6 @@ uv pip install -e ".[website]"
    You can open a browser and go to this address to use the web client.
 
 ## Preparing the documents for analysis
-
-### Scraping
 
 The tool uses vector databases to store documents and find the most relevant paragraphs with regard to the input queries.
 We can create entries in the vector database for our documents with the `llm-analysis scrap` command:
@@ -86,6 +80,7 @@ Currently, the following source types are supported:
 * `html` - simple HTML documents
 * `raw` - text files treated as a single paragraph or multiple single-line paragraphs
 * `pdf` - PDF documents
+* `office` - Microsoft Office formats: docx, pptx, and xlsx
 
 Contents of parsed documents can be viewed with the `llm-analysis show_document` command:
 
@@ -93,9 +88,7 @@ Contents of parsed documents can be viewed with the `llm-analysis show_document`
 llm-analysis show_document 'path/to/document'
 ```
 
-## Analyzing documents with the tool
-
-### Finding most relevant paragraphs in the vector database
+## Finding most relevant paragraphs in the vector database
 
 To search for paragraphs with a similar meaning to the query in the created database run:
 
@@ -103,24 +96,21 @@ To search for paragraphs with a similar meaning to the query in the created data
 llm-analysis query --question '...'
 ```
 
-## Using LLM to analyse documents
+## Using the LLM in CLI chat mode
 
 Once we have the database, in addition to querying it with `llm-analysis query`, we can also use LLM to analyse those documents, with the help of the created database and Retrieval Augmented Generation approaches.
 In this approach, the LLM is fed with documents relevant to the asked query, so that it can produce relevant responses given the broader context.
 
-To use the chat, LLM is required - we can download `Mistral-7B-Instruct-v0.2` model as our base with:
-
-```
-git clone https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-```
-
-Once the model is cloned, chat can be initialized with:
+Start the chat with:
 
 ```bash
-llm-analysis chat --llm-vllm-mistral-model-path ./Mistral-7B-Instruct-v0.2 --llm-vllm-gpu-memory-utilization 0.8 --llm-model-name mistral
+llm-analysis chat --llm-model-name llama-llamacpp --config ./scripts/configs/llm-analysis-cpu.toml
 ```
 
 If database is not in default location, `--db-location` and `--db-table` can be specified to provide the correct paths.
+
+In the chat, you can use special commands preceded by `!`. Use `!help` to check the list of available options.
+
 
 ## Running Web UI
 
@@ -148,10 +138,10 @@ To run the server, execute:
 JWT_SECRET="<jwt-secret-string>" llm-analysis server ...
 ```
 
-It is required to provide a path to the LLM model, e.g.
+with the model of your choice, e.g.
 
 ```bash
-JWT_SECRET="<jwt-secret-string>" llm-analysis server --logger-verbosity INFO --llm-vllm-mistral-model-path ./Mistral-7B-Instruct-v0.2 --llm-model-name mistral
+JWT_SECRET="<jwt-secret-string>" llm-analysis server --llm-model-name llama-llamacpp --config ./scripts/configs/llm-analysis-cpu.toml
 ```
 
 By default server runs on `http://0.0.0.0:7777`
