@@ -22,10 +22,6 @@ for key, snippet in snippets.items():
     if snippet.lang != "bash":
         continue
 
-    # Change model path
-    if "Mistral" in snippet.text:
-        snippet.text = snippet.text.replace("Mistral", "./Mistral")
-
     if "\n" in snippet.text:
         snippet.text = snippet.text.split("\n")
 
@@ -39,14 +35,7 @@ for key, snippet in snippets.items():
         stderr=subprocess.STDOUT,
         shell=True,
     ) as process:
-        if "chat" in snippet.text:
-            # Read stdout and send end-of-file
-            stdout, _ = process.communicate()
-
-            # Last line is empty, so read the line before it
-            if ">>>" not in stdout.decode().split("\n")[-2]:
-                process.returncode = 1
-        elif "server" in snippet.text:
+        if "server" in snippet.text:
             for line in process.stdout:
                 print(str(line, "utf-8"), end="")
                 # Check if server was initialized and exit
@@ -63,6 +52,12 @@ for key, snippet in snippets.items():
                         except psutil.NoSuchProcess:
                             continue
                     process.terminate()
+        else:
+            stdout, _ = process.communicate()
+            if "chat" in snippet.text:
+                # Last line is empty, so read the line before it
+                if ">>>" not in stdout.decode().split("\n")[-2]:
+                    process.returncode = 1
 
         # Check exit status
         process.wait()
