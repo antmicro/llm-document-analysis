@@ -41,6 +41,8 @@ RUN apt-get update && $INST \
     git \
     build-essential \
     g++-x86-64-linux-gnu \
+    libgl1 \
+    libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 ENV CUDA_HOME=/usr/local/cuda
@@ -49,6 +51,12 @@ ENV LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
 
 RUN rm /usr/lib/python3.11/EXTERNALLY-MANAGED
 RUN $PIPINST -U pip uv
+
+# Force portable llama-cpp-python build.
+# Avoids illegal CPU instructions.
+ENV CMAKE_ARGS="-DLLAMA_AVX=OFF -DLLAMA_AVX2=OFF -DLLAMA_FMA=OFF -DLLAMA_AVX512=OFF"
+ENV FORCE_CMAKE=1
+RUN $PIPINST --no-binary=llama-cpp-python llama-cpp-python
 
 # Install dependencies in a cache-friendly manner.
 # Cache is updated only when pyproject.toml changes.
