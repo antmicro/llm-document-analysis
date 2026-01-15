@@ -16,7 +16,7 @@ model_dir = "./dit-b_mrcnn-publaynet"
 [llm]
 
 [llm.vllm]
-gpu_memory_utilization = 0.8
+gpu_memory_utilization = 0.5
 
 [llm.vllm.mistral]
 model_path = "./Mistral-7B-Instruct-v0.2"
