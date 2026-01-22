@@ -475,6 +475,19 @@ class Database(Configurable):
         """
         self.storage.join_chat(chat_id=chat_id, user_id=user_id)
 
+    def save_chat(self, chat_id: ChatId, feedback: Optional[bool]):
+        """
+        Saves chat with user feedback.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        feedback: Optional[bool]
+            Opinion of the user on chat quality
+        """
+        self.storage.save_chat(chat_id=chat_id, feedback=feedback)
+
     def add_chat_document(self, query: ChatDocumentInsertQuery):
         """
         Adds document to the chat.

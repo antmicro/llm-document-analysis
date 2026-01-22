@@ -533,6 +533,15 @@ class SqliteStorage(Storage):
                 (user_id, chat_id),
             ).lastrowid
 
+    @check_chat(should_exist=True)
+    def save_chat(self, chat_id: ChatId, feedback: Optional[bool]):
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO savedChats(chat_id, feedback)
+                    VALUES(?, ?);""",
+                (chat_id, feedback),
+            ).lastrowid
+
     @check_chat_document(should_exist=False)
     @check_user(should_exist=True)
     @check_chat(should_exist=True)
@@ -1047,6 +1056,13 @@ class SqliteStorage(Storage):
                     creator_id TEXT,
                     FOREIGN KEY(creator_id) REFERENCES users(id)
                 );""",
+            """CREATE TABLE IF NOT EXISTS
+                savedChats(
+                    id INTEGER PRIMARY KEY,
+                    chat_id TEXT,
+                    feedback INTEGER,
+                    FOREIGN KEY(chat_id) REFERENCES chats(uuid) ON DELETE CASCADE
+                );""",  # noqa: E501
             """CREATE TABLE IF NOT EXISTS
                 participations(
                     id INTEGER PRIMARY KEY,
