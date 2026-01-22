@@ -171,6 +171,19 @@ class Session:
         self.chat_mapping.pop(chat_id)
         self.db.remove_chat(chat_id)
 
+    def save_chat_feedback(self, chat_id: ChatId, feedback: Optional[bool]):
+        """
+        Saves chat with user feedback.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        feedback: Optional[bool]
+            Opinion of the user on chat quality
+        """
+        self.db.save_chat(chat_id, feedback)
+
     def add_to_chat(
         self, chat_id: ChatId, doc_id: DocId, context: bool = True
     ):

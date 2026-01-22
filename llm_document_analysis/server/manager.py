@@ -395,6 +395,23 @@ class SessionManager:
         """
         self.session_mapping[id].remove_chat(chat_id)
 
+    def save_chat_feedback(
+        self, id: str, chat_id: ChatId, feedback: Optional[bool]
+    ):
+        """
+        Saves chat with user feedback.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        feedback: Optional[bool]
+            Opinion of the user on chat quality
+        """
+        self.session_mapping[id].save_chat_feedback(chat_id, feedback)
+
     def add_to_chat(
         self, id: str, chat_id: ChatId, doc_id: DocId, context: bool = True
     ):
