@@ -145,6 +145,8 @@ class TaskType(Enum):
     TAG_OPTIONS = auto()
     # Get a list of components in the database
     COMPONENTS = auto()
+    # Save chat with user feedback
+    SAVE_FEEDBACK = auto()
 
     #########################
     # Manage chat documents #
@@ -588,6 +590,25 @@ def check_capabilities(
         Capabilities of the currently loaded model
     """
     return manager.check_capabilities(session_id, chat_id)
+
+
+@worker_task(TaskType.SAVE_FEEDBACK)
+def save_feedback(
+    session_id: str, content: tuple[ChatId, bool], logger: logging.Logger
+) -> None:
+    """
+    Saves chat with user feedback.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content: tuple[ChatId, bool]
+        ID of the chat to save and user opinion on the quality of the chat
+    logger : logging.Logger
+        Object creating logs
+    """
+    manager.save_chat_feedback(session_id, content[0], content[1])
 
 
 def manage_chat_task(

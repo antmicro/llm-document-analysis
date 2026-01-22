@@ -55,6 +55,7 @@ from llm_document_analysis.website.events import sio
 from llm_document_analysis.website.file_store import FileStore
 from llm_document_analysis.website.message_types import (
     ChatDescription,
+    ChatFeedback,
     ClientStatusCode,
     ManageChatDocs,
     ManageChatTag,
@@ -764,6 +765,33 @@ class ServerWithWorker(FastAPI):
         return await self.add_request(
             TaskType.CHECK_CAPABILITIES, session_id, body.id
         )
+
+    @server_endpoints.register_method("/feedback", SESSION_APP, method="post")
+    async def save_feedback(
+        self, request: Request, body: ChatFeedback
+    ) -> bool:
+        """
+        Saves chat with user feedback.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body : ChatFeedback
+            Chat ID
+
+        Returns
+        -------
+        bool
+            Indication that feedback was saved
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        await self.add_request(
+            TaskType.SAVE_FEEDBACK,
+            session_id,
+            (body.id, body.feedback),
+        )
+        return True
 
     @server_endpoints.register_method("/system_state", DEFAULT_APP)
     def system_state(self, request: Request) -> SystemItem:

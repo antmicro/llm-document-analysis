@@ -162,6 +162,15 @@ class PromptItem(BaseModel):
     chat_id: ChatId
 
 
+class ChatFeedback(BaseModel):
+    """
+    The format for receiving user feedback on the current chat.
+    """
+
+    id: ChatId
+    feedback: bool
+
+
 class FileDescription(BaseModel):
     """
     The format for referring to concrete files from user.
