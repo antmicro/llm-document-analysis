@@ -276,25 +276,32 @@ body {
   flex-direction: column;
   flex-grow: 1;
   row-gap: 0.5em;
-}
 
-.input-buttons>button {
-  flex-grow: 1;
-  border-radius: 1em;
-  border: 0.1em solid var(--gray-500);
-  background-color: var(--gray-600);
+  .feedback-buttons {
+    display: flex;
+    flex-direction: row;
+    flex-grow: 1;
+    column-gap: 0.5em;
+  }
 
-  color: var(--green);
-  font-size: inherit;
-  cursor: pointer;
+  button {
+    flex-grow: 1;
+    border-radius: 1em;
+    border: 0.1em solid var(--gray-500);
+    background-color: var(--gray-600);
 
-  transition-timing-function: cubic-bezier(.4, 0, .2, 1);
-  transition-duration: .3s;
-}
+    color: var(--green);
+    font-size: inherit;
+    cursor: pointer;
 
-.input-buttons>button.hovered:hover {
-  border-color: var(--green);
-  background-color: var(--gray-550);
+    transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+    transition-duration: .3s;
+  }
+
+  button.hovered:hover {
+    border-color: var(--green);
+    background-color: var(--gray-550);
+  }
 }
 
 .waiting {

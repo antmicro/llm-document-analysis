@@ -1357,6 +1357,35 @@ function closeManage() {
 }
 
 /**
+ * Upvote the current chat.
+ */
+async function upvote() {
+  saveFeedback(true);
+}
+
+/**
+ * Downvote the current chat.
+ */
+async function downvote() {
+  saveFeedback(false);
+}
+
+/**
+ * Save chat feedback.
+ */
+async function saveFeedback(feedback) {
+  const session = await Session.instance();
+  const response = await session.fetch("/session/feedback", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ id: session.chatId, feedback: feedback }),
+  });
+  appendHistory(new HistoryEntryBot("Saved feedback"));
+}
+
+/**
  * Open/close details of the status.
  */
 function toggleStatusDetails() {
