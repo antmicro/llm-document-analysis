@@ -542,6 +542,43 @@ class SqliteStorage(Storage):
                 (chat_id, feedback),
             ).lastrowid
 
+    def get_saved_chats(self) -> list[dict]:
+        chats = [
+            {
+                "id": chat_id,
+                "feedback": feedback,
+            }
+            for chat_id, feedback in self._fetchall(
+                """SELECT chat_id, feedback FROM savedChats
+                    JOIN chats ON savedChats.chat_id = chats.uuid"""
+            )
+        ]
+
+        for chat in chats:
+            chat["history"] = [
+                {
+                    "prompt": prompt,
+                    "response": response,
+                }
+                for prompt, response in self._fetchall(
+                    """SELECT prompt, response
+                        FROM historyEntries WHERE chat_id = ?;""",
+                    chat["id"],
+                )
+            ]
+
+            chat["documents"] = [
+                path
+                for path in self._fetchall(
+                    """SELECT path FROM documents JOIN chatDocuments
+                        ON documents.id == chatDocuments.doc_id
+                        WHERE chat_id = ?;""",
+                    chat["id"],
+                )
+            ]
+
+        return chats
+
     @check_chat_document(should_exist=False)
     @check_user(should_exist=True)
     @check_chat(should_exist=True)

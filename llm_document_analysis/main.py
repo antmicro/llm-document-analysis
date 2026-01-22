@@ -521,6 +521,28 @@ def show_document(
         Logger.warning(f"Document {path} does not exist")
 
 
+@CLICommand([Database])
+def feedback_report(
+    path: Path,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Generates report with chats saved by users.
+
+    Parameters
+    ----------
+    path: Path
+        Path to the file the report should be saved to
+    config : Annotated[Config, config_option]
+        Configuration.
+    """
+    db = Database(**config.get(Database), config=config)
+    chats = db.get_saved_chats()
+
+    with open(path, "w") as file:
+        json.dump(chats, file, ensure_ascii=False)
+
+
 group, app = create_group_and_app(__name__)
 
 if __name__ == "__main__":

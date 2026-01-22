@@ -488,6 +488,17 @@ class Database(Configurable):
         """
         self.storage.save_chat(chat_id=chat_id, feedback=feedback)
 
+    def get_saved_chats(self) -> list[dict]:
+        """
+        Gets a list of chats saved by users.
+
+        Returns
+        -------
+        list[dict]
+            List of chat data with feedback
+        """
+        return self.storage.get_saved_chats()
+
     def add_chat_document(self, query: ChatDocumentInsertQuery):
         """
         Adds document to the chat.
