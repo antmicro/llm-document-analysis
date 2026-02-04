@@ -278,6 +278,14 @@ class SqliteStorage(Storage):
                 ),
             ).lastrowid
 
+    @check_document(should_exist=True)
+    def add_component(self, name: str, doc_id: DocId):
+        with self.conn:
+            return self.conn.execute(
+                """INSERT INTO components(name, doc_id) VALUES (?, ?);""",
+                (name, doc_id),
+            ).lastrowid
+
     @check_hash(should_exist=True)
     def add_document_paragraphs(
         self, hash: str, paragraphs: Iterable[Paragraph]
@@ -1034,6 +1042,13 @@ class SqliteStorage(Storage):
                     name TEXT,
                     hash TEXT,
                     FOREIGN KEY(owner_id) REFERENCES users(id)
+                );""",
+            """CREATE TABLE IF NOT EXISTS
+                components(
+                    id INTEGER PRIMARY KEY,
+                    name TEXT,
+                    doc_id INTEGER,
+                    FOREIGN KEY(doc_id) REFERENCES documents(id)
                 );""",
             """CREATE TABLE IF NOT EXISTS
                 sharedDocuments(
