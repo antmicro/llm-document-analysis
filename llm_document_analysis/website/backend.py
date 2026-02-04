@@ -1010,6 +1010,39 @@ class ServerWithWorker(FastAPI):
     #########################
 
     @server_endpoints.register_method(
+        "/add_component", SESSION_APP, method="post"
+    )
+    async def add_component(
+        self,
+        request: Request,
+        body: PromptItem,
+    ) -> ResponseFileActions:
+        """
+        Endpoint receiving the name of a component.
+        The document associated with the component is added to chat context.
+
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata.
+        body: PromptItem
+            Object containing name of the component and chat ID.
+
+        Returns
+        -------
+        ResponseFileActions
+            Response with confirmation or error if files were uploaded.
+            List with references to uploaded files if URLs were provided.
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        return await self.add_request(
+            TaskType.ADD_COMPONENT,
+            session_id,
+            (body.prompt, body.chat_id),
+        )
+
+    @server_endpoints.register_method(
         "/add_user_docs", SESSION_APP, method="post"
     )
     async def add_user_docs(

@@ -38,6 +38,7 @@ from llm_document_analysis.retrieval.storage.entry import (
     DocId,
 )
 from llm_document_analysis.retrieval.storage.exception import (
+    ChatDocumentAlreadyExistsError,
     DocumentAlreadyExistsError,
     DocumentAlreadyInContextError,
     DocumentAlreadyNotInContextError,
@@ -160,6 +161,8 @@ class TaskType(Enum):
     ################
     # Manage user #
     ################
+    # Add component
+    ADD_COMPONENT = auto()
     # Add documents
     ADD_USER_DOCS = auto()
     # Refresh files
@@ -180,6 +183,7 @@ WorkerFuncArgs = (
     | tuple[list[NewFileDescription], ChatId | None]
     | tuple[str, Config]
     | tuple[ChatId, list[str]]
+    | tuple[str, ChatId | None]
     | (str | None)
     | ManageChatDocs
     | ManageUserDocs
@@ -689,6 +693,83 @@ def _manage_task(
 #########################
 # Manage user documents #
 #########################
+
+
+@worker_task(TaskType.ADD_COMPONENT)
+def add_component(
+    session_id: str,
+    content: tuple[str, ChatId | None],
+    logger: logging.Logger,
+) -> ResponseFileActions:
+    """
+    Adds document associated with the given component to chat context.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : tuple[str, ChatId | None]
+        Name of the component. If chat ID is also specified,
+        files will automatically be added to the chat
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseFileActions
+        Response information
+
+    Raises
+    ------
+    OutOfMemoryError
+        Raised when out of memory occurs. Files that were parsed normally stay
+        in the database
+    """
+    from torch.cuda import OutOfMemoryError
+
+    component, chat_id = content
+    logger.info(f"Adding component {component}")
+
+    results = []
+    to_results = FileAction.from_file_description
+    message = ""
+    file_item = NewFileDescription(
+        name="missing",
+        tag=component,
+        file_type="pdf",
+        preamble="missing",
+        path=Path("missing"),
+    )
+
+    try:
+        doc_id = manager.get_component_datasheet(
+            id=session_id,
+            component=component,
+        )
+
+        if doc_id:
+            entry = manager.get_document_entry(session_id, doc_id)
+            file_item.name = entry.name
+            file_item.preamble = entry.preamble
+            file_item.path = Path(entry.path)
+        else:
+            file_code = FileActionCode.FAILED_DATABASE
+
+        if doc_id and chat_id:
+            manager.add_to_chat(session_id, chat_id, doc_id)
+            file_code = FileActionCode.LOADED
+
+    except ChatDocumentAlreadyExistsError:
+        file_code = FileActionCode.ALREADY_IN_CONTEXT
+    except ValueError as error:
+        logger.warning(error)
+        file_code = FileActionCode.FAILED_DATABASE
+    except OutOfMemoryError as error:
+        logger.error(error)
+        raise error
+    results.append(to_results(file_item, doc_id, file_code))
+
+    return ResponseFileActions(file_actions=results, message=message)
 
 
 @worker_task(TaskType.ADD_USER_DOCS)
