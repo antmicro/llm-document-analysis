@@ -255,7 +255,7 @@ body {
   font-size: large;
 }
 
-#input-text {
+#input-text, #component-name {
   flex-grow: 11;
 
   resize: none;

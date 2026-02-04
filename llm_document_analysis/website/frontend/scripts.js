@@ -661,6 +661,66 @@ function setInitialOptions(typeOptions, tagOptions) {
   });
 }
 
+/**
+ * Opens modal for entering component name.
+ */
+async function openComponent() {
+  const modal = document.getElementById("component-modal");
+  if (modal.style.display === "flex") {
+    closeComponent();
+  }
+  modal.style.display = "flex";
+
+  const button_submit = document.getElementById("component-submit");
+  const button_cancel = document.getElementById("component-cancel");
+
+  button_submit.addEventListener("click", sendComponent);
+  button_cancel.addEventListener("click", closeComponent);
+}
+
+/**
+ * Adds document associated with the component to context.
+ */
+async function sendComponent() {
+  textAreaInput(true);
+  showLoader();
+
+  const session = await Session.instance();
+  const name = document.getElementById("component-name");
+  const response = await session.fetch("/session/add_component", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ prompt: name.value, chat_id: session.chatId }),
+  });
+
+  let historyEntry;
+  if (response.type === "file_action")
+    historyEntry = HistoryEntryFileAction.fromJSON(response)
+  else
+    historyEntry = HistoryEntryMessage.fromJSON(response)
+
+  hideLoader();
+  appendHistory(historyEntry);
+  textAreaInput(false);
+  closeComponent();
+}
+
+/**
+ * Closes modal for choosing component.
+ */
+function closeComponent() {
+  const modal = document.getElementById("component-modal");
+  const name = document.getElementById("component-name");
+  modal.style.display = "none";
+  name.value = "";
+
+  const button_submit = document.getElementById("component-submit");
+  const button_cancel = document.getElementById("component-cancel");
+  button_submit.removeEventListener("click", sendComponent);
+  button_cancel.removeEventListener("click", closeComponent);
+}
 
 /**
  * Show an exception with the message provided.

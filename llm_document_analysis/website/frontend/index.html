@@ -63,6 +63,7 @@ SPDX-License-Identifier: Apache-2.0
         <button id="input-send" class="hovered" onclick="sendButton()">Send</button>
         <button id="input-files" class="hovered" onclick="openUpload()">Upload</button>
         <button id="input-files" class="hovered" onclick="openManage()">Manage files</button>
+        <button id="input-files" class="hovered" onclick="openComponent()">Add component</button>
       </div>
     </div>
     <!-- Upload files -->
@@ -131,6 +132,20 @@ SPDX-License-Identifier: Apache-2.0
         <div id="init-buttons" class="input-buttons">
           <button id="init-cancel" class="hovered modal-button">Cancel</button>
           <button id="init-submit" class="hovered modal-button">Submit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add component -->
+    <div id="component-modal" class="modal init-modal">
+      <div id="component-modal-contents" class="modal-content init-modal-content">
+        <h2 class="modal-title">Add component</h2>
+        <div id="init-options">
+          <textarea id="component-name"></textarea>
+        </div>
+        <div id="init-buttons" class="input-buttons">
+          <button id="component-cancel" class="hovered modal-button">Cancel</button>
+          <button id="component-submit" class="hovered modal-button">Submit</button>
         </div>
       </div>
     </div>
