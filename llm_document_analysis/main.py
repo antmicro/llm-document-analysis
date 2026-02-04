@@ -6,6 +6,7 @@
 """
 Module with scripts used form CLI.
 """
+import json
 from itertools import zip_longest
 from pathlib import Path
 from typing import Annotated, List, Optional
@@ -131,6 +132,56 @@ def scrap(
                 "Could not add the document to the database "
                 f"{source}: {error}"
             )
+
+
+@CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])
+def create_components_database(
+    path: Path = Path("component-datasheets.json"),
+    datasheets_dir: Path = Path("output-datasheets"),
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Adds component information to the database to allow adding
+    documents to context based on the components associated with them.
+
+    Parameters
+    ----------
+    path: Path
+        Path to the file with component to document mapping
+    datasheets_dir: Path
+        Path to the directory with documents
+    config : Annotated[Config, config_option]
+        Configuration.
+    """
+    Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+    db = Database(**config.get(Database), config=config)
+
+    with open(path) as f:
+        components = json.load(f)
+
+    for component, datasheet in components.items():
+        filename = datasheet.split("/")[-1]
+        if "?" in filename:
+            filename = filename.split("?")[0]
+        datasheet_path = datasheets_dir / filename
+        if not datasheet_path.is_file():
+            Logger.warning(f"Document was not downloaded: {datasheet}")
+            continue
+
+        query = DocumentInsertQueryDB(
+            path=datasheet_path,
+            owner_id="unknown",
+            source_type=SourceTypes.PDF,
+            tag="unknown",
+            name=filename,
+            preamble=None,
+        )
+        doc_id = db.get_document_id(query)
+        if not doc_id:
+            Logger.warning(f"Document is not in the database: {datasheet}")
+            continue
+
+        db.add_component(name=component, doc_id=doc_id)
 
 
 @CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])

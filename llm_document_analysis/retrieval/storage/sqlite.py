@@ -250,7 +250,9 @@ class SqliteStorage(Storage):
                 ),
             ).lastrowid
 
-    def get_document_id(self, query: DocumentInsertQueryWithHash) -> DocId:
+    def get_document_id(
+        self, query: DocumentInsertQueryWithHash
+    ) -> DocId | None:
         with self.conn:
             rowid = self.conn.execute(
                 """SELECT id FROM documents WHERE hash == ? AND name == ?""",  # noqa: E501
@@ -258,8 +260,10 @@ class SqliteStorage(Storage):
                     query.hash,
                     query.name,
                 ),
-            ).fetchone()[0]
-            return rowid
+            ).fetchone()
+            if rowid:
+                return rowid[0]
+            return None
 
     @check_document(should_exist=True)
     def remove_document(self, doc_id: DocId):

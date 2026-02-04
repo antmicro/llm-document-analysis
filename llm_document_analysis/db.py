@@ -263,6 +263,19 @@ class Database(Configurable):
         """
         self.storage.share_document(doc_id=doc_id, user_id=user_id)
 
+    def add_component(self, name: str, doc_id: DocId):
+        """
+        Adds component associated with the document to the database.
+
+        Parameters
+        ----------
+        name: str
+            Name of the component
+        doc_id : DocId
+            Document ID
+        """
+        self.storage.add_component(name=name, doc_id=doc_id)
+
     def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
         """
         Retrieves document entry.
