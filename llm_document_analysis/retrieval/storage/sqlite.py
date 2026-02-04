@@ -373,6 +373,12 @@ class SqliteStorage(Storage):
             hash=hash,
         )
 
+    def get_component_datasheet(self, component: str) -> DocId:
+        return self._fetchone(
+            """SELECT doc_id FROM components WHERE name = ?;""",
+            component,
+        )
+
     def get_document_type_by_hash(self, hash: str) -> str:
         res = self._fetchone(
             "SELECT type FROM documents WHERE hash = ?;", hash

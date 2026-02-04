@@ -302,6 +302,24 @@ class SessionManager:
         """
         return self.session_mapping[id].get_document_entry(doc_id)
 
+    def get_component_datasheet(self, id: str, component: str) -> DocId:
+        """
+        Retrieves document ID associated with the given component.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        component : str
+            Name of the component
+
+        Returns
+        -------
+        DocId
+            Document ID
+        """
+        return self.session_mapping[id].get_component_datasheet(component)
+
     #########
     # Users #
     #########

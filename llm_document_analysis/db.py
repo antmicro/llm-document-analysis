@@ -292,6 +292,22 @@ class Database(Configurable):
         """
         return self.storage.get_document_entry(doc_id=doc_id)
 
+    def get_component_datasheet(self, component: str) -> DocId:
+        """
+        Retrieves document ID associated with the given component.
+
+        Parameters
+        ----------
+        component : str
+            Name of the component
+
+        Returns
+        -------
+        DocId
+            Document ID
+        """
+        return self.storage.get_component_datasheet(component=component)
+
     #########
     # Users #
     #########
