@@ -17,7 +17,6 @@ import urllib
 import urllib.parse
 from collections.abc import Coroutine
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import localtime, strftime
@@ -61,7 +60,6 @@ from llm_document_analysis.website.message_types import (
     ManageChatTag,
     ManageUserDocs,
     NewFileDescription,
-    PreambleData,
     PromptItem,
     ResponseChatDocumentInfo,
     ResponseFileActions,
@@ -203,15 +201,6 @@ class Endpoints:
 
 
 server_endpoints = Endpoints()
-
-
-@dataclass
-class Preamble:
-    """The dataclass representing a document preamble."""
-
-    session_id: str
-    message: str
-    tag: str
 
 
 class ServerWithWorker(FastAPI):
@@ -365,7 +354,6 @@ class ServerWithWorker(FastAPI):
         self.background_tasks = set()
 
         self.to_update = queue.Queue()
-        self._preambles: list[Preamble] = []
 
     @staticmethod
     def _is_valid_tag(name: str) -> bool:
@@ -1125,18 +1113,6 @@ class ServerWithWorker(FastAPI):
 
         collected_file_items = [file_item async for file_item in file_items]
 
-        matching_preambles = [
-            preamble
-            for preamble in self._preambles
-            if preamble.session_id == session_id
-        ]
-
-        for file_item in collected_file_items:
-            for preamble in matching_preambles:
-                if preamble.tag != file_item.tag:
-                    continue
-                file_item.preamble = preamble.message
-
         try:
             return await self.add_request(
                 TaskType.ADD_USER_DOCS,
@@ -1432,34 +1408,6 @@ class ServerWithWorker(FastAPI):
         """
         tag_dir = Path(server_resources) / self.SHARED_RESOURCES / tag
         return JSONResponse({"exists": tag_dir.exists()})
-
-    @server_endpoints.register_method("/preamble", SESSION_APP, method="post")
-    def receive_preamble(self, request: Request, body: PreambleData) -> bool:
-        """
-        Endpoint to receive a preamble.
-
-        Parameters
-        ----------
-        request : Request
-            Object containing request metadata.
-        body : PreambleData
-            Parts of a document preamble to be assembled.
-
-        Returns
-        -------
-        bool
-            Whether a provided preamble is not missing any obligatory field.
-        """
-        # Attach a preamble to a subsequent file upload message.
-        associated_session = request.cookies.get(SESSION_KEY)
-        self._preambles.append(
-            Preamble(
-                session_id=associated_session,
-                message=body.content,
-                tag=body.tag,
-            )
-        )
-        return True
 
     @server_endpoints.register_method("/get_tags", SESSION_APP)
     async def get_shared_tags(self, request: Request) -> JSONResponse:

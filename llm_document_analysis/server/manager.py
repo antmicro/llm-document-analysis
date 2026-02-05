@@ -29,7 +29,6 @@ from llm_document_analysis.server.session import Session
 from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.website.message_types import (
     Capabilities,
-    PreambleData,
 )
 
 
@@ -184,7 +183,6 @@ class SessionManager:
         source_type: SourceTypes,
         tag: str,
         name: str,
-        preamble: Optional[PreambleData] = None,
     ) -> DocId:
         """
         Adds new document to the database.
@@ -201,10 +199,6 @@ class SessionManager:
             Tag of the document
         name : str
             Name of the document
-        preamble : Optional[PreambleData]
-            Preamble of the document for a LLM, describing a type
-            of a document and optionally an electronic component
-            it is associated with. By default, None.
 
         Returns
         -------
@@ -212,7 +206,10 @@ class SessionManager:
             ID of the inserted document
         """
         return self.session_mapping[id].add_to_database(
-            path, source_type, name, tag, preamble
+            path,
+            source_type,
+            name,
+            tag,
         )
 
     def get_document_id(

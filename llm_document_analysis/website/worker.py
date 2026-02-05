@@ -808,7 +808,7 @@ def add_user_docs(
     file_items, chat_id = content
     logger.info(
         "Received files "
-        f"{[(f.name, f.tag, f.file_type, f.preamble) for f in file_items]}"
+        f"{[(f.name, f.tag, f.file_type) for f in file_items]}"
     )
 
     results = []
@@ -846,7 +846,6 @@ def add_user_docs(
                 source_type=source_type,
                 tag=file_item.tag,
                 name=file_item.name,
-                preamble=file_item.preamble,
             )
             if chat_id:
                 manager.add_to_chat(session_id, chat_id, doc_id)

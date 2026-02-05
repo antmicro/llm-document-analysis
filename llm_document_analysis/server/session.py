@@ -34,7 +34,6 @@ from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.utils.logger import Logger
 from llm_document_analysis.website.message_types import (
     Capabilities,
-    PreambleData,
 )
 
 
@@ -457,7 +456,6 @@ class Session:
         source_type: SourceTypes,
         name: str,
         tag: str = "",
-        preamble: Optional[PreambleData] = None,
     ) -> DocId:
         """
         Adds new document to the database.
@@ -472,10 +470,6 @@ class Session:
             Name of the document
         tag : str
             Tag of the document
-        preamble : Optional[PreambleData]
-            Preamble of the document for a LLM, describing a type
-            of a document and optionally an electronic component
-            it is associated with. By default, None.
 
 
         Returns
@@ -490,7 +484,6 @@ class Session:
                 source_type=source_type,
                 tag=tag,
                 owner_id=self.id,
-                preamble=preamble,
             )
         )
 

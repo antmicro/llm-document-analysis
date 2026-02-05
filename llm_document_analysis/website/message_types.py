@@ -227,23 +227,6 @@ class Paragraph(BaseModel):
     response_score: float
 
 
-@dataclass
-class PreambleData(BaseModel):
-    """
-    Data to assemble a preamble of a document on the backend.
-
-    Attributes
-    ----------
-    content : str
-        Textual content of a preamble.
-    tag : str
-        Shared tag of the document associated with the preamble
-    """
-
-    content: str
-    tag: str
-
-
 class FileAction(FileDescription):
     """
     The format for referring to a processed file with a code after
