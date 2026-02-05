@@ -352,6 +352,17 @@ class SqliteStorage(Storage):
                 ),
             )
 
+    @check_document(should_exist=True)
+    def update_document_preamble(self, preamble: str, doc_id: DocId):
+        with self.conn:
+            self.conn.execute(
+                "UPDATE documents SET preamble = ? WHERE id = ?;",
+                (
+                    preamble,
+                    doc_id,
+                ),
+            )
+
     def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
         res = self._fetchone(
             """SELECT owner_id, path, preamble, type, tag, name, hash
