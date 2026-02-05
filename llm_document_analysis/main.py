@@ -157,9 +157,16 @@ def create_components_database(
     db = Database(**config.get(Database), config=config)
 
     with open(path) as f:
-        components = json.load(f)
+        data = json.load(f)
 
-    for component, datasheet in components.items():
+    datasheets = {}
+    for component, datasheet in data.items():
+        if datasheet in datasheets:
+            datasheets[datasheet].append(component)
+        else:
+            datasheets[datasheet] = [component]
+
+    for datasheet, components in datasheets.items():
         filename = datasheet.split("/")[-1]
         if "?" in filename:
             filename = filename.split("?")[0]
@@ -181,7 +188,15 @@ def create_components_database(
             Logger.warning(f"Document is not in the database: {datasheet}")
             continue
 
-        db.add_component(name=component, doc_id=doc_id)
+        for component in components:
+            db.add_component(name=component, doc_id=doc_id)
+
+        preamble = "This document describes the following components: \n * "
+        preamble += "\n * ".join(components)
+        preamble += "\n which can be referred to as a component"
+        preamble += "or a device in the prompt."
+
+        db.add_document_preamble(doc_id, preamble)
 
 
 @CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])
