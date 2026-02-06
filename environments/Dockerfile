@@ -64,7 +64,7 @@ RUN $PIPINST --no-binary=llama-cpp-python llama-cpp-python
 RUN mkdir /kenning-llm-document-analysis
 COPY ./pyproject.toml /kenning-llm-document-analysis/
 RUN $UVINST \
-    "/kenning-llm-document-analysis[website,test,layoutanalyzer,docs]"
+    "/kenning-llm-document-analysis[website,test,layoutanalyzer,docs,lightrag]"
 
 RUN $PIPINST --no-build-isolation \
     'git+https://github.com/facebookresearch/detectron2.git'
