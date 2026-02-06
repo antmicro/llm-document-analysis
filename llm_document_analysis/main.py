@@ -34,6 +34,7 @@ from llm_document_analysis.extract.scraping import (
 )
 from llm_document_analysis.retrieval.base import Retriever
 from llm_document_analysis.retrieval.encoders.base import Encoder
+from llm_document_analysis.retrieval.light import LightRAGRetriever
 from llm_document_analysis.retrieval.rerankers.base import Reranker
 from llm_document_analysis.retrieval.storage.entry import (
     ChatDocumentInsertQuery,
@@ -55,7 +56,9 @@ from llm_document_analysis.website.website import (
 )
 
 
-@CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])
+@CLICommand(
+    [Parser, Encoder, Retriever, Database, LightRAGRetriever, type(Logger)]
+)
 def scrap(
     sources: List[str],
     preambles: Optional[List[str]] = None,
@@ -134,7 +137,9 @@ def scrap(
             )
 
 
-@CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])
+@CLICommand(
+    [Parser, Encoder, Retriever, Database, LightRAGRetriever, type(Logger)]
+)
 def create_components_database(
     path: Path = Path("component-datasheets.json"),
     datasheets_dir: Path = Path("output-datasheets"),
@@ -199,7 +204,9 @@ def create_components_database(
         db.add_document_preamble(doc_id, preamble)
 
 
-@CLICommand([Parser, Encoder, Retriever, Database, type(Logger)])
+@CLICommand(
+    [Parser, Encoder, Retriever, Database, LightRAGRetriever, type(Logger)]
+)
 def refresh(
     sources: Optional[List[str]] = None,
     sources_type: SourceTypes = SourceTypes.AUTO,
@@ -253,7 +260,9 @@ def refresh(
             )
 
 
-@CLICommand([Encoder, Reranker, Retriever, Database, type(Logger)])
+@CLICommand(
+    [Encoder, Reranker, Retriever, Database, LightRAGRetriever, type(Logger)]
+)
 def query(
     question: Optional[str] = None,
     n_results: int = 5,
@@ -329,7 +338,15 @@ def llm(
 
 
 @CLICommand(
-    [Encoder, Reranker, Retriever, Database, ChatModel, type(Logger)],
+    [
+        Encoder,
+        Reranker,
+        Retriever,
+        Database,
+        ChatModel,
+        LightRAGRetriever,
+        type(Logger),
+    ],
     configurable=True,
 )
 def chat(
@@ -395,6 +412,7 @@ def chat(
         Database,
         ChatModel,
         Parser,
+        LightRAGRetriever,
         type(Logger),
         Website,
     ],
