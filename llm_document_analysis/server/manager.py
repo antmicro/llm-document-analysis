@@ -317,6 +317,22 @@ class SessionManager:
         """
         return self.session_mapping[id].get_component_datasheet(component)
 
+    def get_components(self, id: str) -> list[str]:
+        """
+        Gets a list of components with datasheets in the database.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+
+        Returns
+        -------
+        list[str]
+            List of components in the database
+        """
+        return self.session_mapping[id].get_components()
+
     #########
     # Users #
     #########

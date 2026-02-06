@@ -390,6 +390,9 @@ class SqliteStorage(Storage):
             component,
         )
 
+    def get_components(self) -> Iterable[str]:
+        return self._fetchall("SELECT name FROM components")
+
     def get_document_type_by_hash(self, hash: str) -> str:
         res = self._fetchone(
             "SELECT type FROM documents WHERE hash = ?;", hash

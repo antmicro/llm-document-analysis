@@ -311,6 +311,17 @@ class Database(Configurable):
         """
         return self.storage.get_component_datasheet(component=component)
 
+    def get_components(self) -> list[str]:
+        """
+        Gets a list of components with datasheets in the database.
+
+        Returns
+        -------
+        list[str]
+            List of components in the database
+        """
+        return list(self.storage.get_components())
+
     def _prepare_preamble(self, preamble: str, doc_path: str, hash: str):
         """
         Adds a preamble to a document that is already in the database.

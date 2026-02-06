@@ -1409,10 +1409,10 @@ class ServerWithWorker(FastAPI):
         tag_dir = Path(server_resources) / self.SHARED_RESOURCES / tag
         return JSONResponse({"exists": tag_dir.exists()})
 
-    @server_endpoints.register_method("/get_tags", SESSION_APP)
+    @server_endpoints.register_method("/components", SESSION_APP)
     async def get_shared_tags(self, request: Request) -> JSONResponse:
         """
-        Fetches all tags present in shared resources.
+        Fetches all components present in the database.
 
         Parameters
         ----------
@@ -1424,8 +1424,8 @@ class ServerWithWorker(FastAPI):
         JSONResponse
             Response with a list of tags in shared resources.
         """
-        tag_dir = Path(server_resources) / self.SHARED_RESOURCES
-        tags = os.listdir(tag_dir)
+        session_id = request.cookies.get(SESSION_KEY)
+        tags = await self.add_request(TaskType.COMPONENTS, session_id, None)
         return JSONResponse(tags)
 
     @server_endpoints.register_method("/request_file/{path:path}", DEFAULT_APP)
