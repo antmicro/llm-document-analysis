@@ -22,6 +22,7 @@ from llm_document_analysis.extract.formats import (
 )
 from llm_document_analysis.extract.scraping import parse_file
 from llm_document_analysis.retrieval.base import Retriever
+from llm_document_analysis.retrieval.light import LightRAGRetriever
 from llm_document_analysis.retrieval.simple import SimpleRetriever
 from llm_document_analysis.retrieval.storage.base import (
     ChatId,
@@ -70,7 +71,10 @@ class Database(Configurable):
     """
 
     def __init__(
-        self, location: str = "db", config: Config | None = None
+        self,
+        location: str = "db",
+        lightrag: bool = False,
+        config: Config | None = None,
     ) -> None:
         """
         Creates `Database` instance.
@@ -79,11 +83,15 @@ class Database(Configurable):
         ----------
         location : str
             Location of the database
+        lightrag : bool
+            Determines if LightRAG should be used
+            instead of the standard vector database.
         config : Config | None
             Configuration.
         """
         config = config or Config({})
         self.location = location
+        self.lightrag = lightrag
 
         if location == ":memory:":
             sqlite_location = ":memory:"
@@ -101,6 +109,10 @@ class Database(Configurable):
         # Add local user and chat to reserve their IDs
         self.add_user(LOCAL_ID, exist_ok=True)
         self.add_chat(LOCAL_ID, LOCAL_ID, exist_ok=True)
+
+    async def initialize_lightrag(self):
+        self.rag = LightRAGRetriever(**self.config.get(LightRAGRetriever))
+        await self.rag.initialize_rag()
 
     #############
     # Documents #
@@ -137,7 +149,10 @@ class Database(Configurable):
                 paragraphs=doc.entries,
             )
             uuids = self.storage.get_document_sentence_uuids_by_hash(hash=hash)
-            self.retriever.add_embeddings(doc, uuids)
+            if self.lightrag:
+                self.rag.insert_file(doc)
+            else:
+                self.retriever.add_embeddings(doc, uuids)
         else:
             if query.source_type == SourceTypes.AUTO:
                 query.source_type = SourceTypes(
@@ -745,6 +760,23 @@ class Database(Configurable):
             before=before,
             after=after,
         )
+
+    def graph_query(self, text: str) -> str:
+        """
+        Creates prompt for the model based on context
+        extracted from the graph database.
+
+        Parameters
+        ----------
+        text : str
+            Query text
+
+        Returns
+        -------
+        str
+            Prompt to pass to the model
+        """
+        return self.rag.query(text)
 
     def _hash_document(self, content: bytes) -> str:
         """

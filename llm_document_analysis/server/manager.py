@@ -7,7 +7,7 @@
 Module with session mapping.
 """
 
-
+import asyncio
 from typing import Any, Generator, Iterable, Optional
 
 from llm_document_analysis.chat.chat import Chat
@@ -71,6 +71,8 @@ class SessionManager:
         self.config = config
 
         self.db = Database(**config.get(Database), config=config)
+        if self.db.lightrag:
+            asyncio.run(self.db.initialize_lightrag())
 
         llm = init_model_from_config(llm_model_name, config)
 

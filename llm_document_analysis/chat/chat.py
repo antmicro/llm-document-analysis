@@ -243,8 +243,13 @@ class Chat:
             console_status = self.console.status(msg)
             console_status.__enter__()
 
-        if self.process_raw or raw:
-            response = self.chat_model.generate_raw(prompt)
+        if db.lightrag:
+            context_prompt = db.graph_query(prompt)
+            if context_prompt:
+                prompt = context_prompt
+
+        if self.process_raw or raw or db.lightrag:
+            response = self.chat_model.generate_raw([prompt])
             response = response[0]
             total_time = time.time() - overall_start
             history_entry = HistoryEntry(
@@ -252,6 +257,10 @@ class Chat:
             )
             self.history.add_entry(history_entry)
             db.add_history_entry(self.id, user_id, history_entry, "", [])
+
+            if use_console_status:
+                console_status.__exit__(None, None, None)
+
             return history_entry
 
         # Divide prompt into sentences

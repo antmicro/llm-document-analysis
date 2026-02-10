@@ -6,6 +6,7 @@
 """
 Module with scripts used form CLI.
 """
+import asyncio
 import json
 from itertools import zip_longest
 from pathlib import Path
@@ -93,6 +94,8 @@ def scrap(
 
     Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
     db = Database(**config.get(Database), config=config)
+    if db.lightrag:
+        asyncio.run(db.initialize_lightrag())
 
     if name:
         from llm_document_analysis.website.backend import ServerWithWorker
@@ -391,6 +394,8 @@ def chat(
     pprint(config._entries, expand_all=True)
 
     db = Database(**config.get(Database), config=config)
+    if db.lightrag:
+        asyncio.run(db.initialize_lightrag())
 
     session = Session(db=db, id=LOCAL_ID, user_id=LOCAL_ID)
     chat = session.new_chat(
