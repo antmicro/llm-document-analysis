@@ -10,7 +10,12 @@ import os
 from typing import Any, Iterator
 
 import tiktoken
-from docling.document_converter import DocumentConverter
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.pipeline_options import (
+    PdfPipelineOptions,
+    PictureDescriptionVlmOptions,
+)
+from docling.document_converter import DocumentConverter, PdfFormatOption
 from langchain_text_splitters import MarkdownHeaderTextSplitter
 
 from llm_document_analysis.extract.formats import (
@@ -25,10 +30,14 @@ FileOrPath = str | os.PathLike[str] | io.BufferedReader
 class PDFParser(Parser, source_type="pdf", extensions=[Extension(text="pdf")]):
     """docling-based PDF parser."""
 
-    def __init__(self, chunk_size: int = 400, overlap: bool = False) -> None:
+    def __init__(
+        self,
+        chunk_size: int = 400,
+        overlap: bool = False,
+        describe_images: bool = False,
+    ) -> None:
         self.chunk_size = chunk_size
         self.overlap = overlap
-        self.pdf_converter = DocumentConverter()
         self.markdown_splitter = MarkdownHeaderTextSplitter(
             [
                 ("#", "Header 1"),
@@ -37,6 +46,27 @@ class PDFParser(Parser, source_type="pdf", extensions=[Extension(text="pdf")]):
             ]
         )
         self.encoding = tiktoken.get_encoding("cl100k_base")
+
+        format_options = (
+            {
+                InputFormat.PDF: PdfFormatOption(
+                    pipeline_options=PdfPipelineOptions(
+                        generate_picture_images=True,
+                        do_picture_description=True,
+                        picture_description_options=PictureDescriptionVlmOptions(
+                            repo_id="Qwen/Qwen3-VL-4B-Instruct",
+                            prompt="""Describe the image.
+                                Be consise and accurate.
+                                Do not make assumptions.
+                            """,
+                        ),
+                    )
+                ),
+            }
+            if describe_images
+            else None
+        )
+        self.pdf_converter = DocumentConverter(format_options=format_options)
 
     def _prepare_content(self, raw: io.BufferedReader) -> Any:
         return raw
