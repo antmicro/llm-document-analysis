@@ -566,6 +566,45 @@ def feedback_report(
         json.dump(chats, file, ensure_ascii=False)
 
 
+@CLICommand(
+    [Retriever, Database, LightRAGRetriever, type(Logger)],
+    configurable=True,
+)
+def export_knowledge_graph(
+    path: Path,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+):
+    """
+    Exports the knowledge graph built by LightRAG in JSON format.
+
+    Parameters
+    ----------
+    path: Path
+        Path to the file the graph should be saved to
+    config : Annotated[Config, config_option]
+        Configuration.
+
+    Raises
+    ------
+    ValueError
+        Raised when LightRAG is not used.
+    """
+    db = Database(**config.get(Database), config=config)
+    if not db.lightrag:
+        raise ValueError("LightRAG is not used in the current configuration.")
+
+    asyncio.run(db.initialize_lightrag())
+
+    graphs = {}
+    labels = asyncio.run(db.rag.rag.get_graph_labels())
+    for label in labels:
+        graph = asyncio.run(db.rag.rag.get_knowledge_graph(label))
+        graphs[label] = graph.model_dump(mode="json")
+
+    with open(path, "w") as file:
+        json.dump(graphs, file, ensure_ascii=False, indent=4)
+
+
 group, app = create_group_and_app(__name__)
 
 if __name__ == "__main__":
