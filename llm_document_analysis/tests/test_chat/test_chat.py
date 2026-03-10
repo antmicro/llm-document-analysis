@@ -47,6 +47,7 @@ class TestChat:
             [1],
         )
         self.mock_db.retriever.score_response.return_value = np.array([0.8])
+        self.mock_db.lightrag = False
         self.chat = Chat(self.mock_chat_model)
         self.chat.process = Mock()
 
