@@ -684,6 +684,24 @@ class Database(Configurable):
         """
         return self.storage.get_chat_tags(chat_id=chat_id)
 
+    def get_chat_document(self, chat_id: ChatId, doc_id: DocId) -> Document:
+        """
+        Retrieves document content.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        Document
+            Retrieved document content
+        """
+        return self.storage.get_chat_document(chat_id=chat_id, doc_id=doc_id)
+
     #############
     # Retrieval #
     #############

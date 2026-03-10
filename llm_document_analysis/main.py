@@ -509,9 +509,9 @@ def show_document(
     db = Database(**config.get(Database), config=config)
     entries = db.get_user_document_entries(LOCAL_ID)
 
-    if entry := next(filter(lambda x: x.path == path, entries), None):
-        paragraphs = db.get_chat_document(chat_id=LOCAL_ID, doc_id=entry.id)
-        for paragraph in paragraphs:
+    if entry := next(filter(lambda x: x.path == str(path), entries), None):
+        document = db.get_chat_document(chat_id=LOCAL_ID, doc_id=entry.id)
+        for paragraph in document.entries:
             print(" > ".join(paragraph.headings))
             if entry.preamble is not None:
                 print("Preamble: ", entry.preamble)
