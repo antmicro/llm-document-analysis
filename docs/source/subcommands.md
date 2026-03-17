@@ -7,6 +7,9 @@ The following {{project}} subcommands can be used:
 .. autofunction:: llm_document_analysis.main.scrap
 ```
 ```{eval-rst}
+.. autofunction:: llm_document_analysis.main.create_components_database
+```
+```{eval-rst}
 .. autofunction:: llm_document_analysis.main.refresh
 ```
 ```{eval-rst}
@@ -29,6 +32,9 @@ The following {{project}} subcommands can be used:
 
 ```{eval-rst}
 .. autofunction:: llm_document_analysis.main.show_document
+```
+```{eval-rst}
+.. autofunction:: llm_document_analysis.main.feedback_report
 ```
 
 ## Define new subcommand
