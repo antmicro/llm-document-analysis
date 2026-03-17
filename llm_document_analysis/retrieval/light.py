@@ -13,13 +13,14 @@ from pathlib import Path
 
 from lightrag import LightRAG, QueryParam
 from lightrag.kg.shared_storage import initialize_pipeline_status
-from lightrag.llm.hf import hf_embed, hf_model_complete
+from lightrag.llm.hf import hf_embed
 from lightrag.prompt import PROMPTS
 from lightrag.utils import EmbeddingFunc
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import Document
+from llm_document_analysis.utils.lightrag_hf import hf_model_complete
 
 
 class LightRAGRetriever(Configurable):
