@@ -16,6 +16,7 @@ This documentation consists of the following chapters:
 
 * [General description](project-readme) - provides instructions for quick start and basic usage.
 * [Project structure](structure) - describes the structure of the code base for the project.
+* [API reference](api-endpoints) - lists the API endpoints supported by the server.
 * [Vector Database](vector-db) - describes how to work with classes wrapping vector databases
 * [Subcommands](subcommands) - describes the available `llm-analysis` subcommands
 * [LLM Chat](chat-doc) - describes how to work with chat features

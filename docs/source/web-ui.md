@@ -40,11 +40,6 @@ Press `Upload` to add new documents to the database.
 
 Press the `Choose` button to select files from your file system.
 They will be listed in the table above.
-
-```{note}
-Remember to choose the correct file type. Currently supported formats are `html` and `sphinx-text`.
-```
-
 After the `Upload` button is pressed, the files are parsed and added to the database.
 
 ### Managing documents
@@ -136,12 +131,4 @@ C4Context
 
   UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="2")
 ```
-
-### Endpoints
-
-List of currently supported endpoints:
-
-{{endpoints}}
-
-The requests to `/session/*` goes through the middleware which validates the session, comparing the decoded JWT with the one stored at the server-side.
 

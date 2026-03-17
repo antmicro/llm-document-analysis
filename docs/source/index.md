@@ -6,6 +6,7 @@
 introduction
 project-readme
 structure
+api-endpoints
 vector-db
 subcommands
 chat-doc
