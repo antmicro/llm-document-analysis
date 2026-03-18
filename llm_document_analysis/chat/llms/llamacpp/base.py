@@ -35,7 +35,6 @@ from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_histor
 from llm_document_analysis.config import Parameter
 from llm_document_analysis.extract.formats import SourcedParagraph
 from llm_document_analysis.retrieval.storage.entry import UserId
-from llm_document_analysis.utils.logger import Logger
 
 if TYPE_CHECKING:
     from llm_document_analysis.chat.chat import Chat
@@ -59,9 +58,7 @@ class LlamaCppModel(ChatModel):
         ] = SummarizeHistory,
         disable_logging: bool = False,
         model_config: Optional[Dict] = None,
-        sampling_config: Optional[Dict] = None,
         use_tqdm: bool = False,
-        quantization: Optional[str] = None,
         **kwargs,
     ):
         """
@@ -85,12 +82,8 @@ class LlamaCppModel(ChatModel):
             Disable logging from third-party dependencies
         model_config : Optional[Dict]
             Model configuration
-        sampling_config : Optional[Dict]
-            Sampling configuration
         use_tqdm : bool
             Whether to use tqdm
-        quantization : Optional[str]
-            Model's type of quatization
         **kwargs
             Ignore unused keyword arguments
         """
@@ -105,17 +98,7 @@ class LlamaCppModel(ChatModel):
         )
 
         self.model_config = model_config if model_config else {}
-        self.sampling_config = sampling_config if sampling_config else {}
-        self.sampling_params = {
-            "temperature": 0.8,
-            "top_p": 0.95,
-            "max_new_tokens": max_response_len,
-            "do_sample": True,
-            **self.sampling_config,
-        }
-        Logger.debug(self.sampling_params)
         self.use_tqdm = use_tqdm
-        self.quantization = quantization
         self.streaming = True
 
     def prepare_model(self):
@@ -127,7 +110,6 @@ class LlamaCppModel(ChatModel):
                 repo_id=self.model_path[0],
                 filename=self.model_path[1],
                 n_ctx=self.max_len,
-                verbose=False,
                 **self.model_config,
             )
         else:
@@ -135,7 +117,6 @@ class LlamaCppModel(ChatModel):
             self.model = Llama(
                 model_path=self.model_path[0],
                 n_ctx=self.max_len,
-                verbose=False,
                 **self.model_config,
             )
             self.model_path = self.model_path[0].split("/")
@@ -271,7 +252,8 @@ class LlamaCppModel(ChatModel):
     @classmethod
     def _model_configuration_func(cls) -> Callable:
         def __LLM_stub(
-            n_gpu_layers: Optional[int] = 0,
+            n_gpu_layers: Optional[int] = -1,
+            verbose: Optional[bool] = True,
         ):
             """
             Initializes model parameters.
@@ -280,6 +262,8 @@ class LlamaCppModel(ChatModel):
             ----------
             n_gpu_layers : Optional[int]
                 Number of model layers to be offloaded to GPU
+            verbose: Optional[bool]
+                Print verbose output to stderr
             """
             ...
 
