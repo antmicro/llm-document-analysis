@@ -611,17 +611,6 @@ class Session:
         """
         return self.db.get_component_datasheet(component)
 
-    def get_components(self) -> list[str]:
-        """
-        Gets a list of components with datasheets in the database.
-
-        Returns
-        -------
-        list[str]
-            List of components in the database
-        """
-        return self.db.get_components()
-
     #########
     # Users #
     #########

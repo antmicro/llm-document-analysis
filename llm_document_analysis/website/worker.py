@@ -143,8 +143,6 @@ class TaskType(Enum):
     CHAT_DOCUMENTS_INFO = auto()
     # Request provided tags
     TAG_OPTIONS = auto()
-    # Get a list of components in the database
-    COMPONENTS = auto()
     # Save chat with user feedback
     SAVE_FEEDBACK = auto()
 
@@ -1187,30 +1185,6 @@ def compose_tag_options(
         message="",
         options=list(options),
     )
-
-
-@worker_task(TaskType.COMPONENTS)
-def get_components(
-    session_id: str, _content: None, logger: logging.Logger
-) -> list[str]:
-    """
-    Gets a list of components with datasheets in the database.
-
-    Parameters
-    ----------
-    session_id : str
-        ID of the session
-    _content : None
-        Empty parameter to match required signature
-    logger : logging.Logger
-        Object creating logs
-
-    Returns
-    -------
-    list[str]
-        List of components in the database
-    """
-    return manager.get_components(session_id)
 
 
 @worker_task(TaskType.CLEANUP)
