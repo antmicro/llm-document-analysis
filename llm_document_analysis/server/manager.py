@@ -78,6 +78,25 @@ class SessionManager:
         self.chat_model = llm
         self.chat_model.prepare_model()
 
+    def get_components(self) -> list[str]:
+        """
+        Gets a list of components in the database.
+        Called after initial setup.
+
+        Returns
+        -------
+        list[str]
+            List of components in the database
+
+        Raises
+        ------
+        ValueError
+            Raised if manager is not initialized
+        """
+        if self.db is None:
+            raise ValueError("Trying to use uninitialized database")
+        return self.db.get_components()
+
     def reload(self):
         """
         Reloads chat and retriever models.
@@ -316,22 +335,6 @@ class SessionManager:
             Document ID
         """
         return self.session_mapping[id].get_component_datasheet(component)
-
-    def get_components(self, id: str) -> list[str]:
-        """
-        Gets a list of components with datasheets in the database.
-
-        Parameters
-        ----------
-        id : str
-            Session ID
-
-        Returns
-        -------
-        list[str]
-            List of components in the database
-        """
-        return self.session_mapping[id].get_components()
 
     #########
     # Users #

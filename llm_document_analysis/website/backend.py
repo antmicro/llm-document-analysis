@@ -587,6 +587,7 @@ class ServerWithWorker(FastAPI):
 
         def callback(task):
             self.sessions.set_default_status(ClientStatusCode.CONNECTED)
+            self.components = task.result().options
             self._add_updates_to_queue(
                 self.sessions.broadcast(
                     predicate=lambda x: x.status == ClientStatusCode.PREPARING
@@ -1420,25 +1421,24 @@ class ServerWithWorker(FastAPI):
         self, request: Request, tag: str
     ) -> JSONResponse:
         """
-        Verifies whether a given tag exists in shared resources.
+        Verifies whether a given component exists in the database.
 
         Parameters
         ----------
         request : Request
             Object containing request metadata
         tag : str
-            Tag to verify
+            Name of the component to verify
 
         Returns
         -------
         JSONResponse
             Response with boolean flag indicating existence of the tag
         """
-        tag_dir = Path(server_resources) / self.SHARED_RESOURCES / tag
-        return JSONResponse({"exists": tag_dir.exists()})
+        return JSONResponse({"exists": tag in self.components})
 
-    @server_endpoints.register_method("/components", SESSION_APP)
-    async def get_shared_tags(self, request: Request) -> JSONResponse:
+    @server_endpoints.register_method("/components", DEFAULT_APP)
+    async def get_components(self, request: Request) -> JSONResponse:
         """
         Fetches all components present in the database.
 
@@ -1450,11 +1450,9 @@ class ServerWithWorker(FastAPI):
         Returns
         -------
         JSONResponse
-            Response with a list of tags in shared resources.
+            Response with a list of components.
         """
-        session_id = request.cookies.get(SESSION_KEY)
-        tags = await self.add_request(TaskType.COMPONENTS, session_id, None)
-        return JSONResponse(tags)
+        return JSONResponse(self.components)
 
     @server_endpoints.register_method("/request_file/{path:path}", DEFAULT_APP)
     async def show_file(self, path: str) -> FileResponse:

@@ -1239,7 +1239,7 @@ def setup(
     _session_id: None,
     llm_parameters: tuple[str, Config],
     logger: logging.Logger,
-) -> ResponseItem:
+) -> ResponseOptions:
     """
     Sets up session management.
 
@@ -1254,7 +1254,7 @@ def setup(
 
     Returns
     -------
-    ResponseItem
+    ResponseOptions
         Response with the result of the setup
     """
     from rich.console import Console
@@ -1286,9 +1286,10 @@ def setup(
 
     logger.info("Model is prepared.")
 
-    return ResponseItem(
+    return ResponseOptions(
         type=SystemMessageType.INFO,
         message="Loaded model and database",
+        options=manager.get_components(),
     )
 
 
