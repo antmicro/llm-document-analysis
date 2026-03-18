@@ -54,8 +54,9 @@ RUN $PIPINST -U pip uv
 
 # Force portable llama-cpp-python build.
 # Avoids illegal CPU instructions.
-ENV CMAKE_ARGS="-DLLAMA_AVX=OFF -DLLAMA_AVX2=OFF -DLLAMA_FMA=OFF -DLLAMA_AVX512=OFF"
+ENV CMAKE_ARGS="-DLLAMA_AVX512=OFF -DGGML_CUDA=on"
 ENV FORCE_CMAKE=1
+ENV CUDACXX=/usr/local/cuda/bin/nvcc
 RUN $PIPINST --no-binary=llama-cpp-python llama-cpp-python
 
 # Install dependencies in a cache-friendly manner.
