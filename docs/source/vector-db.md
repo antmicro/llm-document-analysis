@@ -52,7 +52,7 @@ Additionally, it should be added to `llm_document_analysis.extract.parsers.__ini
 
 ## Calculate embeddings
 
-To increase accuracy of retrieved paragraphs, {{project}} calculates two types of embeddings: dense (representing the meaning of the sentace) and sparese (focusing on keywords similarity).
+To increase accuracy of retrieved paragraphs, {{project}} calculates two types of embeddings: dense (representing the meaning of the sentence) and sparse (focusing on keywords similarity).
 Both are generated at the same time by the [BGE-M3 model](https://huggingface.co/BAAI/bge-m3) for each sentence.
 
 ### Define new encoder
@@ -67,7 +67,7 @@ The new encoder should extend the `Encoder` class:
 ## Database
 
 As the database, [Qdrant](https://github.com/qdrant/qdrant) is used.
-It is SQL-based vector database with support for vector similarity search for both dense and sparse embeddings.
+It is a SQL-based vector database with support for vector similarity search for both dense and sparse embeddings.
 
 The database is divided into a few tables representing:
 * _documents_ - containing path to the source file and grouping paragraphs,
@@ -76,39 +76,7 @@ The database is divided into a few tables representing:
 * _headings_ - containing titles of paragraphs and sections,
 * _entries_ - storing dense and sparse vectors.
 
-```{mermaid}
-:caption: Database schema
-:alt: Database schema
-erDiagram
-    documents }|--|{ paragraphs : has
-    paragraphs ||--|{ sentences : has
-    paragraphs ||--|{ headings : has
-    sentences ||--|| entries : vec
-    documents {
-        TEXT path PK
-        TEXT client_id
-        TEXT hash
-        INTEGER context
-    }
-    paragraphs {
-        INTEGER  id PK
-        TEXT doc_hash FK
-    }
-    sentences {
-        INTEGER uuid PK
-        INTEGER par_id FK
-        TEXT content
-    }
-    headings {
-        INTEGER id PK
-        INTEGER par_id FK
-        TEXT content
-    }
-    entries {
-        INTEGER sen_id FK
-        VECTOR dense
-        VECTOR sparse
-    }
+```{include} _includes/database-schema.md
 ```
 
 Documents with identical hash values share exactly the same paragraphs and, therefore, exactly the same embeddings.
