@@ -849,7 +849,9 @@ class CommandHandler:
                         "headings": paragraph.headings,
                     }
                     for paragraph in entry.paragraphs
-                ],
+                ]
+                if entry.paragraphs
+                else [],
             }
             for entry in history
         ]
