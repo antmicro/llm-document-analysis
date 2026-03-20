@@ -229,7 +229,7 @@ def test_loading_complex_markdown_recursively(
     paragraph_content = (
         "To increase accuracy of retrieved paragraphs, {{project}}"
         " calculates two types of embeddings: dense (representing"
-        " the meaning of the sentace) and sparese (focusing on"
+        " the meaning of the sentence) and sparse (focusing on"
         " keywords similarity). Both are generated at the same"
         " time by the [BGE-M3 model](https://huggingface.co/BAAI/bge-m3)"
         " for each sentence. ### Define new encoder\n\nThe new encoder"
