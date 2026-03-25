@@ -402,9 +402,8 @@ class Session:
             Capabilities of the currently loaded model
         """
         chat = self._ensure_chat(chat_id, self.process.__qualname__)
-        return Capabilities(
-            streaming=chat.chat_model.streaming, vision=chat.chat_model.vision
-        )
+        streaming = chat.chat_model.streaming and not self.db.lightrag
+        return Capabilities(streaming=streaming, vision=chat.chat_model.vision)
 
     def process_image(
         self,
