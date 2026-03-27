@@ -16,7 +16,6 @@
  * Represents current session.
  * @class
  * @property {str} id - session ID
- * @property {number} maxAge - number of seconds a Session is valid
  */
 
 class Session {
@@ -24,55 +23,11 @@ class Session {
    * Represents current session.
    * @constructor
    * @param {string} id - session ID in UUID format
-   * @param {number} maxAge - number of seconds a Session is valid
    */
-  constructor(id, maxAge, chatId) {
+  constructor(id, chatId) {
     this.id = id;
-    this.maxAge = maxAge;
-    this.timeout = undefined;
     this.chatId = chatId;
     this.streaming = false;
-    this.setupRefresh();
-  }
-
-  /**
-   * Sets up job which will refresh the session before it expires.
-   */
-  setupRefresh() {
-    if (this.timeout) clearTimeout(this.timeout);
-    if (this.maxAge > 0)
-      this.timeout = setTimeout(this.refreshSession, this.maxAge * 1000 * 0.9);
-    else this.refreshSession();
-  }
-
-  /**
-   * Sends refresh_session request and sets up a timeout.
-   */
-  async refreshSession() {
-    await fetch("/session/refresh_session")
-      .then((response) => {
-        if (!response.ok) throw response.json();
-        return response.json();
-      })
-      .then(async (data) => {
-        const session = await Session.instance();
-        session.id = data.id;
-        session.maxAge = data.max_age;
-        session.setupRefresh();
-        return data;
-      })
-      .catch(async (error) => {
-        const errorObject = await error;
-        const errorMessage = errorObject.message;
-        appendHistory(
-          new HistoryEntryMessage(
-            "error",
-            `Cannot refresh session, history and context were reset: ${errorMessage}`
-          )
-        );
-        Session._instance = await Session.newSession();
-        return null;
-      });
   }
 
   /**
@@ -83,14 +38,11 @@ class Session {
    */
   async fetch(...args) {
     try {
-      let response = await fetch(...args);
-      if (response.status === 401) {
-        await this.refreshSession();
-        response = await fetch(...args);
-      }
+      const response = await fetch(...args);
       const contentType = response.headers.get("Content-Type");
       if(contentType.includes("application/json")) {
-        return await response.json();
+        const data = await response.json();
+        return data;
       } else {
         return await response;
       }
@@ -108,7 +60,7 @@ class Session {
     try {
       const jwt_data = await (await fetch("/new_session")).json();
       const chatId = (await (await fetch("/session/new_chat")).json()).id;
-      const session = new Session(jwt_data.id, jwt_data.max_age, chatId);
+      const session = new Session(jwt_data.id, chatId);
 
       const capabilities = await session.fetch("/session/capabilities", {
         method: "POST",
