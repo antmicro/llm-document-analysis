@@ -10,7 +10,7 @@ Module with class and methods for session management.
 from abc import ABC, abstractmethod
 from asyncio import gather
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from os import environ
 from typing import Callable
 
@@ -95,7 +95,7 @@ class Sessions(ABC):
 
     def _validate_token(
         self, request: Request, token_id: int = 0
-    ) -> tuple[bool, str]:
+    ) -> tuple[bool, bool, str | None]:
         """
         Checks whether token is valid.
 
@@ -110,7 +110,9 @@ class Sessions(ABC):
         -------
         bool
             Whether token is valid
-        str
+        bool
+            Whether token should be refreshed
+        str | None
             Session ID associated with the token
         """
         import jwt
@@ -118,19 +120,27 @@ class Sessions(ABC):
         session = request.cookies.get(SESSION_KEY, None)
         token = request.cookies.get(TOKEN_KEY, None)
         refresh_token = request.cookies.get(REFRESH_KEY, None)
-        if not all([session, token, refresh_token]) or not self.has_session(
-            session
-        ):
-            return False, None
-        if datetime.now(tz=timezone.utc) > self.get_expires(session):
-            return False, session
+        if not (session or refresh_token or self.has_session(session)):
+            return False, False, None
+        if token_id == 1:
+            return True, False, session
+        if not token:
+            return False, True, session
+
+        time = self.get_expires(session) - datetime.now(tz=timezone.utc)
+        if time <= timedelta(minutes=0):
+            return False, False, session
         decoded_token = jwt.decode(
             [token, refresh_token][token_id], JWT_SECRET, algorithms=ALGORITHM
         )
         original_token = self.get_tokens(session)[token_id]
-        return decoded_token == original_token, session
+        return decoded_token == original_token, time <= timedelta(
+            minutes=2
+        ), session
 
-    def validate_session(self, request: Request) -> tuple[bool, str]:
+    def validate_session(
+        self, request: Request
+    ) -> tuple[bool, bool, str | None]:
         """
         Validates token.
 
@@ -143,12 +153,16 @@ class Sessions(ABC):
         -------
         bool
             Whether token is valid
-        str
+        bool
+            Whether token should be refreshed
+        str | None
             Session ID associated with the token
         """
         return self._validate_token(request, 0)
 
-    def validate_refresh_session(self, request: Request) -> tuple[bool, str]:
+    def validate_refresh_session(
+        self, request: Request
+    ) -> tuple[bool, bool, str | None]:
         """
         Validates refresh token.
 
@@ -161,7 +175,9 @@ class Sessions(ABC):
         -------
         bool
             Whether refresh token is valid
-        str
+        bool
+            Whether token should be refreshed
+        str | None
             Session ID associated with the token
         """
         return self._validate_token(request, 1)

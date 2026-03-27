@@ -57,6 +57,7 @@ from llm_document_analysis.website.message_types import (
     ChatDescription,
     ChatFeedback,
     ClientStatusCode,
+    EncodedTokenItem,
     ManageChatDocs,
     ManageChatTag,
     ManageUserDocs,
@@ -94,7 +95,8 @@ from llm_document_analysis.website.worker import (
 )
 
 DIST_PATH = Path(__file__).parent.resolve() / "frontend"
-ACCESS_TOKEN_EXPIRE_MINUTES = 5
+ACCESS_TOKEN_EXPIRE_MINUTES = 10
+SESSION_EXPIRE_MINUTES = 180
 BACKGROUND_TASKS_CLEANUP_MINUTES = 2
 ERROR_COOLDOWN_MINUTES = 5
 LOGGER = logging.getLogger("uvicorn.asgi")
@@ -617,16 +619,23 @@ class ServerWithWorker(FastAPI):
         TokenItem
             Generated token representing session
         """
-        valid_session, session_id = self.sessions.validate_session(request)
+        valid_session, _, session_id = self.sessions.validate_session(request)
         LOGGER.debug(f"New session: {session_id}, valid: {valid_session}")
 
         if valid_session:
             token_item = TokenItem(
                 id=session_id,
-                max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+                token_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+                session_age=SESSION_EXPIRE_MINUTES * 60,
             )
         else:
-            token_item = self.setup_new_tokens(response)
+            full_token_item = self.setup_new_tokens(session_id)
+            self.attach_tokens(full_token_item, response)
+            token_item = TokenItem(
+                id=full_token_item.id,
+                token_age=full_token_item.token_age,
+                session_age=full_token_item.session_age,
+            )
             session_id = token_item.id
 
         future = self.add_request_sync(TaskType.NEW_SESSION, session_id, None)
@@ -636,29 +645,6 @@ class ServerWithWorker(FastAPI):
         session_path.mkdir(parents=True, exist_ok=True)
 
         return token_item
-
-    @server_endpoints.register_method("/refresh_session", SESSION_APP)
-    def refresh_session(
-        self, request: Request, response: Response
-    ) -> TokenItem:
-        """
-        Endpoint refreshing session.
-
-        Parameters
-        ----------
-        request : Request
-            Object containing request metadata
-        response : Response
-            Object containing response metadata
-
-        Returns
-        -------
-        TokenItem
-            Token representing refreshed session
-        """
-        session_id = request.cookies.get(SESSION_KEY)
-        LOGGER.debug(f"Refresh session: {session_id}")
-        return self.setup_new_tokens(response, session_id)
 
     @server_endpoints.register_method("/new_chat", SESSION_APP)
     async def new_chat(self, request: Request) -> ChatDescription:
@@ -1500,7 +1486,7 @@ class ServerWithWorker(FastAPI):
         """
         now = datetime.now(tz=timezone.utc)
         session_id = session_id if session_id else str(uuid4())
-        expires = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        expires = now + timedelta(minutes=SESSION_EXPIRE_MINUTES)
         token = {
             "id": session_id,
             "max_age": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
@@ -1510,23 +1496,20 @@ class ServerWithWorker(FastAPI):
         return (session_id, token, refresh_token, expires)
 
     def setup_new_tokens(
-        self, response: Response, session_id: str | None = None
-    ) -> TokenItem:
+        self, session_id: str | None = None
+    ) -> EncodedTokenItem:
         """
-        Creates JWT token and refresh token and adds them
-        to the response cookies.
+        Creates JWT token and refresh token.
 
         Parameters
         ----------
-        response : Response
-            Object containing response metadata
         session_id : str | None
             ID of the session - if None, it will be generated as UUID
 
         Returns
         -------
-        TokenItem
-            Generated token - not encoded
+        EncodedTokenItem
+            Object containing generated tokens
         """
         import jwt
 
@@ -1536,29 +1519,46 @@ class ServerWithWorker(FastAPI):
         enc_token = jwt.encode(token, JWT_SECRET, ALGORITHM)
         enc_refresh_token = jwt.encode(refresh_token, JWT_SECRET, ALGORITHM)
 
+        return EncodedTokenItem(
+            id=token["id"],
+            token_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            session_age=SESSION_EXPIRE_MINUTES * 60,
+            encoded_token=enc_token,
+            encoded_refresh_token=enc_refresh_token,
+        )
+
+    def attach_tokens(self, token_item: EncodedTokenItem, response: Response):
+        """
+        Adds JWT token and refresh token to the response cookies.
+
+        Parameters
+        ----------
+        token_item : EncodedTokenItem
+            Object containing generated tokens
+        response : Response
+            Object containing response metadata
+        """
         response.set_cookie(
             SESSION_KEY,
-            token["id"],
-            max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            token_item.id,
+            max_age=token_item.session_age,
             httponly=False,
             secure=self.https,
         )
         response.set_cookie(
             TOKEN_KEY,
-            enc_token,
-            max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            token_item.encoded_token,
+            max_age=token_item.token_age,
             httponly=True,
             secure=self.https,
         )
         response.set_cookie(
             REFRESH_KEY,
-            enc_refresh_token,
-            max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            token_item.encoded_refresh_token,
+            max_age=token_item.session_age,
             httponly=True,
             secure=self.https,
         )
-
-        return TokenItem(**token)
 
     @staticmethod
     def stop():
@@ -1679,7 +1679,7 @@ class ServerWithWorker(FastAPI):
         run_background_communication()
         asyncio.create_task(self.emit_status_updates())
         self.create_periodic_task(
-            self.cleanup_sessions, ACCESS_TOKEN_EXPIRE_MINUTES * 60 // 2
+            self.cleanup_sessions, SESSION_EXPIRE_MINUTES * 60 // 2
         )
         self.create_periodic_task(
             self.cleanup_background_tasks,
@@ -1803,21 +1803,38 @@ class ServerWithWorker(FastAPI):
         Exception
             Exception raised during request processing
         """
-        if request["path"] == "/refresh_session":
-            validate = self.sessions.validate_refresh_session
-        else:
-            validate = self.sessions.validate_session
-        valid_session, session_id = validate(request)
-        if not valid_session:
-            return JSONResponse(
-                ResponseItem(
-                    type=SystemMessageType.ERROR,
-                    message="Session is not active",
-                ).model_dump(),
-                status_code=401,
-            )
+        new_token = None
+
+        # Try to validate existing session
+        valid_session, refresh, session_id = self.sessions.validate_session(
+            request
+        )
+
+        # Try to refresh session
+        if not valid_session or refresh:
+            (
+                valid_refresh_token,
+                _,
+                session_id,
+            ) = self.sessions.validate_refresh_session(request)
+            if not valid_refresh_token:
+                return JSONResponse(
+                    ResponseItem(
+                        type=SystemMessageType.ERROR,
+                        message=(
+                            "Your session expired. Please refresh the page"
+                            + " to create a new session."
+                        ),
+                    ).model_dump(),
+                    status_code=401,
+                )
+            new_token = self.setup_new_tokens(session_id)
+
         try:
-            return await call_next(request)
+            response = await call_next(request)
+            if new_token:
+                self.attach_tokens(new_token, response)
+            return response
         except asyncio.CancelledError:
             return JSONResponse(
                 ResponseItem(

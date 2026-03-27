@@ -142,7 +142,17 @@ class TokenItem(BaseModel):
     """
 
     id: str
-    max_age: int
+    token_age: int
+    session_age: int
+
+
+class EncodedTokenItem(TokenItem):
+    """
+    The format of the message with encoded token information.
+    """
+
+    encoded_token: str
+    encoded_refresh_token: str
 
 
 class ChatDescription(BaseModel):
