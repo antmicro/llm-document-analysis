@@ -17,7 +17,7 @@ dependencies = [
     "Jinja2==3.1.3",
     "nltk==3.8.1",
     "numpy==1.26.4",
-    "rich<12.0.0",
+    "rich",
     "sentence_transformers==2.3.1",
     "tokenizers>=0.21.1",
     "typer==0.19.2",
@@ -39,6 +39,7 @@ dependencies = [
     "docling",
     "rapidocr==3.7.0",
     "langchain-text-splitters",
+    "deepeval>=3.7.2",
 ]
 
 [project.optional-dependencies]
