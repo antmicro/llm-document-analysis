@@ -136,19 +136,10 @@ class LlamaCppModel(ChatModel):
             input = tqdm(input, "Processed prompts")
 
         for i in input:
-            tokens = self.model.tokenize(
-                bytes(i, encoding="utf-8"), add_bos=False, special=True
+            response = self.model.create_chat_completion(
+                messages=[{"role": "user", "content": i}]
             )
-
-            outtokens = []
-            for token in self.model.generate(tokens, reset=True):
-                if token == self.model.token_eos():
-                    break
-                outtokens.append(token)
-            responses.append(
-                str(self.model.detokenize(outtokens), encoding="utf-8")
-            )
-
+            responses.append(response["choices"][0]["message"]["content"])
         return responses
 
     def append_history(
