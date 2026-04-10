@@ -38,6 +38,7 @@ dependencies = [
     "markitdown[docx, xlsx, pptx]",
     "docling",
     "rapidocr==3.7.0",
+    "langchain-text-splitters",
 ]
 
 [project.optional-dependencies]
