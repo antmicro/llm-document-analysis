@@ -10,17 +10,102 @@ Module containing a LightRAG wrapper.
 import os
 from itertools import chain
 from pathlib import Path
+from typing import Any
 
+from langchain_text_splitters import MarkdownHeaderTextSplitter
 from lightrag import LightRAG, QueryParam
 from lightrag.kg.shared_storage import initialize_pipeline_status
 from lightrag.llm.hf import hf_embed
 from lightrag.prompt import PROMPTS
-from lightrag.utils import EmbeddingFunc
+from lightrag.utils import EmbeddingFunc, Tokenizer
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import Document
 from llm_document_analysis.utils.lightrag_hf import hf_model_complete
+
+
+def chunking_func(
+    tokenizer: Tokenizer,
+    content: str,
+    split_by_character: str | None = None,
+    split_by_character_only: bool = False,
+    chunk_overlap_token_size: int = 100,
+    chunk_token_size: int = 1200,
+) -> list[dict[str, Any]]:
+    """
+    Custom chunking function.
+    Joins paragraphs until chunk size is reached.
+
+    Parameters
+    ----------
+    tokenizer : Tokenizer
+        Tokenizer to use when counting tokens
+    content : str
+        Document text
+    split_by_character: str | None
+        Character used as chunk separator
+    split_by_character_only: bool
+        Do not split by token count
+    chunk_overlap_token_size : int
+        Number of overlapping tokens
+    chunk_token_size : int
+        Minimal size of a chunk
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        Chunks in the format expected by LightRAG.
+    """
+    markdown_splitter = MarkdownHeaderTextSplitter(
+        [
+            ("#", "Header 1"),
+            ("##", "Header 2"),
+            ("###", "Header 3"),
+        ]
+    )
+    splits = markdown_splitter.split_text(content)
+
+    token_count = 0
+    index = 0
+    headings = []
+    paragraph = []
+    results = []
+
+    for split in splits:
+        current_headings = list(split.metadata.values())
+        headings.extend(current_headings)
+
+        current_paragraph = (
+            "\n".join(current_headings) + "\n" + split.page_content
+        )
+        paragraph.append(current_paragraph)
+
+        tokens = len(tokenizer.encode(current_paragraph))
+        token_count += tokens
+
+        if token_count >= chunk_token_size:
+            results.append(
+                {
+                    "tokens": token_count,
+                    "content": "\n".join(paragraph),
+                    "chunk_order_index": index,
+                }
+            )
+            token_count = tokens
+            headings = current_headings
+            paragraph = [current_paragraph]
+            index += 1
+
+    results.append(
+        {
+            "tokens": token_count,
+            "content": "\n".join(paragraph),
+            "chunk_order_index": index,
+        }
+    )
+
+    return results
 
 
 class LightRAGRetriever(Configurable):
@@ -83,6 +168,7 @@ class LightRAGRetriever(Configurable):
                     ),
                 ),
             ),
+            chunking_func=chunking_func,
         )
         if not os.path.exists(self.workspace):
             os.mkdir(self.workspace)
