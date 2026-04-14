@@ -178,6 +178,41 @@ def deepeval(
         f.write(results.model_dump_json(indent=4))
 
 
+@CLICommand([])
+def human_eval(
+    test_file: Path = Path("test.yml"),
+):
+    """
+    Convenience method for manually evaluating answer correctness.
+    Prints test cases one by one and counts results.
+
+    Parameters
+    ----------
+    test_file : Path
+        Path to the file with test cases
+    """
+    with open(test_file, "rt", encoding="utf-8") as f:
+        test_cases = yaml.safe_load(f)
+
+    correct = 0
+    incorrect = 0
+    for test_case in test_cases:
+        print("QUESTION")
+        print(test_case["input"])
+        print("EXPECTED")
+        print(test_case["expected_output"])
+        print("ACTUAL")
+        print(test_case["actual_output"])
+        eval = input("CORRECT? y/n: ")
+        if eval == "y":
+            correct += 1
+        else:
+            incorrect += 1
+
+    print("correct: ", correct)
+    print("incorrect: ", incorrect)
+
+
 group, app = create_group_and_app(__name__)
 
 if __name__ == "__main__":
