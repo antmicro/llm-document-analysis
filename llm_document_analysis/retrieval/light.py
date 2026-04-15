@@ -10,8 +10,9 @@ Module containing a LightRAG wrapper.
 import os
 from itertools import chain
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
+import lightrag
 from langchain_text_splitters import MarkdownHeaderTextSplitter
 from lightrag import LightRAG, QueryParam
 from lightrag.kg.shared_storage import initialize_pipeline_status
@@ -109,6 +110,23 @@ def chunking_func(
     return results
 
 
+def truncate_list_by_token_size(
+    list_data: list[Any],
+    key: Callable[[Any], str],
+    max_token_size: int,
+    tokenizer: Tokenizer,
+) -> list[int]:
+    """Truncate a list of data by token size."""
+    if max_token_size <= 0:
+        return []
+    tokens = 0
+    for i, data in enumerate(list_data):
+        tokens += len(tokenizer.encode(key(data)))
+        if tokens > max_token_size:
+            return list_data[: i - 1]
+    return list_data
+
+
 class LightRAGRetriever(Configurable):
     """
     Wrapper for LightRAG.
@@ -144,8 +162,8 @@ class LightRAGRetriever(Configurable):
             Available options: local, global, hybrid. mix. naive.
         """
         self.llm_model_name = llm_model_name
-        self.tokenizer = tokenizer
-        self.embedding_model = embedding_model
+        self.tokenizer = AutoTokenizer.from_pretrained(tokenizer)
+        self.embedding_model = AutoModel.from_pretrained(embedding_model)
         self.embedding_dim = embedding_dim
         self.workspace = workspace
         self.mode = mode
@@ -155,6 +173,9 @@ class LightRAGRetriever(Configurable):
         Initializes LightRAG.
         """
         setup_logger("lightrag", Logger.get_level_name())
+        lightrag.utils.truncate_list_by_token_size = (
+            truncate_list_by_token_size
+        )
         self.rag = LightRAG(
             working_dir=self.workspace,
             llm_model_func=hf_model_complete,
@@ -164,10 +185,8 @@ class LightRAGRetriever(Configurable):
                 max_token_size=5000,
                 func=lambda texts: hf_embed(
                     texts,
-                    tokenizer=AutoTokenizer.from_pretrained(self.tokenizer),
-                    embed_model=AutoModel.from_pretrained(
-                        self.embedding_model
-                    ),
+                    tokenizer=self.tokenizer,
+                    embed_model=self.embedding_model,
                 ),
             ),
             chunking_func=chunking_func,
