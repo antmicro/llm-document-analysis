@@ -17,12 +17,13 @@ from lightrag import LightRAG, QueryParam
 from lightrag.kg.shared_storage import initialize_pipeline_status
 from lightrag.llm.hf import hf_embed
 from lightrag.prompt import PROMPTS
-from lightrag.utils import EmbeddingFunc, Tokenizer
+from lightrag.utils import EmbeddingFunc, Tokenizer, setup_logger
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import Document
 from llm_document_analysis.utils.lightrag_hf import hf_model_complete
+from llm_document_analysis.utils.logger import Logger
 
 
 def chunking_func(
@@ -153,6 +154,7 @@ class LightRAGRetriever(Configurable):
         """
         Initializes LightRAG.
         """
+        setup_logger("lightrag", Logger.get_level_name())
         self.rag = LightRAG(
             working_dir=self.workspace,
             llm_model_func=hf_model_complete,

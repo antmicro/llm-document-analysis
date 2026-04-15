@@ -142,6 +142,7 @@ class _Logger(config.Configurable, logging.Logger):
             Logging level
         """
         super().setLevel(level)
+        logging.basicConfig(level=level, force=True)
         from transformers.utils import logging as transformers_logging
 
         if self.should_disable_third_party_logging():
@@ -203,6 +204,18 @@ class _Logger(config.Configurable, logging.Logger):
             True if logging should be disabled. Otherwise, false
         """
         return self.getEffectiveLevel() > logging.DEBUG
+
+    def get_level_name(self) -> str:
+        """
+        Returns the name of the verbosity level used by the logger.
+
+        Returns
+        -------
+        str
+            Name of the logger effective level
+        """
+        level = self.getEffectiveLevel()
+        return logging.getLevelName(level)
 
 
 Logger = _Logger()
