@@ -157,7 +157,7 @@ uvicorn --host [HOST] --port [PORT] --reload llm_document_analysis.website.backe
 
 To run tests (during development), first install necessary dependencies with:
 
-```bash
+```
 uv pip install -e ".[website,test]"
 ```
 
