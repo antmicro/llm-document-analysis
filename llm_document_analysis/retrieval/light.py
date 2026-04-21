@@ -23,6 +23,9 @@ from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import Document
+from llm_document_analysis.utils.lightrag_examples import (
+    entity_extraction_examples,
+)
 from llm_document_analysis.utils.lightrag_hf import hf_model_complete
 from llm_document_analysis.utils.logger import Logger
 
@@ -176,6 +179,7 @@ class LightRAGRetriever(Configurable):
         lightrag.utils.truncate_list_by_token_size = (
             truncate_list_by_token_size
         )
+        PROMPTS["entity_extraction_examples"] = entity_extraction_examples
         self.rag = LightRAG(
             working_dir=self.workspace,
             llm_model_func=hf_model_complete,
