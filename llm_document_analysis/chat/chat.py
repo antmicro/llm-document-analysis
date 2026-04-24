@@ -236,103 +236,71 @@ class Chat:
         ):
             return HistoryEntry(response=self.command_handler.handle(prompt))
 
-        overall_start = time.time()
-
         if use_console_status and not self.streaming:
             msg = "Generating response\n"
             console_status = self.console.status(msg)
             console_status.__enter__()
 
+        start_time = time.time()
+
+        # Retrieve context if needed
+
+        str_context = []
+        paragraph_ids = []
+
         if db.lightrag:
             context_prompt = db.graph_query(prompt)
             if context_prompt:
                 prompt = context_prompt
-
-        if self.process_raw or raw or db.lightrag:
-            response = self.chat_model.generate_raw([prompt])
-            response = response[0]
-            total_time = time.time() - overall_start
-            history_entry = HistoryEntry(
-                response, prompt=prompt, total_time=total_time
+        elif not raw and not self.process_raw:
+            paragraphs, query_scores, paragraph_ids = db.query(
+                prompt, self.max_context_entries, self.id
             )
-            self.history.add_entry(history_entry)
-            db.add_history_entry(self.id, user_id, history_entry, "", [])
+            str_context = [p.format() for p in paragraphs]
 
-            if use_console_status:
-                console_status.__exit__(None, None, None)
-
-            return history_entry
-
-        # Divide prompt into sentences
-        start_time = time.time()
-        paragraphs, query_scores, paragraph_ids = db.query(
-            prompt, self.max_context_entries, self.id
-        )
-        str_context = [p.format() for p in paragraphs]
         retrieval_time = time.time() - start_time
+        inference_time = time.time()
 
-        # Generate response
-        start_time = time.time()
+        # Get LLM response
 
-        if self.streaming:
-            for chunk in self.chat_model.generate(
-                [prompt],
-                context=str_context,
-                history=None if self.without_history else iter(self.history),
-                streaming=True,
-                db=db,
-                chat=self,
-                user_id=user_id,
-                paragraphs=paragraphs,
-                paragraph_ids=paragraph_ids,
-                query_scores=query_scores,
-            ):
-                if '{"context"' in chunk:
-                    break
-                print(chunk, end="", flush=True)
-
-            print("")
-            history_entry = self.history.last()
-            self.print_to_console(history_entry.format_console(response=False))
-            return history_entry
-
-        response, summarized_history, request = self.chat_model.generate(
-            [prompt],
+        response, summary, request = self.chat_model.generate(
+            prompt,
             context=str_context,
             history=None if self.without_history else iter(self.history),
+            stream=self.streaming,
         )
-        if type(response[0]) is tuple:
-            reasoning, response = response[0]
+        if isinstance(response, Iterator):
+            response_text = ""
+            for chunk in response:
+                if "content" in chunk["choices"][0]["delta"]:
+                    text = chunk["choices"][0]["delta"]["content"]
+                    print(text, end="")
+                    response_text += text
         else:
-            response = response[0]
-            reasoning = ""
-        summarized_history = summarized_history[0]
-        request = request[0]
+            response_text = response
 
-        llm_processing_time = time.time() - start_time
-        response_scores = db.retriever.score_response(paragraphs, response)
+        llm_processing_time = time.time() - inference_time
 
-        ranked_paragraphs = [
-            RankedParagraph.from_sourced(p, q, r)
-            for p, q, r in zip(paragraphs, query_scores, response_scores)
-        ]
-        total_time = time.time() - overall_start
+        if db.lightrag or raw or self.process_raw:
+            ranked_paragraphs = []
+        else:
+            response_scores = db.retriever.score_response(
+                paragraphs, response_text
+            )
+            ranked_paragraphs = [
+                RankedParagraph.from_sourced(p, q, r)
+                for p, q, r in zip(paragraphs, query_scores, response_scores)
+            ]
+
+        total_time = time.time() - start_time
 
         # Update history
-        if summarized_history:
+
+        if summary:
             self.history.forget()
-            history_entry = HistoryEntry(
-                response=summarized_history,
-                prompt="",
-                paragraphs=ranked_paragraphs,
-                retrieval_time=retrieval_time,
-                llm_processing_time=llm_processing_time,
-                total_time=total_time,
-            )
-            self.history.add_entry(history_entry)
         history_entry = HistoryEntry(
-            response=response,
-            reasoning=reasoning,
+            response=summary if summary else response_text,
+            reasoning="",
             prompt=prompt,
             full_prompt=request,
             context=str_context,
@@ -343,10 +311,10 @@ class Chat:
         )
         self.history.add_entry(history_entry)
         db.add_history_entry(
-            self.id, user_id, history_entry, summarized_history, paragraph_ids
+            self.id, user_id, history_entry, summary, paragraph_ids
         )
 
-        if use_console_status:
+        if use_console_status and not self.streaming:
             console_status.__exit__(None, None, None)
 
         return history_entry
@@ -383,16 +351,10 @@ class Chat:
         str_context = [p.format() for p in paragraphs]
 
         return self.chat_model.generate(
-            [prompt],
+            prompt,
             context=str_context,
             history=None if self.without_history else iter(self.history),
-            streaming=True,
-            db=db,
-            chat=self,
-            user_id=user_id,
-            paragraphs=paragraphs,
-            paragraph_ids=paragraph_ids,
-            query_scores=query_scores,
+            stream=True,
         )
 
     def process_image(
