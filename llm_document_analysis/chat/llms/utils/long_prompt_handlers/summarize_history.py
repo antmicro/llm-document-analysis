@@ -138,22 +138,30 @@ class SummarizeHistory(ChatModel.LongPromptHandler):
                     history = history[1:]
             Logger.info("History and context is too long, summarizing")
             Logger.debug(f"To summarize: {to_sum}")
-            summary = self.model._generate([to_sum])
+            summary = self.model._generate(to_sum)
             Logger.debug(f"Summary: {summary}")
         used_context = context[:] if context else []
         # Make sure request is not too long
         while True:
             if summarized_prompt := self._tokenize(
                 prompt,
-                history=summary,
+                history=[summary] if summary else None,
                 context=used_context,
                 instructions=instructions,
             ):
                 break
             if not used_context:
-                Logger.error("Summarized request is too long")
+                Logger.warning(
+                    "Summarized request is still too long, clearing history"
+                )
+                summarized_prompt = self._tokenize(
+                    prompt,
+                    history=None,
+                    context=used_context,
+                    instructions=instructions,
+                )
                 break
             # Exclude the leaste meaningful context
             used_context = used_context[:-1]
 
-        return summarized_prompt, summary[0] if summary else None
+        return summarized_prompt, summary

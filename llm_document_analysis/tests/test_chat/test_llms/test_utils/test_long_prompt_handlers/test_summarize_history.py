@@ -293,8 +293,8 @@ class TestSummarizeHistory:
 
         # Mock chat summarization
         chat_model = Mock()
-        chat_model._generate.side_effect = lambda input: [
-            i[: int(len(i) * decay)] for i in input
+        chat_model._generate.side_effect = lambda input: input[
+            : int(len(input) * decay)
         ]
 
         # Initialize SummarizeHistory
