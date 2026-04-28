@@ -22,6 +22,7 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     MISTRAL_CHAT_TEMPLATE,
 )
 from llm_document_analysis.chat.llms.utils.tokenizers.base import Tokenizer
+from llm_document_analysis.utils.logger import Logger
 
 
 @register_model("debug")
@@ -78,15 +79,12 @@ class DebugModel(ChatModel):
 
     def _generate(
         self,
-        input: List[str],
-        return_tokens: bool = False,
-    ) -> List[str]:
-        if return_tokens:
-            raise ValueError(
-                "`MockChatModel` does not operate on tokens, only on `str`."
-            )
-        # Echo with input.
-        return input
+        prompt: str,
+        stream: bool = False,
+    ) -> str:
+        if stream:
+            Logger.warning("Streaming is not supported in debug mode")
+        return prompt
 
     class LongPromptHandler(ChatModel.LongPromptHandler):
         """Internal class handling prompts longer than max response size."""

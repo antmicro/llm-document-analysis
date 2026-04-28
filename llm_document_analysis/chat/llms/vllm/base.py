@@ -7,7 +7,7 @@
 Module with wrapper for vLLM models.
 """
 
-from typing import Callable, Dict, Iterable, List, Optional, Type, Union
+from typing import Callable, Dict, Iterable, Optional, Type
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -123,20 +123,17 @@ class VLLMModel(ChatModel):
 
     def _generate(
         self,
-        input: List[str],
-        return_tokens: bool = False,
-    ) -> Union[List[str], List[List[int]]]:
-        responses = self.model.generate(
-            input,
+        prompt: str,
+        stream: bool = False,
+    ) -> str:
+        if stream:
+            Logger.warning("Streaming is not supported in vLLM inference")
+        response = self.model.generate(
+            prompt,
             sampling_params=self.sampling_params,
             use_tqdm=self.use_tqdm or not self.disable_logging,
         )
-        Logger.debug(
-            f"Number of tokens in prompt: {len(responses[0].prompt_token_ids)}"
-        )
-        if return_tokens:
-            return [response.outputs[0].token_ids for response in responses]
-        return [response.outputs[0].text for response in responses]
+        return response.outputs[0].text
 
     @classmethod
     def config_name(cls) -> str:

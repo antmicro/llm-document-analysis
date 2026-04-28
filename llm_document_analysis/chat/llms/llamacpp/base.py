@@ -7,38 +7,26 @@
 Module with wrapper for llama-cpp-python models.
 """
 
-import json
 from typing import (
-    TYPE_CHECKING,
-    Any,
     Callable,
     Dict,
-    Generator,
     Iterable,
+    Iterator,
     List,
     Optional,
     Type,
     Union,
 )
 
-from tqdm import tqdm
+from llama_cpp import Llama
+from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis import config
-from llm_document_analysis.chat.history import (
-    HistoryEntry,
-    RankedParagraph,
-)
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
 from llm_document_analysis.config import Parameter
-from llm_document_analysis.extract.formats import SourcedParagraph
-from llm_document_analysis.retrieval.storage.entry import UserId
-
-if TYPE_CHECKING:
-    from llm_document_analysis.chat.chat import Chat
-    from llm_document_analysis.db import Database
 
 
 class LlamaCppModel(ChatModel):
@@ -102,8 +90,6 @@ class LlamaCppModel(ChatModel):
         self.streaming = True
 
     def prepare_model(self):
-        from llama_cpp import Llama
-
         if len(self.model_path) == 2:
             # load model from huggingface
             self.model = Llama.from_pretrained(
@@ -128,109 +114,16 @@ class LlamaCppModel(ChatModel):
 
     def _generate(
         self,
-        input: List[str],
-        return_tokens: bool = False,
-    ) -> Union[List[str], List[List[int]]]:
-        responses = []
-        if self.use_tqdm:
-            input = tqdm(input, "Processed prompts")
-
-        for i in input:
-            response = self.model.create_chat_completion(
-                messages=[{"role": "user", "content": i}]
-            )
-            responses.append(response["choices"][0]["message"]["content"])
-        return responses
-
-    def append_history(
-        self,
-        db: "Database",
-        chat: "Chat",
-        user_id: UserId,
-        response: str,
         prompt: str,
-        full_prompt: str,
-        context: List[str],
-        paragraphs: List[SourcedParagraph],
-        paragraph_ids: List[int],
-        query_scores: List[float],
-        reasoning: Optional[str] = "",
-    ) -> List[RankedParagraph]:
-        ranked_paragraphs = []
-        if paragraphs:
-            response_scores = db.retriever.score_response(paragraphs, response)
-            ranked_paragraphs = [
-                RankedParagraph.from_sourced(p, q, r)
-                for p, q, r in zip(paragraphs, query_scores, response_scores)
-            ]
-
-        history_entry = HistoryEntry(
-            response=response,
-            prompt=prompt,
-            full_prompt=full_prompt,
-            context=context,
-            paragraphs=ranked_paragraphs,
-            reasoning=reasoning,
+        stream: bool = False,
+    ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
+        response = self.model.create_chat_completion(
+            messages=[{"role": "user", "content": prompt}],
+            stream=stream,
         )
-        chat.history.add_entry(history_entry)
-        db.add_history_entry(
-            chat.id, user_id, history_entry, "", paragraph_ids
-        )
-        return ranked_paragraphs
-
-    def _generate_stream(
-        self,
-        input: List[str],
-        db: "Database",
-        chat: "Chat",
-        user_id: UserId,
-        prompts: List[str],
-        context: List[str],
-        paragraphs: List[SourcedParagraph],
-        paragraph_ids: List[int],
-        query_scores: List[float],
-    ) -> Generator[Any, Any, Any]:
-        for i in input:
-            tokens = self.model.tokenize(
-                bytes(i, encoding="utf-8"), add_bos=False, special=True
-            )
-            text = ""
-            buffer = []
-            for token in self.model.generate(tokens, reset=True):
-                if token == self.model.token_eos():
-                    ranked_paragraphs = self.append_history(
-                        db,
-                        chat,
-                        user_id,
-                        text,
-                        prompts[0],
-                        i,
-                        context,
-                        paragraphs,
-                        paragraph_ids,
-                        query_scores,
-                    )
-                    if len(ranked_paragraphs) > 0:
-                        yield json.dumps(
-                            {
-                                "context": [
-                                    p.to_dict() for p in ranked_paragraphs
-                                ]
-                            }
-                        )
-                    break
-                buffer.append(token)
-                try:
-                    chunk = str(
-                        self.model.detokenize(buffer), encoding="utf-8"
-                    )
-                    text += chunk
-                    buffer = []
-                    yield chunk
-                except UnicodeError:
-                    # Multi-token UTF-8 character detected
-                    # It is added to buffer and decoded with the next chunk
-                    pass
+        if stream:
+            return response
+        return response["choices"][0]["message"]["content"]
 
     @classmethod
     def config_name(cls) -> str:

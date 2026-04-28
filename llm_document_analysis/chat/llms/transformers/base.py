@@ -7,9 +7,7 @@
 Module with wrapper for CausalLM models.
 """
 
-from typing import Dict, List, Optional, Type, Union
-
-from tqdm import tqdm
+from typing import Dict, Optional, Type
 
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
@@ -115,40 +113,22 @@ class CausalLMModel(ChatModel):
 
     def _generate(
         self,
-        input: List[str],
-        return_tokens: bool = False,
-    ) -> Union[List[str], List[List[int]]]:
-        responses = []
-        if self.use_tqdm:
-            input = tqdm(input, "Processed prompts")
-
-        for i in input:
-            tokens = self.tokenizer.encode(i, {"return_tensors": "pt"})
-            Logger.debug(f"Number of tokens in prompt: {len(tokens[0])}")
-            response = self.model.generate(
-                tokens,
-                **self.sampling_params,
+        prompt: str,
+        stream: bool = False,
+    ) -> str:
+        if stream:
+            Logger.warning(
+                "Streaming is not supported in transformers inference"
             )
-
-            if not return_tokens:
-                response = "".join(
-                    self.tokenizer.decode(
-                        response,
-                        {
-                            "skip_special_tokens": True,
-                        },
-                    )
-                )
-
-                separators = (self.tokens["eop_token"], "assistant")
-                for separator in separators:
-                    if separator in response:
-                        response = response.split(separator)[1].strip()
-                        break
-
-            responses.append(response)
-
-        return responses
+        input = self.tokenizer.encode(prompt)
+        inputs = {k: v.to(self.model.device) for k, v in input.items()}
+        output = self.model.generate(
+            **input,
+            max_new_tokens=self.max_len,
+            num_return_sequences=1,
+            early_stopping=True,
+        )
+        return self.tokenizer.decode(output[0][len(inputs["input_ids"][0]) :])
 
     @classmethod
     def config_name(cls) -> str:
