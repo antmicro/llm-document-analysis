@@ -694,51 +694,6 @@ class CommandHandler:
         )
 
     @register_command()
-    def print_tokenized(
-        self, query: Optional[str] = None, as_text: Optional[bool] = True
-    ) -> str:
-        """
-        Prints the tokenized version of a prompt.
-
-        If the query is provided, new prompt is used. Otherwise, it uses the last prompt.
-
-        Parameters
-        ----------
-        query : Optional[str]
-            User request
-        as_text : Optional[bool]
-            Whether the output of the command should be in textual format
-
-        Returns
-        -------
-        str
-            Input tokens
-        """  # noqa: E501
-        tokenizer = self.chat.chat_model.tokenizer
-
-        if query is None:
-            history_entry = self.session.get_history(self.chat_id).last()
-
-            if not history_entry:
-                return "**Chat history is empty.**"
-
-            if not history_entry.full_prompt:
-                return (
-                    f"`{self.prefix}print_tokenized` have not received any"
-                    " prompt. So, an attempt was made to use the last prompt."
-                    " However, the last prompt is empty."
-                    "Please, provide any prompt to use this command."
-                )
-
-            tokens = tokenizer.encode(history_entry.full_prompt)
-        else:
-            tokens, _ = self.session.create_request(query, return_tokens=True)
-
-        if as_text:
-            tokens = tokenizer.decode(tokens, merge=False)
-        return str(tokens)
-
-    @register_command()
     def direct(
         self,
         query: Optional[str] = None,

@@ -7,7 +7,7 @@
 Module with session management.
 """
 
-from typing import Iterable, List, Optional, Tuple, Union
+from typing import Iterable, Optional
 
 from llm_document_analysis.chat.chat import Chat
 from llm_document_analysis.chat.commands.command_handler import CommandHandler
@@ -308,36 +308,6 @@ class Session:
     ############
     # Chatting #
     ############
-
-    def create_request(
-        self, chat_id: ChatId, prompt: str, return_tokens: bool = False
-    ) -> Union[
-        Tuple[str, Optional[str]], Tuple[List[int], Optional[List[str]]]
-    ]:
-        """
-        Creates full request from the prompt.
-
-        Parameters
-        ----------
-        chat_id : ChatId
-            Chat ID
-        prompt : str
-            User request received by server
-        return_tokens : bool
-            Whether response should be returned as tokens or as text
-
-        Returns
-        -------
-        Union[Tuple[str, Optional[str]], Tuple[List[int], Optional[List[str]]]]
-            Created request and optional summary, either in form of tokens or
-            text
-        """
-        chat = self._ensure_chat(chat_id, self.create_request.__qualname__)
-        return chat.create_request(
-            prompt=prompt,
-            db=self.db,
-            return_tokens=return_tokens,
-        )
 
     def process(
         self, chat_id: ChatId, prompt: str, raw: bool = False

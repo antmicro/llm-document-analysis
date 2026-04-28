@@ -10,7 +10,7 @@ Module containing chatting mechanism.
 import re
 import readline  # noqa
 import time
-from typing import Any, Generator, Iterator, List, Optional, Tuple, Union
+from typing import Any, Generator, Iterator, List, Optional, Tuple
 from uuid import uuid4
 
 from rich.text import Text
@@ -159,45 +159,6 @@ class Chat:
             except EOFError:
                 print("Exiting...")
                 exit()
-
-    def create_request(
-        self,
-        prompt: str,
-        db: Database,
-        return_tokens: bool = False,
-    ) -> Union[
-        Tuple[str, Optional[str]], Tuple[List[int], Optional[List[str]]]
-    ]:
-        """
-        Creates a request for the model.
-
-        Parameters
-        ----------
-        prompt: str
-            User request received by server
-        db : Database
-            Database used for obtaining context
-        return_tokens : bool
-            Whether response should be returned either in form of tokens or
-            text
-
-        Returns
-        -------
-        Union[Tuple[str, Optional[str]], Tuple[List[int], Optional[List[str]]]]
-            Created request and optional summary, either in form of tokens or
-            text
-        """
-        # Divide prompt into sentences
-        paragraphs, _ = db.query(prompt, self.max_context_entries, self.id)
-        str_context = [p.format() for p in paragraphs]
-
-        responses, summaries = self.chat_model.create_requests(
-            [prompt],
-            context=str_context,
-            history=None if self.without_history else iter(self.history),
-            return_tokens=return_tokens,
-        )
-        return responses[0], summaries[0]
 
     def process(
         self,
