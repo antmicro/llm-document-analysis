@@ -180,28 +180,14 @@ class OpenAIChat(ChatModel):
 
         return openai_history
 
-    def _generate_single_response(self, prompt: str) -> str:
-        """
-        Generate a single response to a prompt.
+    def _generate(
+        self,
+        prompt: str,
+        stream: bool = False,
+    ) -> str:
+        if stream:
+            Logger.warning("Streaming is not supported in OpenAI chat mode")
 
-        Parameters
-        ----------
-        prompt : str
-            Prompt for a LLM.
-
-        Returns
-        -------
-        str
-            Single response to a prompt.
-
-        Raises
-        ------
-        ModelResponseMissing
-            Raise if:
-            - a return code of an HTTP response is different than 200,
-            - an HTTP response was received but content is missing
-              or empty.
-        """
         entry = HistoryEntry(prompt=prompt, response="")
         self.history.add_entry(entry)
 
@@ -253,29 +239,6 @@ class OpenAIChat(ChatModel):
         response = json_response["message"]["content"]
         self.history.last().response = response
         return response
-
-    def _generate(
-        self,
-        input: list[str],
-        return_tokens: bool = False,
-    ) -> list[str]:
-        if return_tokens:
-            raise TokensNotSupported(
-                f"{self.__class__.__name__} does not support returning tokens."
-            )
-        if len(input) == 0:
-            raise MissingPrompt(
-                "No input was received. Provide at least one input."
-            )
-        if not all(response.strip() for response in input):
-            raise MissingPrompt(
-                "Cannot generate a response to an empty prompt."
-            )
-
-        return [
-            self._generate_single_response(response.strip())
-            for response in input
-        ]
 
     @override
     def prepare_model(self):

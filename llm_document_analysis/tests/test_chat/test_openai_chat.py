@@ -124,5 +124,5 @@ def test_chatting_with_mock_server(monkeypatch):
     )
 
     llm.prepare_model()
-    response = llm.generate(["A random question."])
-    assert response[0][0] == "This is a mocked response."
+    response, _, _ = llm.generate("A random question.")
+    assert response == "This is a mocked response."
