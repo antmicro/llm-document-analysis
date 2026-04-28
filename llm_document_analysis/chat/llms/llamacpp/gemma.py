@@ -8,9 +8,7 @@ Module with wrapper for Gemma 4.
 Registers `gemma-llamacpp` model.
 """
 
-from typing import Dict, List, Optional, Type, Union
-
-from tqdm import tqdm
+from typing import Dict, List, Optional, Type
 
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.llamacpp.base import LlamaCppModel
@@ -69,6 +67,7 @@ class GemmaLlamaCpp(LlamaCppModel):
             gpu_memory_utilization=gpu_memory_utilization,
         )
         self.vision = True
+        self.separator = "<channel|>"
 
     def prepare_model(self):
         from llama_cpp import Llama
@@ -92,33 +91,6 @@ class GemmaLlamaCpp(LlamaCppModel):
 
         self.prepare_handler()
         self.model_prepared = True
-
-    def _generate(
-        self,
-        input: List[str],
-        return_tokens: bool = False,
-    ) -> Union[List[str], List[List[int]]]:
-        responses = []
-        if self.use_tqdm:
-            input = tqdm(input, "Processed prompts")
-
-        responses = []
-        for i in input:
-            response = self.model.create_chat_completion(
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": i},
-                        ],
-                    }
-                ]
-            )
-            response = response["choices"][0]["message"]["content"]
-            if "<channel|>" in response:
-                response = response.split("<channel|>")[-1]
-            responses.append(response)
-        return responses
 
     def image_to_base64_data_uri(self, file_path):
         import base64

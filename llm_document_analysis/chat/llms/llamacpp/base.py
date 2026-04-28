@@ -88,6 +88,7 @@ class LlamaCppModel(ChatModel):
         self.model_config = model_config if model_config else {}
         self.use_tqdm = use_tqdm
         self.streaming = True
+        self.separator = None
 
     def prepare_model(self):
         if len(self.model_path) == 2:
@@ -123,7 +124,10 @@ class LlamaCppModel(ChatModel):
         )
         if stream:
             return response
-        return response["choices"][0]["message"]["content"]
+        response = response["choices"][0]["message"]["content"]
+        if self.separator and (self.separator in response):
+            response = response.split(self.separator)[-1]
+        return response
 
     @classmethod
     def config_name(cls) -> str:

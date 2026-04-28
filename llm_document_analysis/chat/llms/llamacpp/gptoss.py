@@ -8,19 +8,13 @@ Module with wrapper for OpenAI gpt-oss-20b model.
 Registers `gptoss-llamacpp` model.
 """
 
-import json
 from typing import (
     TYPE_CHECKING,
-    Any,
     Dict,
-    Generator,
     List,
     Optional,
     Type,
-    Union,
 )
-
-import tqdm
 
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.llamacpp.base import LlamaCppModel
@@ -32,12 +26,9 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     CONTEXT,
     MISTRAL_CHAT_TEMPLATE,
 )
-from llm_document_analysis.extract.formats import SourcedParagraph
-from llm_document_analysis.retrieval.storage.entry import UserId
 
 if TYPE_CHECKING:
-    from llm_document_analysis.chat.chat import Chat
-    from llm_document_analysis.db import Database
+    pass
 
 
 @register_model("gptoss-llamacpp")
@@ -84,110 +75,7 @@ class GPTOSSLlamaCpp(LlamaCppModel):
             quantization=quantization,
             gpu_memory_utilization=gpu_memory_utilization,
         )
-        self.control_sequence = [
-            "<|end|>",
-            "<|start|>",
-            "assistant",
-            "<|channel|>",
-            "final",
-            "<|message|>",
-        ]
-
-    def _generate(
-        self,
-        input: List[str],
-        return_tokens: bool = False,
-    ) -> Union[List[str], List[List[int]]]:
-        responses = []
-        if self.use_tqdm:
-            input = tqdm(input, "Processed prompts")
-
-        for i in input:
-            tokens = self.model.tokenize(
-                bytes(i, encoding="utf-8"), add_bos=False, special=True
-            )
-
-            outtokens = []
-            for token in self.model.generate(tokens, reset=True):
-                if token == self.model.token_eos():
-                    break
-                outtokens.append(token)
-
-            response = str(self.model.detokenize(outtokens), encoding="utf-8")
-            control_sequence = "".join(self.control_sequence)
-            if control_sequence in response:
-                analysis, final = response.split(control_sequence)
-                responses.append((analysis, final))
-            else:
-                responses.append(response)
-
-        return responses
-
-    def _generate_stream(
-        self,
-        input: List[str],
-        db: "Database",
-        chat: "Chat",
-        user_id: UserId,
-        prompts: List[str],
-        context: List[str],
-        paragraphs: List[SourcedParagraph],
-        paragraph_ids: List[int],
-        query_scores: List[float],
-    ) -> Generator[Any, Any, Any]:
-        for i in input:
-            tokens = self.model.tokenize(
-                bytes(i, encoding="utf-8"), add_bos=False, special=True
-            )
-            reasoning = ""
-            response = ""
-            final = False
-            index = 0
-            buffer = []
-            for token in self.model.generate(tokens, reset=True):
-                if token == self.model.token_eos():
-                    ranked_paragraphs = self.append_history(
-                        db,
-                        chat,
-                        user_id,
-                        response,
-                        prompts[0],
-                        i,
-                        context,
-                        paragraphs,
-                        paragraph_ids,
-                        query_scores,
-                        reasoning,
-                    )
-                    if len(ranked_paragraphs) > 0:
-                        yield json.dumps(
-                            {
-                                "context": [
-                                    p.to_dict() for p in ranked_paragraphs
-                                ]
-                            }
-                        )
-                    break
-                buffer.append(token)
-                try:
-                    chunk = str(
-                        self.model.detokenize(buffer), encoding="utf-8"
-                    )
-                    buffer = []
-                except UnicodeError:
-                    # Multi-token UTF-8 character detected
-                    # It is added to buffer and decoded with the next chunk
-                    continue
-                if chunk == self.control_sequence[index]:
-                    index += 1
-                    if index >= len(self.control_sequence):
-                        final = True
-                        index = 0
-                elif final:
-                    response += chunk
-                    yield chunk
-                else:
-                    reasoning += chunk
+        self.separator = "final<|message|>"
 
     @classmethod
     def config_name(cls) -> str:
