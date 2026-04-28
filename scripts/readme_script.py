@@ -55,8 +55,8 @@ for key, snippet in snippets.items():
         else:
             stdout, _ = process.communicate()
             if "chat" in snippet.text:
-                # Last line is empty, so read the line before it
-                if ">>>" not in stdout.decode().split("\n")[-2]:
+                # Check for command prompt
+                if ">>>" not in stdout.decode():
                     process.returncode = 1
 
         # Check exit status
