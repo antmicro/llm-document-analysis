@@ -35,3 +35,8 @@ embedding_model = "BAAI/bge-large-en-v1.5"
 embedding_dim = 1024
 workspace = "db/lightrag"
 mode = "hybrid"
+
+[parsers.pdf]
+describe_images = true
+description_model = "Qwen/Qwen3-VL-4B-Instruct"
+description_prompt = "Describe the image. Be consise and accurate. Do not make assumptions."
