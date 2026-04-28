@@ -10,9 +10,10 @@ Module containing chatting mechanism.
 import re
 import readline  # noqa
 import time
-from typing import Any, Generator, Iterator, List, Optional, Tuple
+from typing import Iterator, List, Optional, Tuple, Union
 from uuid import uuid4
 
+from llama_cpp.llama_types import CreateCompletionStreamResponse
 from rich.text import Text
 
 from llm_document_analysis.chat.commands.command_handler import CommandHandler
@@ -149,7 +150,9 @@ class Chat:
                 if prompt is None or len(prompt.strip()) == 0:
                     # Continue when prompt is empty
                     continue
-                entry = self.process(prompt, db)
+                entry = self.process(
+                    prompt, db, stream=self.streaming, raw=self.process_raw
+                )
                 if (
                     not self.streaming
                     or self.command_handler.is_system_command(prompt)
@@ -165,9 +168,10 @@ class Chat:
         prompt: str,
         db: Database,
         use_console_status: bool = True,
+        stream: bool = False,
         raw: bool = False,
         user_id: UserId = LOCAL_ID,
-    ) -> HistoryEntry:
+    ) -> Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]:
         """
         Processes a prompt and saves the history entry.
 
@@ -182,14 +186,16 @@ class Chat:
             Database used for obtaining context
         use_console_status : bool
             Whether to use `rich.Console` status
+        stream : bool
+            Yields the answer iteratively in chunks
         raw : bool
-            Whether to pass a raw prompt or to wrap it in the chat template
+            Generates answer without any additional context
         user_id : UserId
             ID of the user who provided the prompt
 
         Returns
         -------
-        HistoryEntry
+        Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]
             Response of the model
         """
         if self.command_handler and self.command_handler.is_system_command(
@@ -197,7 +203,7 @@ class Chat:
         ):
             return HistoryEntry(response=self.command_handler.handle(prompt))
 
-        if use_console_status and not self.streaming:
+        if use_console_status and not stream:
             msg = "Generating response\n"
             console_status = self.console.status(msg)
             console_status.__enter__()
@@ -213,7 +219,7 @@ class Chat:
             context_prompt = db.graph_query(prompt)
             if context_prompt:
                 prompt = context_prompt
-        elif not raw and not self.process_raw:
+        elif not raw:
             paragraphs, query_scores, paragraph_ids = db.query(
                 prompt, self.max_context_entries, self.id
             )
@@ -228,9 +234,26 @@ class Chat:
             prompt,
             context=str_context,
             history=None if self.without_history else iter(self.history),
-            stream=self.streaming,
+            raw=db.lightrag or raw,
+            stream=stream,
         )
         if isinstance(response, Iterator):
+            # If request was made from web UI, return the generator
+            if user_id is not LOCAL_ID:
+                history_entry = HistoryEntry(
+                    response="",
+                    reasoning="",
+                    prompt=prompt,
+                    full_prompt=request,
+                    context=str_context,
+                )
+                self.history.add_entry(history_entry)
+                db.add_history_entry(
+                    self.id, user_id, history_entry, "", paragraph_ids
+                )
+                return response
+
+            # Otherwise process the stream
             response_text = ""
             for chunk in response:
                 if "content" in chunk["choices"][0]["delta"]:
@@ -242,7 +265,7 @@ class Chat:
 
         llm_processing_time = time.time() - inference_time
 
-        if db.lightrag or raw or self.process_raw:
+        if db.lightrag or raw:
             ranked_paragraphs = []
         else:
             response_scores = db.retriever.score_response(
@@ -275,48 +298,10 @@ class Chat:
             self.id, user_id, history_entry, summary, paragraph_ids
         )
 
-        if use_console_status and not self.streaming:
+        if use_console_status and not stream:
             console_status.__exit__(None, None, None)
 
         return history_entry
-
-    def process_stream(
-        self,
-        prompt: str,
-        db: Database,
-        user_id: UserId = LOCAL_ID,
-    ) -> Generator[Any, Any, Any]:
-        """
-        Processes a prompt and saves the history entry.
-
-        If the prompt contained a command, the command is executed,
-        but the history entry is not saved.
-
-        Parameters
-        ----------
-        prompt: str
-            User request received by server
-        db : Database
-            Database used for obtaining context
-        user_id : UserId
-            ID of the user who provided the prompt
-
-        Returns
-        -------
-        Generator[Any, Any, Any]
-            LLM response in chunks
-        """
-        paragraphs, query_scores, paragraph_ids = db.query(
-            prompt, self.max_context_entries, self.id
-        )
-        str_context = [p.format() for p in paragraphs]
-
-        return self.chat_model.generate(
-            prompt,
-            context=str_context,
-            history=None if self.without_history else iter(self.history),
-            stream=True,
-        )
 
     def process_image(
         self,

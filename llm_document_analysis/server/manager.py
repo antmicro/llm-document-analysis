@@ -8,7 +8,9 @@ Module with session mapping.
 """
 
 import asyncio
-from typing import Any, Generator, Iterable, Optional
+from typing import Iterable, Iterator, Optional, Union
+
+from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis.chat.chat import Chat
 from llm_document_analysis.chat.history import HistoryEntry
@@ -553,7 +555,9 @@ class SessionManager:
     # Chatting #
     ############
 
-    def request(self, id: str, chat_id: ChatId, content: str) -> HistoryEntry:
+    def request(
+        self, id: str, chat_id: ChatId, content: str, stream: bool = False
+    ) -> Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]:
         """
         Assigns an incoming query to a chat.
         This method should be called in worker_main.
@@ -566,10 +570,12 @@ class SessionManager:
             Chat ID
         content: str
             User request received by server
+        stream : bool
+            Yields the answer iteratively in chunks
 
         Returns
         -------
-        HistoryEntry
+        Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]
             Response and information about used paragraphs to be displayed
 
         Raises
@@ -583,40 +589,9 @@ class SessionManager:
             raise ValueError(msg)
 
         # Call function processing request
-        return self.session_mapping[id].process(chat_id, content)
-
-    def stream_request(
-        self, id: str, chat_id: ChatId, content: str
-    ) -> Generator[Any, Any, Any]:
-        """
-        Assigns an incoming query to a chat.
-
-        Parameters
-        ----------
-        id: str
-            Session ID
-        chat_id : ChatId
-            Chat ID
-        content: str
-            User request received by server
-
-        Returns
-        -------
-        Generator[Any, Any, Any]
-            Response stream
-
-        Raises
-        ------
-        ValueError
-            Raised when session ID is not in dictionary
-        """
-        # Check if session ID is mapped
-        if id not in self.session_mapping:
-            msg = f"Session '{id}' does not exist"
-            raise ValueError(msg)
-
-        # Call function processing request
-        return self.session_mapping[id].process_stream(chat_id, content)
+        return self.session_mapping[id].process(
+            chat_id, content, stream=stream
+        )
 
     def check_capabilities(self, id: str, chat_id: ChatId) -> Capabilities:
         """

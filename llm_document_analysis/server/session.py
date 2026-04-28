@@ -7,7 +7,9 @@
 Module with session management.
 """
 
-from typing import Iterable, Optional
+from typing import Iterable, Iterator, Optional, Union
+
+from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis.chat.chat import Chat
 from llm_document_analysis.chat.commands.command_handler import CommandHandler
@@ -310,8 +312,12 @@ class Session:
     ############
 
     def process(
-        self, chat_id: ChatId, prompt: str, raw: bool = False
-    ) -> HistoryEntry:
+        self,
+        chat_id: ChatId,
+        prompt: str,
+        stream: bool = False,
+        raw: bool = False,
+    ) -> Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]:
         """
         Processes a request.
 
@@ -321,12 +327,14 @@ class Session:
             Chat ID
         prompt: str
             User request received by server
+        stream : bool
+            Yields the answer iteratively in chunks
         raw : bool
-            Whether to pass a raw prompt or to wrap it in the chat template
+            Generates answer without any additional context
 
         Returns
         -------
-        HistoryEntry
+        Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]
             Response of the model
         """
         chat = self._ensure_chat(chat_id, self.process.__qualname__)
@@ -334,28 +342,10 @@ class Session:
             prompt,
             self.db,
             use_console_status=False,
+            stream=stream,
             raw=raw,
             user_id=self.user_id,
         )
-
-    def process_stream(self, chat_id: ChatId, prompt: str) -> HistoryEntry:
-        """
-        Processes a request.
-
-        Parameters
-        ----------
-        chat_id : ChatId
-            Chat ID
-        prompt: str
-            User request received by server
-
-        Returns
-        -------
-        HistoryEntry
-            Response of the model
-        """
-        chat = self._ensure_chat(chat_id, self.process.__qualname__)
-        return chat.process_stream(prompt, self.db, user_id=self.user_id)
 
     def check_capabilities(self, chat_id: ChatId) -> Capabilities:
         """
@@ -372,8 +362,9 @@ class Session:
             Capabilities of the currently loaded model
         """
         chat = self._ensure_chat(chat_id, self.process.__qualname__)
-        streaming = chat.chat_model.streaming and not self.db.lightrag
-        return Capabilities(streaming=streaming, vision=chat.chat_model.vision)
+        return Capabilities(
+            streaming=chat.chat_model.streaming, vision=chat.chat_model.vision
+        )
 
     def process_image(
         self,

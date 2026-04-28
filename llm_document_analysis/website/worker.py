@@ -21,6 +21,7 @@ from typing import (
     Callable,
     Dict,
     Iterable,
+    Iterator,
     Self,
     Tuple,
     TypeVar,
@@ -560,9 +561,14 @@ def stream_response(
     prompt_str = " ".join(content[1])
     logger.debug(f"Processing prompt: {prompt_str}")
 
-    stream = manager.stream_request(session_id, content[0], prompt_str)
-    for text in stream:
-        STREAM_QUEUE.put(text)
+    response = manager.request(session_id, content[0], prompt_str, stream=True)
+    if isinstance(response, Iterator):
+        for chunk in response:
+            if "content" in chunk["choices"][0]["delta"]:
+                text = chunk["choices"][0]["delta"]["content"]
+                STREAM_QUEUE.put(text)
+    else:
+        STREAM_QUEUE.put(response.format_str())
     STREAM_QUEUE.put("done")
 
 
