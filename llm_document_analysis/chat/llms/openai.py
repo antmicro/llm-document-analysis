@@ -21,7 +21,6 @@ from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_histor
     SummarizeHistory,
 )
 from llm_document_analysis.chat.llms.utils.prompts import MISTRAL_CHAT_TEMPLATE
-from llm_document_analysis.chat.llms.utils.tokenizers.base import Tokenizer
 from llm_document_analysis.utils.logger import Logger
 
 
@@ -50,7 +49,7 @@ class InvalidPortNumber(Exception):
     """
 
 
-class OpenAITokenizer(Tokenizer):
+class OpenAITokenizer:
     """Tokenizer for an OpenAI supporting client."""
 
     def encode(self, x: list[str], *args, **kwargs) -> list[str]:

@@ -13,9 +13,6 @@ from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
-from llm_document_analysis.chat.llms.utils.tokenizers.huggingface import (
-    HugginFaceTokenizer,
-)
 from llm_document_analysis.utils.logger import Logger
 
 
@@ -105,9 +102,7 @@ class CausalLMModel(ChatModel):
             quantization_config=quantization_config,
             **self.model_config,
         )
-        self.tokenizer = HugginFaceTokenizer(
-            AutoTokenizer.from_pretrained(self.model_path)
-        )
+        self.tokenizer = AutoTokenizer.from_pretrained(self.model_path)
         self.prepare_handler()
         self.model_prepared = True
 
@@ -120,15 +115,14 @@ class CausalLMModel(ChatModel):
             Logger.warning(
                 "Streaming is not supported in transformers inference"
             )
-        input = self.tokenizer.encode(prompt)
-        inputs = {k: v.to(self.model.device) for k, v in input.items()}
+        input = self.tokenizer(prompt, return_tensors="pt")
         output = self.model.generate(
             **input,
             max_new_tokens=self.max_len,
             num_return_sequences=1,
             early_stopping=True,
         )
-        return self.tokenizer.decode(output[0][len(inputs["input_ids"][0]) :])
+        return self.tokenizer.decode(output[0], skip_special_tokens=True)
 
     @classmethod
     def config_name(cls) -> str:

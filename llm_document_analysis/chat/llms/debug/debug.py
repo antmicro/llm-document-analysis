@@ -21,7 +21,6 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     CONTEXT,
     MISTRAL_CHAT_TEMPLATE,
 )
-from llm_document_analysis.chat.llms.utils.tokenizers.base import Tokenizer
 from llm_document_analysis.utils.logger import Logger
 
 
@@ -61,7 +60,7 @@ class DebugModel(ChatModel):
             max_len=math.inf,
             max_response_len=large_value,
             long_prompt_handler_type=DebugModel.LongPromptHandler,
-            tokenizer=MagicMock(spec=Tokenizer),
+            tokenizer=MagicMock(),
         )
 
         self.prompt_formatter = PromptFormatter(chat_template, tokens=tokens)

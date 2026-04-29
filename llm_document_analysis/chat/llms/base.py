@@ -31,7 +31,6 @@ from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.chat.llms.utils.prompt_formatter import (
     PromptFormatter,
 )
-from llm_document_analysis.chat.llms.utils.tokenizers.base import Tokenizer
 from llm_document_analysis.utils.logger import Logger
 
 
@@ -50,7 +49,7 @@ class ChatModel(config.Configurable, ABC):
         long_prompt_handler_type: Optional[
             Type[ChatModel.LongPromptHandler]
         ] = None,
-        tokenizer: Optional[Tokenizer] = None,
+        tokenizer: Optional[Any] = None,
         disable_logging: bool = False,
     ):
         """
@@ -70,7 +69,7 @@ class ChatModel(config.Configurable, ABC):
             Max number of token for response
         long_prompt_handler_type : Optional[Type[ChatModel.LongPromptHandler]]
             Type of long prompts handler
-        tokenizer : Optional[Tokenizer]
+        tokenizer : Optional[Any]
             Tokenizer for given model, can be set later when model is prepared,
             required for `ensure_max_length` method
         disable_logging : bool

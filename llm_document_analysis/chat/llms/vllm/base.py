@@ -14,9 +14,6 @@ from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
-from llm_document_analysis.chat.llms.utils.tokenizers.huggingface import (
-    HugginFaceTokenizer,
-)
 from llm_document_analysis.config import Parameter
 from llm_document_analysis.utils.logger import Logger, disable_tqdm
 
@@ -106,7 +103,7 @@ class VLLMModel(ChatModel):
             disable_log_stats=self.disable_logging,
             **self.model_config,
         )
-        self.tokenizer = HugginFaceTokenizer(self.model.get_tokenizer())
+        self.tokenizer = self.model.get_tokenizer()
         self.prepare_handler()
         self.model_prepared = True
 
@@ -133,7 +130,7 @@ class VLLMModel(ChatModel):
             sampling_params=self.sampling_params,
             use_tqdm=self.use_tqdm or not self.disable_logging,
         )
-        return response.outputs[0].text
+        return response[0].outputs[0].text
 
     @classmethod
     def config_name(cls) -> str:
