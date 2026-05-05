@@ -144,8 +144,7 @@ def scrap(
     [Parser, Encoder, Retriever, Database, LightRAGRetriever, type(Logger)]
 )
 def create_components_database(
-    path: Path = Path("component-datasheets.json"),
-    datasheets_dir: Path = Path("output-datasheets"),
+    path: Path = Path("components.json"),
     config: Annotated[Config, config_option] = "llm-analysis.toml",
 ):
     """
@@ -156,8 +155,6 @@ def create_components_database(
     ----------
     path: Path
         Path to the file with component to document mapping
-    datasheets_dir: Path
-        Path to the directory with documents
     config : Annotated[Config, config_option]
         Configuration.
     """
@@ -168,43 +165,34 @@ def create_components_database(
         data = json.load(f)
 
     datasheets = {}
-    for component, datasheet in data.items():
-        if datasheet in datasheets:
-            datasheets[datasheet].append(component)
+    for name, component in data.items():
+        if "datasheet" not in component or component["datasheet"] is None:
+            continue
+        url = component["datasheet"]["url"]
+        if not url.endswith(".pdf"):
+            if "?" not in url:
+                continue
+            noargs = url.split("?", 1)[0]
+            if not noargs.endswith(".pdf"):
+                continue
+
+        if url in datasheets:
+            datasheets[url].append(name)
         else:
-            datasheets[datasheet] = [component]
+            datasheets[url] = [name]
 
     for datasheet, components in datasheets.items():
         filename = datasheet.split("/")[-1]
         if "?" in filename:
             filename = filename.split("?")[0]
-        datasheet_path = datasheets_dir / filename
-        if not datasheet_path.is_file():
-            Logger.warning(f"Document was not downloaded: {datasheet}")
-            continue
 
-        query = DocumentInsertQueryDB(
-            path=datasheet_path,
-            owner_id="unknown",
-            source_type=SourceTypes.PDF,
-            tag="unknown",
-            name=filename,
-            preamble=None,
-        )
-        doc_id = db.get_document_id(query)
+        doc_id = db.storage.get_document_id_by_name(filename)
         if not doc_id:
             Logger.warning(f"Document is not in the database: {datasheet}")
             continue
 
         for component in components:
             db.add_component(name=component, doc_id=doc_id)
-
-        preamble = "This document describes the following components: \n * "
-        preamble += "\n * ".join(components)
-        preamble += "\n which can be referred to as a component"
-        preamble += "or a device in the prompt."
-
-        db.add_document_preamble(doc_id, preamble)
 
 
 @CLICommand(

@@ -265,6 +265,13 @@ class SqliteStorage(Storage):
                 return rowid[0]
             return None
 
+    def get_document_id_by_name(self, name: str) -> DocId | None:
+        with self.conn:
+            return self._fetchone(
+                """SELECT id FROM documents WHERE name = ?""",
+                name,
+            )
+
     @check_document(should_exist=True)
     def remove_document(self, doc_id: DocId):
         with self.conn:
