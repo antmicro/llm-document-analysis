@@ -59,21 +59,6 @@ class Retriever(Configurable, ABC):
         ...
 
     @abstractmethod
-    def add_preamble_embeddings(self, preamble: str, uuids: Iterable[str]):
-        """
-        Calculates embeddings for the document preamble
-        and adds them to the vector database.
-
-        Parameters
-        ----------
-        preamble : str
-            Preamble text to encode
-        uuids : Iterable[str]
-            UUIDs of sentences
-        """
-        ...
-
-    @abstractmethod
     def query(
         self,
         storage: Storage,

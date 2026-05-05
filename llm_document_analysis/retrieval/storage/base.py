@@ -8,7 +8,7 @@ Module with abstract class definition for document storage wrappers.
 """
 
 from abc import ABC, abstractmethod
-from typing import Iterable, Optional
+from typing import Iterable
 
 from llm_document_analysis.extract.formats import (
     Paragraph,
@@ -186,23 +186,6 @@ class Storage(ABC):
         ...
 
     @abstractmethod
-    def get_document_preambles_by_hash(self, hash: str) -> Iterable[str]:
-        """
-        Retrieves all preambles associated with the given document.
-
-        Parameters
-        ----------
-        hash : str
-            Document hash
-
-        Returns
-        -------
-        Iterable[str]
-            Retrieved document preambles
-        """
-        ...
-
-    @abstractmethod
     def get_paragraph_sentence_uuids(
         self, par_id: ParagraphId
     ) -> Iterable[str]:
@@ -235,27 +218,6 @@ class Storage(ABC):
         -------
         str
             Hash of the document that the paragraph belongs to
-        """
-        ...
-
-    @abstractmethod
-    def get_preamble_paragraph(
-        self, hash: str, chat_id: ChatId
-    ) -> Optional[tuple[ParagraphId, SourcedParagraph]]:
-        """
-        Returns the preamble paragraph for a given document hash.
-
-        Parameters
-        ----------
-        hash : str
-            Document hash
-        chat_id : ChatId
-            Chat ID
-
-        Returns
-        -------
-        Optional[tuple[ParagraphId, SourcedParagraph]]
-            Paragraph object containing the preamble
         """
         ...
 

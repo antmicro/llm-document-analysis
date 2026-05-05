@@ -106,16 +106,6 @@ class SimpleRetriever(Retriever):
 
         self.conn.add(new_entries)
 
-    def add_preamble_embeddings(self, preamble: str, uuids: Iterable[str]):
-        dense, sparse = self.enc.encode([preamble])
-
-        new_entries = [
-            NewEntry(uuid=id, vecs=[d, s])
-            for id, d, s in zip(uuids, dense, sparse)
-        ]
-
-        self.conn.add(new_entries)
-
     def query(
         self,
         storage: Storage,

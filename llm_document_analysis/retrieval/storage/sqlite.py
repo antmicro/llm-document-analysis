@@ -352,17 +352,6 @@ class SqliteStorage(Storage):
                 ),
             )
 
-    @check_document(should_exist=True)
-    def update_document_preamble(self, preamble: str, doc_id: DocId):
-        with self.conn:
-            self.conn.execute(
-                "UPDATE documents SET preamble = ? WHERE id = ?;",
-                (
-                    preamble,
-                    doc_id,
-                ),
-            )
-
     def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
         res = self._fetchone(
             """SELECT owner_id, path, preamble, type, tag, name, hash
@@ -410,11 +399,6 @@ class SqliteStorage(Storage):
             hash,
         )
 
-    def get_document_preambles_by_hash(self, hash: str) -> Iterable[str]:
-        return self._fetchall(
-            "SELECT preamble FROM documents WHERE hash = ?;", hash
-        )
-
     def get_paragraph_sentence_uuids(
         self, par_id: ParagraphId
     ) -> Iterable[str]:
@@ -428,23 +412,6 @@ class SqliteStorage(Storage):
     def get_paragraph_document(self, par_id: ParagraphId) -> str:
         return self._fetchone(
             "SELECT doc_hash FROM paragraphs WHERE id = ?;", par_id
-        )
-
-    def get_preamble_paragraph(
-        self, hash: str, chat_id: ChatId
-    ) -> Optional[tuple[ParagraphId, SourcedParagraph]]:
-        par_id = self._fetchone(
-            """SELECT paragraph_id FROM paragraphs
-                JOIN headings ON paragraphs.id = headings.paragraph_id
-                WHERE content = 'Information about document'
-                AND doc_hash = ?;""",
-            hash,
-        )
-        if not par_id:
-            return None
-
-        return par_id, self.get_chat_paragraph(
-            paragraph_id=par_id, chat_id=chat_id
         )
 
     def contains_document_hash(self, hash: str) -> bool:

@@ -136,7 +136,6 @@ class Database(Configurable):
         hash = self._hash_document(content)
 
         exists_hash = self.storage.contains_document_hash(hash)
-        preamble = str(query.preamble) if query.preamble else None
 
         if not exists_hash:
             doc = self._parse(Path(query.path), query.source_type)
@@ -161,14 +160,6 @@ class Database(Configurable):
             new_id = self.storage.add_document(
                 query=query.to_storage_query(hash)
             )
-
-        if preamble is not None:
-            if (
-                exists_hash
-                and preamble in self.storage.get_document_type_by_hash(hash)
-            ):
-                return new_id
-            self._prepare_preamble(preamble, query.path, hash)
 
         return new_id
 
@@ -253,21 +244,6 @@ class Database(Configurable):
                 )
                 self.retriever.add_embeddings(doc, uuids)
 
-    def add_document_preamble(self, doc_id: DocId, preamble: str):
-        """
-        Adds a preamble to a document that is already in the database.
-
-        Parameters
-        ----------
-        doc_id : DocId
-            Document ID
-        preamble : str
-            Additional information about the document
-        """
-        entry = self.get_document_entry(doc_id)
-        self._prepare_preamble(preamble, entry.path, entry.hash)
-        self.storage.update_document_preamble(preamble=preamble, doc_id=doc_id)
-
     def share_document(self, doc_id: DocId, user_id: UserId):
         """
         Grants user access to a shared document.
@@ -336,32 +312,6 @@ class Database(Configurable):
             List of components in the database
         """
         return list(self.storage.get_components())
-
-    def _prepare_preamble(self, preamble: str, doc_path: str, hash: str):
-        """
-        Adds a preamble to a document that is already in the database.
-
-        Parameters
-        ----------
-        preamble : str
-            Additional information about the document
-        doc_path : str
-            Path to the document
-        hash : str
-            Hash of the document
-        """
-        preamble_paragraph = SourcedParagraph(
-            headings=["Information about document"],
-            sentences=[preamble],
-            source=doc_path,
-            filename=doc_path,
-        )
-        preamble_id = self.storage.add_document_paragraphs(
-            hash=hash,
-            paragraphs=[preamble_paragraph],
-        )[0]
-        uuids = self.storage.get_paragraph_sentence_uuids(preamble_id)
-        self.retriever.add_preamble_embeddings(preamble, uuids)
 
     #########
     # Users #
