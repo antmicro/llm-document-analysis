@@ -60,7 +60,6 @@ class DocumentInsertQueryDB(DocumentInsertQuery):
             source_type=self.source_type,
             name=self.name,
             tag=self.tag,
-            preamble=self.preamble,
             hash=hash,
         )
 

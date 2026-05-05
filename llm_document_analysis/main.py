@@ -8,7 +8,6 @@ Module with scripts used form CLI.
 """
 import asyncio
 import json
-from itertools import zip_longest
 from pathlib import Path
 from typing import Annotated, List, Optional
 
@@ -62,7 +61,6 @@ from llm_document_analysis.website.website import (
 )
 def scrap(
     sources: List[str],
-    preambles: Optional[List[str]] = None,
     sources_type: SourceTypes = SourceTypes.AUTO,
     name: Optional[str] = None,
     config: Annotated[Config, config_option] = "llm-analysis.toml",
@@ -76,8 +74,6 @@ def scrap(
     ----------
     sources : List[str]
         List of glob patterns to find matching files
-    preambles : Optional[List[str]]
-        List of preambles for scraped documents, one preamble per file.
     sources_type : SourceTypes
         Expected type of sources, used for choosing right parser function
     name : Optional[str]
@@ -105,12 +101,8 @@ def scrap(
         except ValueError:
             raise typer.BadParameter(f'Tag name "{name}"')
 
-    if preambles is None:
-        preambles = []
     # calculate embeddings and insert them
-    for source, preamble in tqdm.tqdm(
-        zip_longest(expand_patterns(sources), preambles)
-    ):
+    for source in tqdm.tqdm(expand_patterns(sources)):
         try:
             doc_id = db.add_document(
                 DocumentInsertQueryDB(
@@ -524,8 +516,6 @@ def show_document(
         document = db.get_chat_document(chat_id=LOCAL_ID, doc_id=entry.id)
         for paragraph in document.entries:
             print(" > ".join(paragraph.headings))
-            if entry.preamble is not None:
-                print("Preamble: ", entry.preamble)
             print(paragraph.format())
             print()
     else:

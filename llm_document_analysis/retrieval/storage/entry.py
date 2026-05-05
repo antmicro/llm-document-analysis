@@ -8,7 +8,6 @@ Module for creating database entries.
 """
 
 from dataclasses import dataclass
-from typing import Optional
 
 UserId = str
 ChatId = str
@@ -33,8 +32,6 @@ class DocumentInsertQuery:
         Tag of the document
     name : str
         Name of the document
-    preamble : Optional[str]
-        Preamble of the document explaining its features to a LLM.
     """
 
     path: str
@@ -42,7 +39,6 @@ class DocumentInsertQuery:
     source_type: str
     tag: str
     name: str
-    preamble: Optional[str] = None
 
 
 @dataclass

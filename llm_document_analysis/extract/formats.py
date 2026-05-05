@@ -41,34 +41,19 @@ class Document:
         Source type of the document
     entries : Sequence[Paragraph]
         List with objects representing paragraphs
-    preamble : str | None
-        Preamble of the document describing its content or purpose.
     """
 
     path: str
     source_type: "SourceTypes"
     entries: "Sequence[Paragraph]"
-    preamble: str | None = None
 
     def to_stored(self, hash: str, in_context: bool) -> "StoredDocument":
-        if isinstance(self.preamble, str):
-            if not self.preamble.strip():
-                self.preamble = None
-
-        entries = []
-        if self.preamble is not None:
-            entries.append(
-                Paragraph(headings=["Preamble"], sentences=[self.preamble])
-            )
-        entries.extend(self.entries)
-
         output = StoredDocument(
             path=self.path,
             source_type=self.source_type,
-            entries=entries,
+            entries=self.entries,
             hash=hash,
             in_context=in_context,
-            preamble=self.preamble,
         )
         return output
 

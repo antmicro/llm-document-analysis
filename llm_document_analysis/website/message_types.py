@@ -195,7 +195,6 @@ class NewFileDescription(FileDescription):
     """
 
     file_type: str
-    preamble: str | None = None
     path: Path
 
 

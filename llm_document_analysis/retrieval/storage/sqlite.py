@@ -238,11 +238,10 @@ class SqliteStorage(Storage):
     def add_document(self, query: DocumentInsertQueryWithHash) -> DocId:
         with self.conn:
             return self.conn.execute(
-                """INSERT INTO documents(owner_id, path, preamble, type, tag, name, hash) VALUES(?, ?, ?, ?, ?, ?, ?);""",  # noqa: E501
+                """INSERT INTO documents(owner_id, path, type, tag, name, hash) VALUES(?, ?, ?, ?, ?, ?);""",  # noqa: E501
                 (
                     query.owner_id,
                     query.path,
-                    query.preamble,
                     query.source_type,
                     query.tag,
                     query.name,
@@ -361,19 +360,18 @@ class SqliteStorage(Storage):
 
     def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
         res = self._fetchone(
-            """SELECT owner_id, path, preamble, type, tag, name, hash
+            """SELECT owner_id, path, type, tag, name, hash
                 FROM documents WHERE id = ?;""",
             doc_id,
         )
         if res is None:
             raise DocumentNotFoundError(id=doc_id)
 
-        owner_id, path, preamble, type, tag, name, hash = res
+        owner_id, path, type, tag, name, hash = res
         return DocumentEntry(
             id=doc_id,
             owner_id=owner_id,
             path=path,
-            preamble=preamble,
             source_type=type,
             tag=tag,
             name=name,
@@ -456,7 +454,7 @@ class SqliteStorage(Storage):
         self, user_id: UserId
     ) -> Iterable[DocumentEntry]:
         res = self._fetchall(
-            """SELECT id, path, preamble, type, tag, name, hash
+            """SELECT id, path, type, tag, name, hash
                 FROM documents WHERE owner_id = ?;""",
             user_id,
         )
@@ -465,13 +463,12 @@ class SqliteStorage(Storage):
                 id=id,
                 owner_id=user_id,
                 path=path,
-                preamble=preamble,
                 source_type=type,
                 tag=tag,
                 name=name,
                 hash=hash,
             )
-            for id, path, preamble, type, tag, name, hash in res
+            for id, path, type, tag, name, hash in res
         ]
 
     @check_user(should_exist=True)
@@ -671,15 +668,14 @@ class SqliteStorage(Storage):
             for par_id in par_ids
         ]
 
-        path, preamble, source_type = self._fetchone(
-            """SELECT path, preamble, type FROM documents
+        path, source_type = self._fetchone(
+            """SELECT path, type FROM documents
                 WHERE documents.id=?;""",
             doc_id,
         )
 
         return Document(
             path=path,
-            preamble=preamble,
             source_type=source_type,
             entries=paragraphs,
         )
@@ -1095,7 +1091,6 @@ class SqliteStorage(Storage):
                     id INTEGER PRIMARY KEY,
                     owner_id TEXT,
                     path TEXT,
-                    preamble TEXT,
                     type TEXT,
                     tag TEXT,
                     name TEXT,

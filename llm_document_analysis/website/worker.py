@@ -758,7 +758,6 @@ def add_component(
         name="missing",
         tag=component,
         file_type="pdf",
-        preamble="missing",
         path=Path("missing"),
     )
 
@@ -771,7 +770,6 @@ def add_component(
         if doc_id:
             entry = manager.get_document_entry(session_id, doc_id)
             file_item.name = entry.name
-            file_item.preamble = entry.preamble
             file_item.path = Path(entry.path)
         else:
             file_code = FileActionCode.FAILED_DATABASE
