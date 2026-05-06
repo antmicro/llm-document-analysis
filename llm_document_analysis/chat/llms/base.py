@@ -24,12 +24,17 @@ from typing import (
     Union,
 )
 
+import json_repair
 from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.chat.llms.utils.prompt_formatter import (
     PromptFormatter,
+)
+from llm_document_analysis.chat.llms.utils.prompts import (
+    EXTRACT_KEYWORDS,
+    EXTRACT_KEYWORDS_EXAMPLES,
 )
 from llm_document_analysis.utils.logger import Logger
 
@@ -258,6 +263,27 @@ class ChatModel(config.Configurable, ABC):
             )
             response = self._generate(request, stream=stream)
             return response, summary, request
+
+    def extract_keywords(self, prompt: str) -> dict[str, list[str]]:
+        """
+        Extracts keywords from the given prompt based on the schema.
+
+        Parameters
+        ----------
+        prompt : str
+            Prompt for the model
+
+        Returns
+        -------
+        dict[str, list[str]]
+            Dictionary with extracted keywords
+        """
+        examples = "\n".join(EXTRACT_KEYWORDS_EXAMPLES)
+        complete_prompt = EXTRACT_KEYWORDS.format(
+            query=prompt,
+            examples=examples,
+        )
+        return json_repair.loads(self._generate(complete_prompt))
 
     def get_template(self) -> str:
         """

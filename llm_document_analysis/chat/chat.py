@@ -220,8 +220,10 @@ class Chat:
             if context_prompt:
                 prompt = context_prompt
         elif not raw:
+            keywords = self.chat_model.extract_keywords(prompt)
+
             paragraphs, query_scores, paragraph_ids = db.query(
-                prompt, self.max_context_entries, self.id
+                prompt, self.max_context_entries, self.id, keywords=keywords
             )
             str_context = [p.format() for p in paragraphs]
 
