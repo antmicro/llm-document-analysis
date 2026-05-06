@@ -157,7 +157,8 @@ def create_components_database(
         data = json.load(f)
 
     datasheets = {}
-    for name, component in data.items():
+    for id, component in data.items():
+        # Get datasheet URL
         if "datasheet" not in component or component["datasheet"] is None:
             continue
         url = component["datasheet"]["url"]
@@ -168,23 +169,42 @@ def create_components_database(
             if not noargs.endswith(".pdf"):
                 continue
 
-        if url in datasheets:
-            datasheets[url].append(name)
-        else:
-            datasheets[url] = [name]
+        # Get component info
+        name = component["manufacturingInfo"]["mpn"]
+        if "-" in name:
+            name = name.split("-")[0]
 
-    for datasheet, components in datasheets.items():
-        filename = datasheet.split("/")[-1]
+        info = {
+            "device_name": [name],
+            "manufacturer": [
+                component["manufacturingInfo"]["manufacturer"]["name"]
+            ],
+            "device_type": [tag["id"] for tag in component["tags"]],
+        }
+
+        # Aggregate info on all components described in one datasheet
+        if url in datasheets:
+            datasheets[url]["ids"].append(id)
+            for key, value in info.items():
+                extended_list = datasheets[url]["info"][key] + value
+                datasheets[url]["info"][key] = list(set(extended_list))
+        else:
+            datasheets[url] = {"ids": [id], "info": info}
+
+    for url, values in datasheets.items():
+        filename = url.split("/")[-1]
         if "?" in filename:
             filename = filename.split("?")[0]
 
         doc_id = db.storage.get_document_id_by_name(filename)
         if not doc_id:
-            Logger.warning(f"Document is not in the database: {datasheet}")
+            Logger.warning(f"Document is not in the database: {url}")
             continue
 
-        for component in components:
+        for component in values["ids"]:
             db.add_component(name=component, doc_id=doc_id)
+
+        db.add_payload(doc_id, values["info"])
 
 
 @CLICommand(
