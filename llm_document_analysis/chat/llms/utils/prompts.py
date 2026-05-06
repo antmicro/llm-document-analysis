@@ -100,3 +100,67 @@ SMOLLM_CHAT_TEMPLATE = """\
 {{ eop_token }}
 {{ boa_token }}
 """
+
+
+EXTRACT_KEYWORDS = """---Role---
+You are an expert keyword extractor, specializing in embedded systems.
+Your purpose is to identify keywords in the user's query that will be used for effective document retrieval.
+
+---Goal---
+Given a user query, your task is to extract the following information:
+1. **device_name**.
+2. **manufacturer**.
+3. **device_type**.
+
+---Instructions & Constraints---
+1. **Output Format**: Your output MUST be a valid JSON object and nothing else. Do not include any explanatory text, markdown code fences (like ```json), or any other text before or after the JSON. It will be parsed directly by a JSON parser.
+2. **Source of Truth**: All keywords must be explicitly derived from the user query. Do not make assumptions.
+3. **Missing information**: If information is not given in the query, the value should be an empty list. If the query does not contain any relevant information, you must return a JSON object with all lists empty.
+4. **Specificity**: When extracting device type, be specific, e.g. "accelerometer" is better than "sensor". If only non-specific type is given, like "sensor" or "memory", you can return it.
+4. **Types**: Each value must be a list. If only one name is mentioned, return a one element list. If multiple names are mentioned, return all of them.
+
+---Examples---
+{examples}
+
+---Real Data---
+User Query: {query}
+
+---Output---
+Output:"""  # noqa: E501
+
+
+EXTRACT_KEYWORDS_EXAMPLES = [
+    """Example 1:
+
+    Query: "Can ADXL362 send 12-bit and 8-bit data at the same time?"
+
+    Output:
+    {
+        "device_name": ["ADXL362"],
+        "manufacturer": [],
+        "device_type": [],
+    }
+    """,
+    """Example 2:
+
+    Query: "What bytes do I need to read the serial number of the EEPROM produced by Microchip Technology?"
+
+    Output:
+    {
+        "device_name": [],
+        "manufacturer": ["Microchip Technology"],
+        "device_type": ["EEPROM"],
+    }
+    """,  # noqa: E501
+    """Example 3:
+
+    Query: "What is the difference between M24C64-D, M24C64-R, and M24C64-F?"
+
+    Output:
+    {
+        "device_name": ["M24C64-D", "M24C64-R", "M24C64-F"],
+        "manufacturer": [],
+        "device_type": [],
+    }
+    """,
+]
