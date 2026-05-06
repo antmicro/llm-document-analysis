@@ -695,6 +695,7 @@ class Database(Configurable):
         chat_id: str,
         before: int = 3,
         after: int = 3,
+        keywords: dict[str, list[str]] = {},
     ) -> tuple[Iterable[SourcedParagraph], Sequence[float], Sequence[int]]:
         """
         Looks up relevant paragraphs for the given text.
@@ -712,6 +713,8 @@ class Database(Configurable):
             Number of sentences before the selected one to fetch
         after : int
             Number of sentences after the selected one to fetch
+        keywords: dict[str, list[str]]
+            Keywords to use for filtering
 
         Returns
         -------
@@ -726,6 +729,7 @@ class Database(Configurable):
             chat_id=chat_id,
             before=before,
             after=after,
+            keywords=keywords,
         )
 
     def graph_query(self, text: str) -> str:

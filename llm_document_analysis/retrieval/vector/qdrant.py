@@ -150,7 +150,9 @@ class QdrantVectorDB(VectorDB):
         )
 
     def query(
-        self, rs: Sequence[Request], allowed: Optional[Sequence[str]]
+        self,
+        rs: Sequence[Request],
+        allowed: Optional[Sequence[str]],
     ) -> dict[str, list[Result]]:
         from qdrant_client import models
         from qdrant_client.models import Filter, HasIdCondition
@@ -196,6 +198,7 @@ class QdrantVectorDB(VectorDB):
                     vector=query_vector,
                     limit=r.limit,
                     filter=Filter(must=[HasIdCondition(has_id=allowed)]),
+                    with_payload=True,
                 )
             )
 
@@ -208,7 +211,8 @@ class QdrantVectorDB(VectorDB):
 
         for request, response in zip(rs, responses):
             out[request.name] = [
-                Result(uuid=r.id, score=r.score) for r in response
+                Result(uuid=r.id, score=r.score, payload=r.payload)
+                for r in response
             ]
 
         return out

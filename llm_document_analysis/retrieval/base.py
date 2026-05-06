@@ -67,6 +67,7 @@ class Retriever(Configurable, ABC):
         chat_id: ChatId,
         before: int = 3,
         after: int = 3,
+        keywords: dict[str, list[str]] = {},
     ) -> tuple[Iterable[SourcedParagraph], Sequence[float], Sequence[int]]:
         """
         Looks up relevant paragraphs for the given text.
@@ -86,6 +87,8 @@ class Retriever(Configurable, ABC):
             Number of sentences before the selected one to fetch
         after : int
             Number of sentences after the selected one to fetch
+        keywords: dict[str, list[str]]
+            Keywords to use for filtering
 
         Returns
         -------

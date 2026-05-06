@@ -45,6 +45,7 @@ class Result(Entry):
     """
 
     score: float
+    payload: dict[str, list[str]]
 
 
 @dataclasses.dataclass
