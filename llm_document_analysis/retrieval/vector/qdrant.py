@@ -142,6 +142,13 @@ class QdrantVectorDB(VectorDB):
             points_selector=models.PointIdsList(points=ids),
         )
 
+    def add_payload(self, uuids: Iterable[str], payload: dict[str, list[str]]):
+        self.client.overwrite_payload(
+            collection_name=self.collection,
+            payload=payload,
+            points=uuids,
+        )
+
     def query(
         self, rs: Sequence[Request], allowed: Optional[Sequence[str]]
     ) -> dict[str, list[Result]]:

@@ -269,6 +269,24 @@ class Database(Configurable):
         """
         self.storage.add_component(name=name, doc_id=doc_id)
 
+    def add_payload(self, doc_id: DocId, payload: dict[str, list[str]]):
+        """
+        Adds payload to all points in the vector database
+        from the given document.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        payload: dict[str, list[str]]
+            Additional information about document
+        """
+        document_entry = self.storage.get_document_entry(doc_id=doc_id)
+        uuids = self.storage.get_document_sentence_uuids_by_hash(
+            hash=document_entry.hash
+        )
+        self.retriever.add_payload(uuids, payload)
+
     def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
         """
         Retrieves document entry.

@@ -106,6 +106,9 @@ class SimpleRetriever(Retriever):
 
         self.conn.add(new_entries)
 
+    def add_payload(self, uuids: Iterable[str], payload: dict[str, list[str]]):
+        self.conn.add_payload(uuids, payload)
+
     def query(
         self,
         storage: Storage,
