@@ -7,6 +7,7 @@
 Module for testing models on PDF documents.
 """
 
+import asyncio
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -90,29 +91,37 @@ def run_inference(
 
     questions, answers = load_dataset(dataset)
     db = Database(**config.get(Database), config=config)
+    if db.lightrag:
+        asyncio.run(db.initialize_lightrag())
+
     model = init_model_from_config(llm_model_name.value, config)
     model.prepare_model()
 
     test_cases = []
     for question, answer in zip(questions, answers):
-        paragraphs, _, _ = db.query(question, 5, LOCAL_ID)
-        context = [p.format() for p in paragraphs]
+        context = []
+        keywords = model.extract_keywords(question)
+        if db.lightrag:
+            prompt, _ = db.graph_query(question, keywords)
+        else:
+            paragraphs, _, _ = db.query(
+                question, 5, LOCAL_ID, keywords=keywords
+            )
+            context = [p.format() for p in paragraphs]
+            prompt = question
 
         response, _, _ = model.generate(
-            [question],
+            prompt,
             context=context,
             history=None,
+            raw=db.lightrag,
         )
-        if type(response[0]) is tuple:
-            _, response = response[0]
-        else:
-            response = response[0]
 
         test_case = {
             "input": question,
             "actual_output": response,
             "expected_output": answer,
-            "retrieval_context": context,
+            "retrieval_context": context if context else prompt,
         }
         test_cases.append(test_case)
 
