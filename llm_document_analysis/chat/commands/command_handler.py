@@ -588,8 +588,8 @@ class CommandHandler:
         for p in paragraphs:
             sentences = "\n".join(p.sentences)
             sentences = self.remove_myst_directives(sentences)
-            q_score = round(p.query_score * 100, 2)
-            r_score = round(p.response_score * 100, 2)
+            q_score = p.query_score * 100
+            r_score = p.response_score * 100
 
             if self.web_ui:
                 title = (
@@ -601,8 +601,8 @@ class CommandHandler:
 
             formatted = (
                 " > ".join(p.headings)
-                + f" (query relation: {q_score}%) "
-                + f" (response relation: {r_score}%) "
+                + f" (query relation: {q_score:.2f}%) "
+                + f" (response relation: {r_score:.2f}%) "
                 + f"\n\n{sentences}"
             )
             formatted_paragraphs.append(title + formatted)

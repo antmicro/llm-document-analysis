@@ -293,15 +293,15 @@ class TestCommandHandler:
         self.mock_history.last.return_value = samples[0]
         paragraphs = samples[0].paragraphs
         sentences = "\n".join(paragraphs[0].sentences)
-        q_score = round(paragraphs[0].query_score * 100, 2)
-        r_score = round(paragraphs[0].response_score * 100, 2)
+        q_score = paragraphs[0].query_score * 100
+        r_score = paragraphs[0].response_score * 100
 
         expected_result = (
             f"---\n### <a onclick=\"requestFile('{paragraphs[0].source}');\">"
             + f"{paragraphs[0].filename}</a> "
             + " > ".join(paragraphs[0].headings)
-            + f" (query relation: {q_score}%) "
-            + f" (response relation: {r_score}%) "
+            + f" (query relation: {q_score:.2f}%) "
+            + f" (response relation: {r_score:.2f}%) "
             + f"\n\n{sentences}"
         )
 

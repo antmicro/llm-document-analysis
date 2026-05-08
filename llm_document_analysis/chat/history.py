@@ -112,13 +112,13 @@ class HistoryEntry:
             text.append(f"\n {i + 1}. ")
             text.append(par.source.replace("[", "\\["), style="purple")
             if isinstance(par, RankedParagraph):
-                q_score = round(par.query_score * 100, 2)
-                r_score = round(par.response_score * 100, 2)
+                q_score = par.query_score * 100
+                r_score = par.response_score * 100
                 text.append(
-                    f"* **query relation: {q_score}%** \n", style="green"
+                    f"* **query relation: {q_score:.2f}%** \n", style="green"
                 )
                 text.append(
-                    f"* **response relation: {r_score}%**", style="blue"
+                    f"* **response relation: {r_score:.2f}%**", style="blue"
                 )
             text.append(" ")
             text.append(" > ".join(par.headings).replace("[", "\\["))
