@@ -17,6 +17,7 @@ from llm_document_analysis.extract.formats import (
 )
 from llm_document_analysis.retrieval.base import Retriever
 from llm_document_analysis.retrieval.encoders.bgem3 import BGEM3Encoder
+from llm_document_analysis.retrieval.filter import filter
 from llm_document_analysis.retrieval.rerankers.crossencoder import (
     CrossEncoderReranker,
 )
@@ -109,37 +110,6 @@ class SimpleRetriever(Retriever):
     def add_payload(self, uuids: Iterable[str], payload: dict[str, list[str]]):
         self.conn.add_payload(uuids, payload)
 
-    def filter(self, results, keywords):
-        from rapidfuzz import fuzz
-
-        def match(keyword, threshold=80):
-            for x in keywords[keyword]:
-                for y in result.payload[keyword]:
-                    score = fuzz.partial_ratio(x.lower(), y.lower())
-                    if score >= threshold:
-                        return True
-            return False
-
-        results = results["dense"] + results["sparse"]
-
-        if not keywords or not isinstance(keywords, dict):
-            return results
-        if "device_name" not in keywords or "manufacturer" not in keywords:
-            return results
-        if not keywords["device_name"] and not keywords["manufacturer"]:
-            return results
-
-        filtered = []
-        for result in results:
-            if not result.payload:
-                continue
-            if match("device_name") or match("manufacturer"):
-                filtered.append(result)
-
-        if not filtered:
-            return results
-        return filtered
-
     def query(
         self,
         storage: Storage,
@@ -161,7 +131,7 @@ class SimpleRetriever(Retriever):
 
         allowed = storage.get_chat_context(chat_id=chat_id)
         results = self.conn.query(requests, allowed)
-        results = self.filter(results, keywords)
+        results = filter(results["dense"] + results["sparse"], keywords)
         uuids = set([res.uuid for res in results])
 
         # Retrieve paragraphs using the specified method

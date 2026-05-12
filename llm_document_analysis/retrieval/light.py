@@ -7,6 +7,7 @@
 Module containing a LightRAG wrapper.
 """
 
+import json
 import os
 from itertools import chain
 from pathlib import Path
@@ -31,6 +32,7 @@ from llm_document_analysis.extract.formats import Document
 from llm_document_analysis.utils.lightrag_examples import (
     entity_extraction_examples,
 )
+from llm_document_analysis.retrieval.filter import filter
 from llm_document_analysis.utils.lightrag_hf import hf_model_complete
 from llm_document_analysis.utils.logger import Logger
 
@@ -240,7 +242,7 @@ class LightRAGRetriever(Configurable):
         loop = always_get_an_event_loop()
         loop.run_until_complete(self.rag.metadata.upsert({doc_name: payload}))
 
-    def query(self, question: str) -> str:
+    def query(self, question: str, keywords: dict[str, list[str]] = {}) -> str:
         """
         Performs a query.
 
@@ -248,6 +250,38 @@ class LightRAGRetriever(Configurable):
         ----------
         question : str
             Query text
+        keywords : dict[str, list[str]]
+            Keywords to use for filtering
+
+        Returns
+        -------
+        str
+            Prompt to pass to the model
+        """
+        loop = always_get_an_event_loop()
+        return loop.run_until_complete(self.aquery(question, keywords))
+
+    async def get_metadata(self, results: list[Any]):
+        for entry in results:
+            filename = entry["file_path"].split("/")[-1]
+            metadata = await self.rag.metadata.get_by_id(filename)
+            entry["payload"] = metadata
+            if metadata:
+                entry["device"] = metadata["device_name"]
+        return results
+
+    async def aquery(
+        self, question: str, keywords: dict[str, list[str]] = {}
+    ) -> str:
+        """
+        Performs a query.
+
+        Parameters
+        ----------
+        question : str
+            Query text
+        keywords : dict[str, list[str]]
+            Keywords to use for filtering
 
         Returns
         -------
@@ -256,11 +290,41 @@ class LightRAGRetriever(Configurable):
         """
         param = QueryParam(
             mode=self.mode,
-            only_need_context=False,
-            only_need_prompt=True,
+            only_need_context=True,
+            only_need_prompt=False,
         )
-        result = self.rag.query(question, param=param)
-        if result == PROMPTS["fail_response"]:
-            return question
-        else:
-            return result
+        result = await self.rag.aquery_data(question, param=param)
+
+        entities = filter(
+            await self.get_metadata(result["data"]["entities"]), keywords
+        )
+        relationships = filter(
+            await self.get_metadata(result["data"]["relationships"]), keywords
+        )
+        chunks = filter(
+            await self.get_metadata(result["data"]["chunks"]), keywords
+        )
+
+        entities_str = "\n".join(
+            json.dumps(entity, ensure_ascii=False) for entity in entities
+        )
+        relations_str = "\n".join(
+            json.dumps(relation, ensure_ascii=False)
+            for relation in relationships
+        )
+        text_units_str = "\n".join(
+            json.dumps(text_unit, ensure_ascii=False) for text_unit in chunks
+        )
+
+        context = PROMPTS["kg_query_context"].format(
+            entities_str=entities_str,
+            relations_str=relations_str,
+            text_chunks_str=text_units_str,
+            reference_list_str=[],
+        )
+        sys_prompt = PROMPTS["rag_response"].format(
+            response_type="Multiple Paragraphs",
+            user_prompt="n/a",
+            context_data=context,
+        )
+        return "\n\n".join([sys_prompt, "---User Query---", question])
