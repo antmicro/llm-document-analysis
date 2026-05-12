@@ -8,9 +8,11 @@ Module for testing models on PDF documents.
 """
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Annotated, Optional
 
+import json_repair
 import typer
 import yaml
 from deepeval import evaluate
@@ -28,7 +30,12 @@ from llm_document_analysis.cli import (
 )
 from llm_document_analysis.config import Config, Recommended
 from llm_document_analysis.db import Database
-from llm_document_analysis.evaluation.metrics import METRICS, Metric
+from llm_document_analysis.evaluation.metrics import (
+    DEEPEVAL_METRICS,
+    ComparisonMetric,
+    DeepevalMetric,
+    comparison_prompt,
+)
 from llm_document_analysis.utils.global_types import ModelNames
 
 
@@ -133,7 +140,7 @@ def run_inference(
 def deepeval(
     judge_model_name: str = "",
     test_file: Path = Path("test.yml"),
-    metric: Metric = Metric.answer_relevancy,
+    metric: DeepevalMetric = DeepevalMetric.answer_relevancy,
     ollama_port: Optional[str] = "11434",
     result_file: Path = Path("result.json"),
 ):
@@ -146,7 +153,7 @@ def deepeval(
         Name of the model used for evaluation
     test_file : Path
         Path to the file with test cases
-    metric : Metric
+    metric : DeepevalMetric
         Metric used to evaluate responses
     ollama_port : Optional[str]
         Port running the ollama server
@@ -181,10 +188,93 @@ def deepeval(
 
     results = evaluate(
         test_cases=llm_test_cases,
-        metrics=[METRICS[metric](model=judge)],
+        metrics=[DEEPEVAL_METRICS[metric](model=judge)],
     )
     with open(result_file, "w", encoding="utf-8") as f:
         f.write(results.model_dump_json(indent=4))
+
+
+@CLICommand([])
+def comparison(
+    judge_model_name: Annotated[
+        ModelNames, Recommended(ModelNames.MISTRAL)
+    ] = None,
+    test_files: list[Path] = [],
+    metric: ComparisonMetric = ComparisonMetric.correctness,
+    result_file: Path = Path("result.json"),
+    config: Annotated[
+        Config, config_option_skip_non_existing
+    ] = "llm-analysis.toml",
+):
+    """
+    Evaluates multiple responses to each query and chooses the winner.
+
+    Parameters
+    ----------
+    judge_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+        Name of the model used for evaluation
+    test_files : list[Path]
+        Paths to the files with test cases
+    metric : ComparisonMetric
+        Metric used to evaluate responses
+    result_file : Path
+        Path to the file where results will be saved
+    config : Annotated[Config, config_option_skip_non_existing]
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when required option was not specified
+    ValueError
+        Raised when trying to compare responses to different answers
+    """
+    if not judge_model_name:
+        raise typer.BadParameter("--judge-model-name is required")
+    if not test_files or len(test_files) != 2:
+        raise typer.BadParameter("two --test-files arguments are required")
+
+    judge = init_model_from_config(judge_model_name.value, config)
+    judge.prepare_model()
+
+    data = []
+    models = []
+    for test_file in test_files:
+        with open(test_file, "rt", encoding="utf-8") as f:
+            test_cases = yaml.safe_load(f)
+        data.append(test_cases)
+        models.append(test_file.stem)
+
+    results = []
+    for case1, case2 in zip(data[0], data[1]):
+        if case1["input"] != case2["input"]:
+            raise ValueError("input must be the same for test cases")
+        if case1["expected_output"] != case2["expected_output"]:
+            raise ValueError("expected answer must be the same for test cases")
+
+        query = comparison_prompt.format(
+            metric=metric,
+            question=case1["input"],
+            expected_response=case1["expected_output"],
+            answer1=case1["actual_output"],
+            answer2=case2["actual_output"],
+        )
+
+        response, _, _ = judge.generate(
+            query,
+            context=[],
+            history=None,
+            raw=True,
+        )
+        results.append(json_repair.loads(response))
+
+    result = {
+        "models": models,
+        "results": results,
+    }
+
+    with open(result_file, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=4)
 
 
 @CLICommand([])
