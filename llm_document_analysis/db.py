@@ -287,6 +287,19 @@ class Database(Configurable):
         )
         self.retriever.add_payload(uuids, payload)
 
+    def add_metadata(self, doc_name: str, payload: dict[str, list[str]]):
+        """
+        Adds document metadata. Only used in LightRAG flow.
+
+        Parameters
+        ----------
+        doc_name : str
+            Name of the document file.
+        payload: dict[str, list[str]]
+            Additional information about document
+        """
+        self.rag.add_metadata(doc_name, payload)
+
     def get_document_entry(self, doc_id: DocId) -> DocumentEntry:
         """
         Retrieves document entry.

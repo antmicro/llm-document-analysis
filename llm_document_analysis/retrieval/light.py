@@ -18,7 +18,12 @@ from lightrag import LightRAG, QueryParam
 from lightrag.kg.shared_storage import initialize_pipeline_status
 from lightrag.llm.hf import hf_embed
 from lightrag.prompt import PROMPTS
-from lightrag.utils import EmbeddingFunc, Tokenizer, setup_logger
+from lightrag.utils import (
+    EmbeddingFunc,
+    Tokenizer,
+    always_get_an_event_loop,
+    setup_logger,
+)
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Configurable
@@ -200,6 +205,13 @@ class LightRAGRetriever(Configurable):
         await self.rag.initialize_storages()
         await initialize_pipeline_status()
 
+        self.rag.metadata = self.rag.key_string_value_json_storage_cls(
+            namespace="metadata",
+            workspace="",
+            embedding_func=None,
+        )
+        await self.rag.metadata.initialize()
+
     def insert_file(self, doc: Document):
         """
         Indexes file and adds to graph storage.
@@ -213,6 +225,20 @@ class LightRAGRetriever(Configurable):
             list(chain(*[[s for s in par.sentences] for par in doc.entries]))
         )
         self.rag.insert(formatted, file_paths=doc.path)
+
+    def add_metadata(self, doc_name: str, payload: dict[str, list[str]]):
+        """
+        Adds document metadata.
+
+        Parameters
+        ----------
+        doc_name : str
+            Name of the document file.
+        payload : dict[str, list[str]]
+            Additional information about document
+        """
+        loop = always_get_an_event_loop()
+        loop.run_until_complete(self.rag.metadata.upsert({doc_name: payload}))
 
     def query(self, question: str) -> str:
         """
