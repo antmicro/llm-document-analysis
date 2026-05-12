@@ -745,7 +745,9 @@ class Database(Configurable):
             keywords=keywords,
         )
 
-    def graph_query(self, text: str) -> str:
+    def graph_query(
+        self, text: str, keywords: dict[str, list[str]] = {}
+    ) -> str:
         """
         Creates prompt for the model based on context
         extracted from the graph database.
@@ -754,13 +756,15 @@ class Database(Configurable):
         ----------
         text : str
             Query text
+        keywords: dict[str, list[str]]
+            Keywords to use for filtering
 
         Returns
         -------
         str
             Prompt to pass to the model
         """
-        return self.rag.query(text)
+        return self.rag.query(text, keywords)
 
     def _hash_document(self, content: bytes) -> str:
         """
