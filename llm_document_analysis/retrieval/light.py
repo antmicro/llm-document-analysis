@@ -28,12 +28,13 @@ from lightrag.utils import (
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Configurable
-from llm_document_analysis.extract.formats import Document
-from llm_document_analysis.utils.lightrag_examples import (
-    entity_extraction_examples,
-)
+from llm_document_analysis.extract.formats import Document, SourcedParagraph
 from llm_document_analysis.retrieval.filter import filter
 from llm_document_analysis.utils.lightrag_hf import hf_model_complete
+from llm_document_analysis.utils.lightrag_prompts import (
+    context_prompt,
+    entity_extraction_examples,
+)
 from llm_document_analysis.utils.logger import Logger
 
 
@@ -242,7 +243,9 @@ class LightRAGRetriever(Configurable):
         loop = always_get_an_event_loop()
         loop.run_until_complete(self.rag.metadata.upsert({doc_name: payload}))
 
-    def query(self, question: str, keywords: dict[str, list[str]] = {}) -> str:
+    def query(
+        self, question: str, keywords: dict[str, list[str]] = {}
+    ) -> tuple[str, list[SourcedParagraph]]:
         """
         Performs a query.
 
@@ -255,8 +258,8 @@ class LightRAGRetriever(Configurable):
 
         Returns
         -------
-        str
-            Prompt to pass to the model
+        tuple[str, list[SourcedParagraph]]
+            Prompt to pass to the model and a list of paragraphs
         """
         loop = always_get_an_event_loop()
         return loop.run_until_complete(self.aquery(question, keywords))
@@ -270,9 +273,63 @@ class LightRAGRetriever(Configurable):
                 entry["device"] = metadata["device_name"]
         return results
 
+    def format_context(self, entities, relationships, chunks, references):
+        entities = [
+            {
+                key: entry.get(key, "")
+                for key in [
+                    "device",
+                    "entity_name",
+                    "entity_type",
+                    "description",
+                ]
+            }
+            for entry in entities
+        ]
+        relationships = [
+            {
+                key: entry.get(key, "")
+                for key in ["device", "src_id", "tgt_id", "description"]
+            }
+            for entry in relationships
+        ]
+
+        entities_str = "\n".join(
+            json.dumps(entity, ensure_ascii=False) for entity in entities
+        )
+        relationships_str = "\n".join(
+            json.dumps(relation, ensure_ascii=False)
+            for relation in relationships
+        )
+
+        prepared_chunks = [
+            f"{chunk.get('device', [])} "
+            f"reference_id: {chunk['reference_id']}\n"
+            f"{chunk['content']}"
+            for chunk in chunks
+        ]
+        text_units_str = "\n\n".join(prepared_chunks)
+        reference_list_str = "\n".join(
+            f"[{ref['reference_id']}] {ref['file_path']}"
+            for ref in references
+            if ref["reference_id"]
+        )
+
+        context = PROMPTS["kg_query_context"].format(
+            entities_str=entities_str,
+            relations_str=relationships_str,
+            text_chunks_str=text_units_str,
+            reference_list_str=reference_list_str,
+        )
+        return context_prompt.format(
+            response_type="Multiple Paragraphs",
+            user_prompt="n/a",
+            context_data=context,
+        )
+
     async def aquery(
         self, question: str, keywords: dict[str, list[str]] = {}
-    ) -> str:
+    ) -> tuple[str, list[SourcedParagraph]]:
         """
         Performs a query.
 
@@ -285,8 +342,8 @@ class LightRAGRetriever(Configurable):
 
         Returns
         -------
-        str
-            Prompt to pass to the model
+        tuple[str, list[SourcedParagraph]]
+            Prompt to pass to the model and a list of paragraphs
         """
         param = QueryParam(
             mode=self.mode,
@@ -305,26 +362,31 @@ class LightRAGRetriever(Configurable):
             await self.get_metadata(result["data"]["chunks"]), keywords
         )
 
-        entities_str = "\n".join(
-            json.dumps(entity, ensure_ascii=False) for entity in entities
+        references = result["data"]["references"]
+        files = set(
+            [entry["file_path"] for entry in entities + relationships + chunks]
         )
-        relations_str = "\n".join(
-            json.dumps(relation, ensure_ascii=False)
-            for relation in relationships
-        )
-        text_units_str = "\n".join(
-            json.dumps(text_unit, ensure_ascii=False) for text_unit in chunks
-        )
+        references = [ref for ref in references if ref["file_path"] in files]
 
-        context = PROMPTS["kg_query_context"].format(
-            entities_str=entities_str,
-            relations_str=relations_str,
-            text_chunks_str=text_units_str,
-            reference_list_str=[],
+        paragraphs = []
+        for chunk in chunks:
+            path = ""
+            for ref in references:
+                if ref["reference_id"] == chunk["reference_id"]:
+                    path = ref["file_path"]
+
+            paragraphs.append(
+                SourcedParagraph(
+                    headings=[chunk["content"].split("\n")[0]],
+                    sentences=[chunk["content"]],
+                    source=path,
+                    filename=Path(path).name,
+                )
+            )
+
+        sys_prompt = self.format_context(
+            entities, relationships, chunks, references
         )
-        sys_prompt = PROMPTS["rag_response"].format(
-            response_type="Multiple Paragraphs",
-            user_prompt="n/a",
-            context_data=context,
-        )
-        return "\n\n".join([sys_prompt, "---User Query---", question])
+        prompt = "\n\n".join([sys_prompt, "---User Query---", question])
+
+        return prompt, paragraphs
