@@ -108,6 +108,51 @@ class SourcedParagraph(Paragraph):
 
 
 @dataclasses.dataclass
+class RankedParagraph(SourcedParagraph):
+    """
+    Paragraph with relevance scores
+    calculated with respect to the query and to the response.
+    """
+
+    query_score: float
+    response_score: float
+
+    @classmethod
+    def from_sourced(
+        cls,
+        paragraph: SourcedParagraph,
+        query_score: float,
+        response_score: float,
+    ) -> "RankedParagraph":
+        return cls(
+            source=paragraph.source,
+            filename=paragraph.filename,
+            headings=paragraph.headings,
+            sentences=paragraph.sentences,
+            query_score=query_score,
+            response_score=response_score,
+        )
+
+    def to_dict(self):
+        return {
+            "headings": self.headings,
+            "sentences": self.sentences,
+            "source": self.source,
+            "filename": self.filename,
+            "query_score": float(self.query_score),
+            "response_score": float(self.response_score),
+        }
+
+    def format_q_score(self):
+        score = self.query_score * 100
+        return f"query relation: {score:.2f}%"
+
+    def format_r_score(self):
+        score = self.response_score * 100
+        return f"response relation: {score:.2f}%"
+
+
+@dataclasses.dataclass
 class ParserResult:
     """
     Raw paragraph extracted by a parser.

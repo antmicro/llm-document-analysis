@@ -300,8 +300,8 @@ class TestCommandHandler:
             f"---\n### <a onclick=\"requestFile('{paragraphs[0].source}');\">"
             + f"{paragraphs[0].filename}</a> "
             + " > ".join(paragraphs[0].headings)
-            + f" (query relation: {q_score:.2f}%) "
-            + f" (response relation: {r_score:.2f}%) "
+            + f" (query relation: {q_score:.2f}%)"
+            + f" (response relation: {r_score:.2f}%)"
             + f"\n\n{sentences}"
         )
 

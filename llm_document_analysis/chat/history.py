@@ -12,41 +12,10 @@ from typing import Iterator, List, Optional, Union
 
 from rich.text import Text
 
-from llm_document_analysis.extract.formats import SourcedParagraph
-
-
-@dataclass
-class RankedParagraph(SourcedParagraph):
-    """Paragraph with calculated with respect to the query and to response."""
-
-    query_score: float
-    response_score: float
-
-    @classmethod
-    def from_sourced(
-        cls,
-        paragraph: SourcedParagraph,
-        query_score: float,
-        response_score: float,
-    ) -> "RankedParagraph":
-        return cls(
-            source=paragraph.source,
-            filename=paragraph.filename,
-            headings=paragraph.headings,
-            sentences=paragraph.sentences,
-            query_score=query_score,
-            response_score=response_score,
-        )
-
-    def to_dict(self):
-        return {
-            "headings": self.headings,
-            "sentences": self.sentences,
-            "source": self.source,
-            "filename": self.filename,
-            "query_score": float(self.query_score),
-            "response_score": float(self.response_score),
-        }
+from llm_document_analysis.extract.formats import (
+    RankedParagraph,
+    SourcedParagraph,
+)
 
 
 @dataclass
@@ -111,18 +80,16 @@ class HistoryEntry:
         for i, par in enumerate(self.paragraphs):
             text.append(f"\n {i + 1}. ")
             text.append(par.source.replace("[", "\\["), style="purple")
-            if isinstance(par, RankedParagraph):
-                q_score = par.query_score * 100
-                r_score = par.response_score * 100
-                text.append(
-                    f"* **query relation: {q_score:.2f}%** \n", style="green"
-                )
-                text.append(
-                    f"* **response relation: {r_score:.2f}%**", style="blue"
-                )
-            text.append(" ")
+            text.append(" > ")
             text.append(" > ".join(par.headings).replace("[", "\\["))
-        text.append("\n\n---")
+            if isinstance(par, RankedParagraph):
+                text.append(
+                    f"\n * **{par.format_q_score()}** \n", style="green"
+                )
+                text.append(
+                    f"\n * **{par.format_r_score()}** \n", style="blue"
+                )
+        text.append("\n---")
 
         return text
 

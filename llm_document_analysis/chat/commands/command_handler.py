@@ -40,7 +40,10 @@ from llm_document_analysis.chat.commands.templates import (
     STATS_TEMPLATE,
 )
 from llm_document_analysis.chat.commands.utils import Indices, indices_option
-from llm_document_analysis.extract.formats import ParserException
+from llm_document_analysis.extract.formats import (
+    ParserException,
+    RankedParagraph,
+)
 from llm_document_analysis.extract.scraping import (
     expand_patterns,
 )
@@ -588,8 +591,6 @@ class CommandHandler:
         for p in paragraphs:
             sentences = "\n".join(p.sentences)
             sentences = self.remove_myst_directives(sentences)
-            q_score = p.query_score * 100
-            r_score = p.response_score * 100
 
             if self.web_ui:
                 title = (
@@ -599,12 +600,10 @@ class CommandHandler:
             else:
                 title = f"---\n### {p.filename} > "
 
-            formatted = (
-                " > ".join(p.headings)
-                + f" (query relation: {q_score:.2f}%) "
-                + f" (response relation: {r_score:.2f}%) "
-                + f"\n\n{sentences}"
-            )
+            formatted = " > ".join(p.headings)
+            if isinstance(p, RankedParagraph):
+                formatted += f" ({p.format_q_score()}) ({p.format_r_score()})"
+            formatted += f"\n\n{sentences}"
             formatted_paragraphs.append(title + formatted)
 
         return "\n\n".join(formatted_paragraphs)
