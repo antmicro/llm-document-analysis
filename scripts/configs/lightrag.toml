@@ -5,7 +5,7 @@ https = false
 server_resources = "./server_resources"
 
 [database]
-location = "db"
+location = "test-db/db"
 lightrag = true
 
 [logger]
@@ -25,6 +25,10 @@ n_gpu_layers = -1
 model_path = ["unsloth/Qwen2.5-VL-7B-Instruct-GGUF", "Qwen2.5-VL-7B-Instruct-BF16.gguf", "mmproj-BF16.gguf"]
 n_gpu_layers = -1
 
+[llm.llamacpp.gemma]
+model_path = ["ggml-org/gemma-4-26B-A4B-it-GGUF", "gemma-4-26B-A4B-it-Q8_0.gguf", "mmproj-gemma-4-26B-A4B-it-Q8_0.gguf"]
+n_gpu_layers = -1
+
 [llm.debug]
 model_path = "/dev/null"
 
@@ -33,7 +37,7 @@ llm_model_name = "Qwen/Qwen3-4B-Instruct-2507"
 tokenizer = "sentence-transformers/all-MiniLM-L6-v2"
 embedding_model = "BAAI/bge-large-en-v1.5"
 embedding_dim = 1024
-workspace = "db/lightrag"
+workspace = "test-db/lightrag"
 mode = "hybrid"
 
 [parsers.pdf]
