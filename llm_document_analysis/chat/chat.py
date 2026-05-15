@@ -217,7 +217,7 @@ class Chat:
 
         if db.lightrag:
             keywords = self.chat_model.extract_keywords(prompt)
-            context_prompt = db.graph_query(prompt, keywords)
+            context_prompt, paragraphs = db.graph_query(prompt, keywords)
             if context_prompt:
                 prompt = context_prompt
         elif not raw:
@@ -269,7 +269,7 @@ class Chat:
         llm_processing_time = time.time() - inference_time
 
         if db.lightrag or raw:
-            ranked_paragraphs = []
+            ranked_paragraphs = paragraphs
         else:
             response_scores = db.retriever.score_response(
                 paragraphs, response_text

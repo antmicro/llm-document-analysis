@@ -747,7 +747,7 @@ class Database(Configurable):
 
     def graph_query(
         self, text: str, keywords: dict[str, list[str]] = {}
-    ) -> str:
+    ) -> tuple[str, list[SourcedParagraph]]:
         """
         Creates prompt for the model based on context
         extracted from the graph database.
@@ -761,8 +761,8 @@ class Database(Configurable):
 
         Returns
         -------
-        str
-            Prompt to pass to the model
+        tuple[str, list[SourcedParagraph]]
+            Prompt to pass to the model and a list of paragraphs
         """
         return self.rag.query(text, keywords)
 
