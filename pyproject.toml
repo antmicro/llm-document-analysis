@@ -62,7 +62,7 @@ test = [
     "pytest-timeout",
     "requests~=2.32.3",
     "psutil>=5.9.5",
-    "tuttest @ https://github.com/antmicro/tuttest/archive/refs/tags/0.1.1.zip",
+    "tuttest @ https://github.com/antmicro/tuttest/archive/refs/tags/v0.2-beta.zip",
     "rouge-score~=0.1.2",
     "servis[bokeh,matplotlib] @ git+https://github.com/antmicro/servis.git",
     "py-spy",
