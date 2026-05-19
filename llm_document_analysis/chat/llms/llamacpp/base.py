@@ -126,7 +126,7 @@ class LlamaCppModel(ChatModel):
             return response
         response = response["choices"][0]["message"]["content"]
         if self.separator and (self.separator in response):
-            response = response.split(self.separator)[-1]
+            response = response.split(self.separator)[-1].lstrip("\n")
         return response
 
     @classmethod
