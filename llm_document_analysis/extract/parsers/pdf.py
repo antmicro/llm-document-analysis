@@ -73,6 +73,14 @@ class PDFParser(Parser, source_type="pdf", extensions=[Extension(text="pdf")]):
     def _scrap(self, content: Any) -> Iterator[ParserResult]:
         text = self.pdf_converter.convert(content)
         markdown = text.document.export_to_markdown()
+
+        if not self.chunk_size:
+            yield ParserResult(
+                headings=[],
+                raw=markdown,
+            )
+            return
+
         splits = self.markdown_splitter.split_text(markdown)
 
         token_count = 0
