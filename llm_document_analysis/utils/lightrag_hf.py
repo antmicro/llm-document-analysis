@@ -120,7 +120,7 @@ async def hf_model_if_cache(
     )
     inputs = {k: v.to(hf_model.device) for k, v in input_ids.items()}
     output = hf_model.generate(
-        **input_ids,
+        **inputs,
         max_new_tokens=512,
         num_return_sequences=1,
         early_stopping=True,
