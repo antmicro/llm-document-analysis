@@ -16,6 +16,7 @@ from typing import Any, Callable
 import lightrag
 from langchain_text_splitters import MarkdownHeaderTextSplitter
 from lightrag import LightRAG, QueryParam
+from lightrag.base import DocStatus
 from lightrag.kg.shared_storage import initialize_pipeline_status
 from lightrag.llm.hf import hf_embed
 from lightrag.prompt import PROMPTS
@@ -228,6 +229,38 @@ class LightRAGRetriever(Configurable):
             list(chain(*[[s for s in par.sentences] for par in doc.entries]))
         )
         self.rag.insert(formatted, file_paths=doc.path)
+
+    def remove_file(self, doc_path: str):
+        """
+        Removes document entries from graph storage.
+
+        Parameters
+        ----------
+        doc_path : str
+            Document path
+        """
+        doc_id = None
+        files = self.list_files()
+        for id, metadata in files.items():
+            if metadata.file_path == doc_path:
+                doc_id = id
+
+        loop = always_get_an_event_loop()
+        loop.run_until_complete(self.rag.adelete_by_doc_id(doc_id))
+
+    def list_files(self) -> dict[str, Any]:
+        """
+        Lists documents in the LightRAG knowledge base.
+
+        Returns
+        -------
+        dict[str, Any]
+            Document IDs and additional information
+        """
+        loop = always_get_an_event_loop()
+        return loop.run_until_complete(
+            self.rag.get_docs_by_status(DocStatus.PROCESSED)
+        )
 
     def add_metadata(self, doc_name: str, payload: dict[str, list[str]]):
         """

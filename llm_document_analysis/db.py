@@ -190,14 +190,19 @@ class Database(Configurable):
         doc_id : DocId
             Document ID
         """
-        hash = self.storage.get_document_entry(doc_id=doc_id).hash
-        uuids = self.storage.get_document_sentence_uuids_by_hash(hash=hash)
+        entry = self.storage.get_document_entry(doc_id=doc_id)
+        uuids = self.storage.get_document_sentence_uuids_by_hash(
+            hash=entry.hash
+        )
         self.storage.remove_document(doc_id=doc_id)
-        exists_hash = self.storage.contains_document_hash(hash=hash)
+        exists_hash = self.storage.contains_document_hash(hash=entry.hash)
 
         if not exists_hash:
-            self.retriever.remove_embeddings(uuids)
-            self.storage.remove_document_paragraphs(hash=hash)
+            if self.lightrag:
+                self.rag.remove_file(entry.path)
+            else:
+                self.retriever.remove_embeddings(uuids)
+            self.storage.remove_document_paragraphs(hash=entry.hash)
 
     def refresh(
         self,
