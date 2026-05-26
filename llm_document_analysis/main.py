@@ -245,6 +245,8 @@ def refresh(
 
     Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
     db = Database(**config.get(Database), config=config)
+    if db.lightrag:
+        asyncio.run(db.initialize_lightrag())
 
     fetched_entries = {
         entry.path: entry for entry in db.get_user_document_entries(LOCAL_ID)

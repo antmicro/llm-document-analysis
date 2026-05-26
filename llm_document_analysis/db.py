@@ -146,10 +146,12 @@ class Database(Configurable):
                 hash=hash,
                 paragraphs=doc.entries,
             )
-            uuids = self.storage.get_document_sentence_uuids_by_hash(hash=hash)
             if self.lightrag:
                 self.rag.insert_file(doc)
             else:
+                uuids = self.storage.get_document_sentence_uuids_by_hash(
+                    hash=hash
+                )
                 self.retriever.add_embeddings(doc, uuids)
         else:
             if query.source_type == SourceTypes.AUTO:
@@ -232,21 +234,27 @@ class Database(Configurable):
             exists_old = self.storage.contains_document_hash(old_hash)
 
             if not exists_old or force:
-                uuids = self.storage.get_document_sentence_uuids_by_hash(
-                    hash=old_hash
-                )
+                if self.lightrag:
+                    self.rag.remove_file(path)
+                else:
+                    uuids = self.storage.get_document_sentence_uuids_by_hash(
+                        hash=old_hash
+                    )
+                    self.retriever.remove_embeddings(uuids)
                 self.storage.remove_document_paragraphs(hash=old_hash)
-                self.retriever.remove_embeddings(uuids)
 
             if not exists_new or force:
                 doc = self._parse(Path(path), source_type)
                 self.storage.add_document_paragraphs(
                     hash=new_hash, paragraphs=doc.entries
                 )
-                uuids = self.storage.get_document_sentence_uuids_by_hash(
-                    hash=new_hash
-                )
-                self.retriever.add_embeddings(doc, uuids)
+                if self.lightrag:
+                    self.rag.insert_file(doc)
+                else:
+                    uuids = self.storage.get_document_sentence_uuids_by_hash(
+                        hash=new_hash
+                    )
+                    self.retriever.add_embeddings(doc, uuids)
 
     def share_document(self, doc_id: DocId, user_id: UserId):
         """
