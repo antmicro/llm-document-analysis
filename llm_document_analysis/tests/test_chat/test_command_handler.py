@@ -45,6 +45,7 @@ class TestCommandHandler:
         self.mock_history = Mock()
         self.mock_session.get_history.return_value = self.mock_history
         self.mock_session.get_chat_document_entries.return_value = []
+        self.mock_session.db.lightrag = False
         self.commandHandler = CommandHandler(self.mock_session, self.chat_id)
 
     @property
