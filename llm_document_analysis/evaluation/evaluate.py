@@ -283,11 +283,16 @@ def comparison(
 
 @CLICommand([])
 def visualize(
-    result_dir: Path, plot_dir: Path = Path("heatmaps/")
+    result_dir: Path,
+    plot_dir: Path = Path("heatmaps/"),
+    markdown: Optional[Path] = None,
+    latex: Optional[Path] = None,
 ):
     """
     Aggregates results from JSON files by metric and model.
     Creates a heatmap with results for each metric.
+    Optionally stores tables with results
+    in markdown or LaTeX format.
 
     Parameters
     ----------
@@ -295,6 +300,10 @@ def visualize(
         Path to the directory with evaluation results
     plot_dir : Path
         Path to the directory where heatmaps will be stored
+    markdown : Optional[Path]
+        Path to the file where markdown tables will be stored
+    latex : Optional[Path]
+        Path to the file where LaTeX tables will be stored
     """
     all_results = {}
     all_models = []
@@ -343,6 +352,9 @@ def visualize(
         all_results[metric].at[models[1], models[0]] = (win2, win1, draw)
 
     plot_dir.mkdir(exist_ok=True, parents=True)
+    markdown_str = ""
+    latex_str = ""
+
     for metric, matrix in all_results.items():
         percentage_matrix = DataFrame(
             [[50 for _ in all_models] for _ in all_models],
@@ -367,6 +379,26 @@ def visualize(
         fig.tight_layout()
         fig.savefig(Path(plot_dir / f"{metric}.png"))
         plt.close(fig)
+
+        if markdown:
+            markdown_str += (
+                metric
+                + "\n\n"
+                + percentage_matrix.to_markdown(tablefmt="grid")
+                + "\n\n"
+            )
+        if latex:
+            latex_str += (
+                percentage_matrix.to_latex(caption=metric, label=metric)
+                + "\n\n"
+            )
+
+    if markdown:
+        with open(markdown, "w", encoding="utf-8") as f:
+            f.write(markdown_str)
+    if latex:
+        with open(latex, "w", encoding="utf-8") as f:
+            f.write(latex_str)
 
 
 @CLICommand([])
