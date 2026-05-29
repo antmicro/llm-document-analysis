@@ -13,12 +13,14 @@ from pathlib import Path
 from typing import Annotated, Optional
 
 import json_repair
+import matplotlib.pyplot as plt
 import typer
 import yaml
 from deepeval import evaluate
 from deepeval.models import OllamaModel
 from deepeval.test_case import LLMTestCase
 from pandas import DataFrame
+from seaborn import heatmap
 
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
@@ -280,15 +282,19 @@ def comparison(
 
 
 @CLICommand([])
-def visualize(result_dir: Path):
+def visualize(
+    result_dir: Path, plot_dir: Path = Path("heatmaps/")
+):
     """
     Aggregates results from JSON files by metric and model.
-    Creates a table and a heatmap with a summary.
+    Creates a heatmap with results for each metric.
 
     Parameters
     ----------
     result_dir : Path
         Path to the directory with evaluation results
+    plot_dir : Path
+        Path to the directory where heatmaps will be stored
     """
     all_results = {}
     all_models = []
@@ -335,6 +341,32 @@ def visualize(result_dir: Path):
 
         all_results[metric].at[models[0], models[1]] = (win1, win2, draw)
         all_results[metric].at[models[1], models[0]] = (win2, win1, draw)
+
+    plot_dir.mkdir(exist_ok=True, parents=True)
+    for metric, matrix in all_results.items():
+        percentage_matrix = DataFrame(
+            [[50 for _ in all_models] for _ in all_models],
+            index=all_models,
+            columns=all_models,
+            dtype=int,
+        )
+        for row in all_models:
+            for column in all_models:
+                winner1, winner2, draw = matrix.loc[row, column]
+                if winner1 + winner2 + draw == 0:
+                    continue
+                percentage1 = round(winner1 / (winner1 + winner2 + draw) * 100)
+                percentage2 = round(winner2 / (winner1 + winner2 + draw) * 100)
+                percentage_matrix.loc[row, column] = percentage1
+                percentage_matrix.loc[column, row] = percentage2
+
+        fig, ax = plt.subplots(figsize=(10, 8))
+        heatmap(percentage_matrix, annot=True, cmap="coolwarm", ax=ax)
+        ax.set_title(metric)
+        ax.xaxis.tick_top()
+        fig.tight_layout()
+        fig.savefig(Path(plot_dir / f"{metric}.png"))
+        plt.close(fig)
 
 
 @CLICommand([])
