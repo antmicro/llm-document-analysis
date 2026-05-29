@@ -9,6 +9,7 @@ Module for testing models on PDF documents.
 
 import asyncio
 import json
+import subprocess
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -282,6 +283,46 @@ def comparison(
 
 
 @CLICommand([])
+def compare_all(
+    judge_model_name: str,
+    test_files: list[Path] = [],
+    result_dir: Path = Path(""),
+    config: Path = Path("scripts/configs/llm-analysis.toml"),
+):
+    """
+    Evaluates multiple responses to each query and chooses the winner.
+
+    Parameters
+    ----------
+    judge_model_name : str
+        Name of the model used for evaluation
+    test_files : list[Path]
+        Paths to the files with test cases
+    result_dir : Path
+        Path to the directory with evaluation results
+    config : Path
+        Configuration.
+    """
+    result_dir.mkdir(exist_ok=True, parents=True)
+    i = 0
+    for metric in ComparisonMetric:
+        for model1 in test_files:
+            for model2 in test_files:
+                if model1 == model2:
+                    continue
+                result_file = Path(result_dir / f"{i}.json")
+                command = (
+                    f"python3 -m llm_document_analysis.evaluation.evaluate"
+                    f" comparison --judge-model-name {judge_model_name}"
+                    f" --test-files {model1} --test-files {model2}"
+                    f" --metric {metric.name} --result-file {result_file}"
+                    f" --config {config}"
+                )
+                subprocess.run(command, shell=True)
+                i += 1
+
+
+@CLICommand([])
 def visualize(
     result_dir: Path,
     plot_dir: Path = Path("heatmaps/"),
@@ -357,7 +398,6 @@ def visualize(
 
     for metric, matrix in all_results.items():
         percentage_matrix = DataFrame(
-            [[50 for _ in all_models] for _ in all_models],
             index=all_models,
             columns=all_models,
             dtype=int,
