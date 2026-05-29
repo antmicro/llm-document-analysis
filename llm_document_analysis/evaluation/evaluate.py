@@ -18,6 +18,7 @@ import yaml
 from deepeval import evaluate
 from deepeval.models import OllamaModel
 from deepeval.test_case import LLMTestCase
+from pandas import DataFrame
 
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
@@ -271,6 +272,7 @@ def comparison(
     result = {
         "models": models,
         "results": results,
+        "metric": metric,
     }
 
     with open(result_file, "w", encoding="utf-8") as f:
@@ -278,9 +280,65 @@ def comparison(
 
 
 @CLICommand([])
-def human_eval(
-    test_file: Path = Path("test.yml"),
-):
+def visualize(result_dir: Path):
+    """
+    Aggregates results from JSON files by metric and model.
+    Creates a table and a heatmap with a summary.
+
+    Parameters
+    ----------
+    result_dir : Path
+        Path to the directory with evaluation results
+    """
+    all_results = {}
+    all_models = []
+
+    for file in result_dir.iterdir():
+        with open(file, "rt", encoding="utf-8") as f:
+            data = json.load(f)
+        if set(data) != {"models", "results", "metric"}:
+            print(f" File {file} is invalid, skipping")
+            continue
+
+        models = data["models"]
+        results = data["results"]
+        metric = data["metric"]
+
+        draw = len([r["winner"] for r in results if r["winner"] == 0])
+        win1 = len([r["winner"] for r in results if r["winner"] == 1])
+        win2 = len([r["winner"] for r in results if r["winner"] == 2])
+
+        # Add new models to each matrix
+        for model in models:
+            if model not in all_models:
+                all_models.append(model)
+                for metric, matrix in all_results.items():
+                    matrix[model] = [(0, 0, 0)] * len(matrix)
+                    matrix.loc[model] = [(0, 0, 0)] * len(matrix.columns)
+
+        # Update matrix for the current metric
+        if metric in all_results:
+            prev_win1, prev_win2, prev_draw = all_results[metric].loc[
+                models[0], models[1]
+            ]
+            win1 += prev_win1
+            win2 += prev_win2
+            draw += prev_draw
+        else:
+            matrix = DataFrame(
+                [[(0, 0, 0) for _ in all_models] for _ in all_models],
+                index=all_models,
+                columns=all_models,
+                dtype=object,
+            )
+            all_results[metric] = matrix
+
+        all_results[metric].at[models[0], models[1]] = (win1, win2, draw)
+        all_results[metric].at[models[1], models[0]] = (win2, win1, draw)
+
+
+@CLICommand([])
+def human_eval(test_file: Path = Path("test.yml")):
     """
     Convenience method for manually evaluating answer correctness.
     Prints test cases one by one and counts results.
