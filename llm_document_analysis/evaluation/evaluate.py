@@ -71,7 +71,7 @@ def run_inference(
         ModelNames, Recommended(ModelNames.MISTRAL)
     ] = None,
     dataset: Optional[str] = None,
-    test_file: Path = Path("test.yml"),
+    test_file: Path = Path("test.json"),
     config: Annotated[
         Config, config_option_skip_non_existing
     ] = "llm-analysis.toml",
@@ -114,7 +114,7 @@ def run_inference(
         context = []
         keywords = model.extract_keywords(question)
         if db.lightrag:
-            prompt, _ = db.graph_query(question, keywords)
+            prompt, paragraphs = db.graph_query(question, keywords)
         else:
             paragraphs, _, _ = db.query(
                 question, 5, LOCAL_ID, keywords=keywords
@@ -133,18 +133,20 @@ def run_inference(
             "input": question,
             "actual_output": response,
             "expected_output": answer,
-            "retrieval_context": context if context else prompt,
+            "retrieval_context": [
+                p.model_dump(mode="json") for p in paragraphs
+            ],
         }
         test_cases.append(test_case)
 
     with open(test_file, "w", encoding="utf-8") as f:
-        yaml.dump(test_cases, f, default_flow_style=False, indent=4)
+        json.dump(test_cases, f, indent=4)
 
 
 @CLICommand([])
 def deepeval(
     judge_model_name: str = "",
-    test_file: Path = Path("test.yml"),
+    test_file: Path = Path("test.json"),
     metric: DeepevalMetric = DeepevalMetric.answer_relevancy,
     ollama_port: Optional[str] = "11434",
     result_file: Path = Path("result.json"),
@@ -180,7 +182,7 @@ def deepeval(
     )
 
     with open(test_file, "rt", encoding="utf-8") as f:
-        test_cases = yaml.safe_load(f)
+        test_cases = json.load(f)
 
     # deepeval only accepts lists of strings
     for test_case in test_cases:
@@ -246,7 +248,7 @@ def comparison(
     models = []
     for test_file in test_files:
         with open(test_file, "rt", encoding="utf-8") as f:
-            test_cases = yaml.safe_load(f)
+            test_cases = json.load(f)
         data.append(test_cases)
         models.append(test_file.stem)
 
@@ -488,7 +490,7 @@ def draw_heatmap(matrix: DataFrame, title: str, ax: Axes):
 
 
 @CLICommand([])
-def human_eval(test_file: Path = Path("test.yml")):
+def human_eval(test_file: Path = Path("test.json")):
     """
     Convenience method for manually evaluating answer correctness.
     Prints test cases one by one and counts results.
@@ -499,7 +501,7 @@ def human_eval(test_file: Path = Path("test.yml")):
         Path to the file with test cases
     """
     with open(test_file, "rt", encoding="utf-8") as f:
-        test_cases = yaml.safe_load(f)
+        test_cases = json.load(f)
 
     correct = 0
     incorrect = 0
