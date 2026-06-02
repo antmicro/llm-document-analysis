@@ -44,7 +44,7 @@ from llm_document_analysis.evaluation.metrics import (
 from llm_document_analysis.utils.global_types import ModelNames
 
 
-def load_dataset(dataset: str) -> tuple[list[str], list[str]]:
+def load_dataset(dataset: str) -> list[dict[str, str]]:
     """
     Loads the dataset from YAML file.
 
@@ -55,14 +55,12 @@ def load_dataset(dataset: str) -> tuple[list[str], list[str]]:
 
     Returns
     -------
-    tuple[list[str], list[str]]
-        Questions and answers from the dataset
+    list[dict[str, str]]
+        Dataset entries
     """
     with open(f"dataset/{dataset}/prompts.yml", "rt", encoding="utf-8") as f:
         dataset = yaml.safe_load(f)
-    questions = [entry["question"] for entry in dataset["prompts"]]
-    answers = [entry["answer"] for entry in dataset["prompts"]]
-    return questions, answers
+    return dataset["prompts"]
 
 
 @CLICommand([Database])
@@ -101,7 +99,7 @@ def run_inference(
     if dataset is None:
         raise typer.BadParameter("--dataset is required")
 
-    questions, answers = load_dataset(dataset)
+    dataset_entries = load_dataset(dataset)
     db = Database(**config.get(Database), config=config)
     if db.lightrag:
         asyncio.run(db.initialize_lightrag())
@@ -110,17 +108,17 @@ def run_inference(
     model.prepare_model()
 
     test_cases = []
-    for question, answer in zip(questions, answers):
+    for entry in dataset_entries:
         context = []
-        keywords = model.extract_keywords(question)
+        keywords = model.extract_keywords(entry["question"])
         if db.lightrag:
-            prompt, paragraphs = db.graph_query(question, keywords)
+            prompt, paragraphs = db.graph_query(entry["question"], keywords)
         else:
             paragraphs, _, _ = db.query(
-                question, 5, LOCAL_ID, keywords=keywords
+                entry["question"], 5, LOCAL_ID, keywords=keywords
             )
             context = [p.format() for p in paragraphs]
-            prompt = question
+            prompt = entry["question"]
 
         response, _, _ = model.generate(
             prompt,
@@ -130,11 +128,14 @@ def run_inference(
         )
 
         test_case = {
-            "input": question,
+            "input": entry["question"],
             "actual_output": response,
-            "expected_output": answer,
+            "expected_output": entry["answer"],
             "retrieval_context": [
                 p.model_dump(mode="json") for p in paragraphs
+            ],
+            "expected_sources": [
+                source["document"]["path"] for source in entry["sources"]
             ],
         }
         test_cases.append(test_case)
