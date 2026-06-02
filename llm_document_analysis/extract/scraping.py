@@ -113,7 +113,9 @@ def parse_file(
         if not res.raw.strip():
             continue
 
-        paragraphs.append(Paragraph(res.headings, [res.raw]))
+        paragraphs.append(
+            Paragraph(headings=res.headings, sentences=[res.raw])
+        )
 
     if not paragraphs:
         msg = f"Could not parse file {path} of type {type.value}"

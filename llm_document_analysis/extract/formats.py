@@ -20,6 +20,8 @@ from typing import (
     Union,
 )
 
+from pydantic import BaseModel
+
 from llm_document_analysis.utils.enum import StrEnum
 
 if TYPE_CHECKING:
@@ -74,8 +76,7 @@ class StoredDocument(Document):
     in_context: bool = False
 
 
-@dataclasses.dataclass
-class Paragraph:
+class Paragraph(BaseModel):
     """Collection of sentences and headings belonging to a single paragraph."""
 
     headings: "Sequence[str]"
@@ -99,7 +100,6 @@ class Paragraph:
         ) == tuple(o.sentences)
 
 
-@dataclasses.dataclass
 class SourcedParagraph(Paragraph):
     """Paragraph with a path and name of its file."""
 
@@ -107,7 +107,6 @@ class SourcedParagraph(Paragraph):
     filename: str
 
 
-@dataclasses.dataclass
 class RankedParagraph(SourcedParagraph):
     """
     Paragraph with relevance scores
@@ -152,8 +151,7 @@ class RankedParagraph(SourcedParagraph):
         return f"response relation: {score:.2f}%"
 
 
-@dataclasses.dataclass
-class ParserResult:
+class ParserResult(BaseModel):
     """
     Raw paragraph extracted by a parser.
 
@@ -165,7 +163,7 @@ class ParserResult:
         Text with paragraph content
     """
 
-    headings: "Sequence[str]"
+    headings: Sequence[str]
     raw: str
 
 
@@ -175,8 +173,7 @@ class ParserException(Exception):
     ...
 
 
-@dataclasses.dataclass
-class Extension:
+class Extension(BaseModel):
     """Extension entry for parser registration."""
 
     text: str
