@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Annotated, Optional
 
 import json_repair
+import tiktoken
 import typer
 import yaml
 from deepeval import evaluate
@@ -22,7 +23,7 @@ from deepeval.test_case import LLMTestCase
 from matplotlib.axes import Axes
 from matplotlib.pyplot import close, subplots
 from pandas import DataFrame
-from seaborn import heatmap, light_palette
+from seaborn import barplot, color_palette, heatmap, light_palette
 
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
@@ -200,6 +201,107 @@ def deepeval(
     )
     with open(result_file, "w", encoding="utf-8") as f:
         f.write(results.model_dump_json(indent=4))
+
+
+@CLICommand([])
+def retrieval(
+    test_files: list[Path] = [],
+    result_file: Path = Path("result.json"),
+    plot_file: Path = Path("retrieval.png"),
+    tokenize: bool = False,
+):
+    """
+    Calculates context precision and recall to evaluate retrieval quality.
+
+    Parameters
+    ----------
+    test_files : list[Path]
+        Path to the file with test cases
+    result_file : Path
+        Path to the file where results will be saved
+    plot_file : Path
+        Path to the file where the plot will be saved
+    tokenize : bool
+        Calculate metrics based on tokens, not documents.
+    """
+    results = {}
+    plot_results = DataFrame(
+        columns=["prompt", "model", "score", "metric"],
+        dtype=int,
+    )
+    encoding = tiktoken.get_encoding("cl100k_base")
+
+    for test_file in test_files:
+        with open(test_file, "rt", encoding="utf-8") as f:
+            test_cases = json.load(f)
+        results[test_file.stem] = []
+        for case in test_cases:
+            if tokenize:
+                expected = set(encoding.encode(case["input"]))
+                sentences = [
+                    " ".join(entry["sentences"])
+                    for entry in case["retrieval_context"]
+                ]
+                actual = set(encoding.encode("\n".join(sentences)))
+            else:
+                expected = set(case["expected_sources"])
+                actual = set(
+                    [entry["filename"] for entry in case["retrieval_context"]]
+                )
+            precision = len(expected & actual) / len(actual)
+            recall = len(expected & actual) / len(expected)
+            f1 = (
+                2 * precision * recall / (precision + recall)
+                if precision + recall > 0
+                else 0
+            )
+            results[test_file.stem].append(
+                {
+                    "prompt": case["input"],
+                    "expected": list(expected),
+                    "actual": list(actual),
+                    "precision": precision,
+                    "recall": recall,
+                }
+            )
+            plot_results.loc[len(plot_results)] = {
+                "prompt": case["input"],
+                "model": test_file.stem,
+                "score": precision,
+                "metric": "precision",
+            }
+            plot_results.loc[len(plot_results)] = {
+                "prompt": case["input"],
+                "model": test_file.stem,
+                "score": recall,
+                "metric": "recall",
+            }
+            plot_results.loc[len(plot_results)] = {
+                "prompt": case["input"],
+                "model": test_file.stem,
+                "score": f1,
+                "metric": "f1",
+            }
+
+    fig, ax = subplots(figsize=(10, 8))
+    if tokenize:
+        barplot(
+            data=plot_results[plot_results["metric"] == "recall"],
+            x="model",
+            y="score",
+            hue="metric",
+            palette={"recall": color_palette()[1]},
+        )
+        ax.set_title("Retrieval quality: token-level")
+    else:
+        barplot(data=plot_results, x="model", y="score", hue="metric")
+        ax.set_title("Retrieval quality: document-level")
+    fig.tight_layout()
+    fig.savefig(plot_file)
+    close(fig)
+
+    with open(result_file, "w", encoding="utf-8") as f:
+        json.dump(results, f, indent=4)
 
 
 @CLICommand([])
