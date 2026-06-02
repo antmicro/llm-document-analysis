@@ -9,35 +9,6 @@ Module listing available metrics for evaluation.
 
 from enum import Enum
 
-from deepeval.metrics import (
-    AnswerRelevancyMetric,
-    ContextualPrecisionMetric,
-    ContextualRecallMetric,
-    ContextualRelevancyMetric,
-    FaithfulnessMetric,
-)
-
-
-class DeepevalMetric(str, Enum):
-    """
-    Available deepeval metrics.
-    """
-
-    answer_relevancy = ("answer-relevancy",)
-    faithfulness = ("faithfulness",)
-    contextual_precision = ("contextual-precision",)
-    contextual_recall = ("contextual-recall",)
-    contextual_relevancy = ("contextual-relevancy",)
-
-
-DEEPEVAL_METRICS = {
-    DeepevalMetric.answer_relevancy: AnswerRelevancyMetric,
-    DeepevalMetric.faithfulness: FaithfulnessMetric,
-    DeepevalMetric.contextual_precision: ContextualPrecisionMetric,
-    DeepevalMetric.contextual_recall: ContextualRecallMetric,
-    DeepevalMetric.contextual_relevancy: ContextualRelevancyMetric,
-}
-
 
 class ComparisonMetric(str, Enum):
     """

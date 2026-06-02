@@ -39,7 +39,6 @@ dependencies = [
     "docling",
     "rapidocr==3.7.0",
     "langchain-text-splitters",
-    "deepeval>=3.7.2",
     "rapidfuzz",
     "json-repair",
     "seaborn",
