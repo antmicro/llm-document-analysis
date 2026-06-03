@@ -14,14 +14,15 @@ from pathlib import Path
 from typing import Annotated, Optional
 
 import json_repair
-import matplotlib.pyplot as plt
 import typer
 import yaml
 from deepeval import evaluate
 from deepeval.models import OllamaModel
 from deepeval.test_case import LLMTestCase
+from matplotlib.axes import Axes
+from matplotlib.pyplot import close, subplots
 from pandas import DataFrame
-from seaborn import heatmap
+from seaborn import heatmap, light_palette
 
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
@@ -396,29 +397,31 @@ def visualize(
     markdown_str = ""
     latex_str = ""
 
+    percentage_results = {}
     for metric, matrix in all_results.items():
         percentage_matrix = DataFrame(
             index=all_models,
             columns=all_models,
-            dtype=int,
+            dtype=float,
         )
         for row in all_models:
             for column in all_models:
                 winner1, winner2, draw = matrix.loc[row, column]
                 if winner1 + winner2 + draw == 0:
                     continue
-                percentage1 = round(winner1 / (winner1 + winner2 + draw) * 100)
-                percentage2 = round(winner2 / (winner1 + winner2 + draw) * 100)
+                percentage1 = winner1 / (winner1 + winner2 + draw) * 100
+                percentage2 = winner2 / (winner1 + winner2 + draw) * 100
                 percentage_matrix.loc[row, column] = percentage1
                 percentage_matrix.loc[column, row] = percentage2
 
-        fig, ax = plt.subplots(figsize=(10, 8))
-        heatmap(percentage_matrix, annot=True, cmap="coolwarm", ax=ax)
-        ax.set_title(metric)
-        ax.xaxis.tick_top()
-        fig.tight_layout()
-        fig.savefig(Path(plot_dir / f"{metric}.png"))
-        plt.close(fig)
+        if metric == "correctness":
+            fig, ax = subplots(figsize=(12, 10))
+            draw_heatmap(percentage_matrix, "Win percentage: correctness", ax)
+            fig.tight_layout()
+            fig.savefig(Path(plot_dir / "correctness.png"))
+            close(fig)
+        else:
+            percentage_results[metric] = percentage_matrix
 
         if markdown:
             markdown_str += (
@@ -439,6 +442,49 @@ def visualize(
     if latex:
         with open(latex, "w", encoding="utf-8") as f:
             f.write(latex_str)
+
+    fig, axes = subplots(2, 2, figsize=(12, 11))
+    for ax, (metric, matrix) in zip(axes.flat, percentage_results.items()):
+        draw_heatmap(matrix, metric, ax)
+    fig.suptitle("Win percentage", fontsize=18)
+    fig.tight_layout()
+    fig.savefig(Path(plot_dir / "other-metrics.png"))
+    close(fig)
+
+
+def draw_heatmap(matrix: DataFrame, title: str, ax: Axes):
+    """
+    Draws a heatmap on the provided axis.
+
+    Parameters
+    ----------
+    matrix : DataFrame
+        Data for the plot
+    title : str
+        Title for the plot
+    ax : Axes
+        Axis to draw the plot on
+    """
+    heatmap(
+        matrix,
+        vmin=0,
+        vmax=100,
+        annot=True,
+        fmt=".1f",
+        annot_kws={"size": 20},
+        linewidth=0.5,
+        linecolor="black",
+        cmap=light_palette("seagreen", as_cmap=True),
+        ax=ax,
+    )
+    ax.set_title(title, fontsize=16)
+    ax.tick_params(axis="both", labelsize=12)
+    ax.xaxis.tick_top()
+
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+        spine.set_linewidth(0.5)
+        spine.set_edgecolor("black")
 
 
 @CLICommand([])
