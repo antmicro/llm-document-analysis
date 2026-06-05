@@ -277,7 +277,10 @@ class LightRAGRetriever(Configurable):
         loop.run_until_complete(self.rag.metadata.upsert({doc_name: payload}))
 
     def query(
-        self, question: str, keywords: dict[str, list[str]] = {}
+        self,
+        question: str,
+        documents: list[str] = [],
+        keywords: dict[str, list[str]] = {},
     ) -> tuple[str, list[SourcedParagraph]]:
         """
         Performs a query.
@@ -286,6 +289,8 @@ class LightRAGRetriever(Configurable):
         ----------
         question : str
             Query text
+        documents : list[str]
+            Names of documents in chat context
         keywords : dict[str, list[str]]
             Keywords to use for filtering
 
@@ -295,7 +300,9 @@ class LightRAGRetriever(Configurable):
             Prompt to pass to the model and a list of paragraphs
         """
         loop = always_get_an_event_loop()
-        return loop.run_until_complete(self.aquery(question, keywords))
+        return loop.run_until_complete(
+            self.aquery(question, documents, keywords)
+        )
 
     async def get_metadata(self, results: list[Any]):
         for entry in results:
@@ -361,7 +368,10 @@ class LightRAGRetriever(Configurable):
         )
 
     async def aquery(
-        self, question: str, keywords: dict[str, list[str]] = {}
+        self,
+        question: str,
+        documents: list[str] = [],
+        keywords: dict[str, list[str]] = {},
     ) -> tuple[str, list[SourcedParagraph]]:
         """
         Performs a query.
@@ -370,6 +380,8 @@ class LightRAGRetriever(Configurable):
         ----------
         question : str
             Query text
+        documents : list[str]
+            Names of documents in chat context
         keywords : dict[str, list[str]]
             Keywords to use for filtering
 
@@ -382,6 +394,7 @@ class LightRAGRetriever(Configurable):
             mode=self.mode,
             only_need_context=True,
             only_need_prompt=False,
+            source_documents=documents,
         )
         result = await self.rag.aquery_data(question, param=param)
 
