@@ -57,10 +57,8 @@ def generate_file_stream(content: str = "") -> io.BufferedReader:
         (
             "",
             ParserResult(
-                [
-                    "Hello, world!",
-                ],
-                "This is content!",
+                headings=["Hello, world!"],
+                raw="This is content!",
             ),
         ),
     ],
@@ -83,19 +81,25 @@ def test_parsing_single_paragraph(
                 "paragraph</h1><p>Another content</p>"
             ),
             [
-                ParserResult(["Hello, world!"], "This is content!"),
-                ParserResult(["Another paragraph"], "Another content"),
+                ParserResult(
+                    headings=["Hello, world!"], raw="This is content!"
+                ),
+                ParserResult(
+                    headings=["Another paragraph"], raw="Another content"
+                ),
             ],
         ),
         (
             "<h1>Hi</h1><p>First</p><p>Second</p><p>Third</p>",
-            [ParserResult(["Hi"], "First\n\nSecond\n\nThird")],
+            [ParserResult(headings=["Hi"], raw="First\n\nSecond\n\nThird")],
         ),
         (
             "<h1>Parent</h1><p>parent</p><h2>Child</h2><p>child</p><h1>Parent2</h1><p>parent2</p>",
             [
-                ParserResult(["Parent", "Child"], "parent\n\nchild"),
-                ParserResult(["Parent2"], "parent2"),
+                ParserResult(
+                    headings=["Parent", "Child"], raw="parent\n\nchild"
+                ),
+                ParserResult(headings=["Parent2"], raw="parent2"),
             ],
         ),
     ],
@@ -114,25 +118,35 @@ def test_parsing_multiparagraph_document(
     (
         (
             "<h1>unordered list</h1><ul><li>item1</li></ul>",
-            [ParserResult(["unordered list"], "* item1")],
+            [ParserResult(headings=["unordered list"], raw="* item1")],
         ),
         (
             (
                 "<h1>unordered list</h1><ul><li>item1</li><li>item2</li>"
                 "<li>item3</li></ul>"
             ),
-            [ParserResult(["unordered list"], "* item1\n* item2\n* item3")],
+            [
+                ParserResult(
+                    headings=["unordered list"],
+                    raw="* item1\n* item2\n* item3",
+                )
+            ],
         ),
         (
             "<h1>ordered list</h1><ol><li>item1</li></ol>",
-            [ParserResult(["ordered list"], "1. item1")],
+            [ParserResult(headings=["ordered list"], raw="1. item1")],
         ),
         (
             (
                 "<h1>ordered list</h1><ol><li>item1</li><li>item2</li>"
                 "<li>item3</li></ol>"
             ),
-            [ParserResult(["ordered list"], "1. item1\n2. item2\n3. item3")],
+            [
+                ParserResult(
+                    headings=["ordered list"],
+                    raw="1. item1\n2. item2\n3. item3",
+                )
+            ],
         ),
     ),
 )
@@ -153,21 +167,21 @@ def test_parsing_lists(
     (
         (
             "<h1>Empty table</h1><table></table>",
-            [ParserResult(["Empty table"], "")],
+            [ParserResult(headings=["Empty table"], raw="")],
         ),
         (
             (
                 "<h1>Table 2x1</h1><table><tr><td>Cell 1,1</td></tr><tr>"
                 "<td>Cell 2,1</td></tr></table>"
             ),
-            [ParserResult(["Table 2x1"], "Cell 1,1\nCell 2,1")],
+            [ParserResult(headings=["Table 2x1"], raw="Cell 1,1\nCell 2,1")],
         ),
         (
             (
                 "<h1>Table 1x2</h1><table><tr><td>Cell 1,1</td><td>Cell 1,2"
                 "</td></tr></table>"
             ),
-            [ParserResult(["Table 1x2"], "Cell 1,1  Cell 1,2")],
+            [ParserResult(headings=["Table 1x2"], raw="Cell 1,1  Cell 1,2")],
         ),
         (
             (
@@ -177,7 +191,8 @@ def test_parsing_lists(
             ),
             [
                 ParserResult(
-                    ["Table 2x2"], "Cell 1,1  Cell 1,2\nCell 2,1  Cell 2,2"
+                    headings=["Table 2x2"],
+                    raw="Cell 1,1  Cell 1,2\nCell 2,1  Cell 2,2",
                 )
             ],
         ),
@@ -203,7 +218,8 @@ def test_parsing_tables(
             ),
             [
                 ParserResult(
-                    ["Table and text"], "Cell 1,1\n\n\nThe above table is 1x1."
+                    headings=["Table and text"],
+                    raw="Cell 1,1\n\n\nThe above table is 1x1.",
                 )
             ],
         ),
@@ -216,8 +232,8 @@ def test_parsing_tables(
             ),
             [
                 ParserResult(
-                    ["Grocery list"],
-                    (
+                    headings=["Grocery list"],
+                    raw=(
                         "1. onion\n2. tomato\n3. water\n\n"
                         "If anything is missing, purchase a replacement."
                     ),
@@ -236,15 +252,15 @@ def test_parsing_tables(
             ),
             [
                 ParserResult(
-                    ["Requirements"],
-                    (
+                    headings=["Requirements"],
+                    raw=(
                         "Kenning\nPyTorch >= 2.0\nNumPy == 3.2\npytest "
                         "(optionally)"
                     ),
                 ),
                 ParserResult(
-                    ["Features"],
-                    ("* model training\n* inference"),
+                    headings=["Features"],
+                    raw=("* model training\n* inference"),
                 ),
             ],
         ),
@@ -259,8 +275,10 @@ def test_parsing_tables(
             ),
             [
                 ParserResult(
-                    ["Letters", "More letters"],
-                    ("1. A\n2. B\n3. C\nD  E  F\n\n\nOpen Source is cool!"),
+                    headings=["Letters", "More letters"],
+                    raw=(
+                        "1. A\n2. B\n3. C\nD  E  F\n\n\nOpen Source is cool!"
+                    ),
                 ),
             ],
         ),

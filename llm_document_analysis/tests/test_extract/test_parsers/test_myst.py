@@ -252,20 +252,22 @@ def generate_file_stream(content: str = "") -> io.BufferedReader:
         ),
         (
             "# Heading \n\nWith some content",
-            [ParserResult(["Heading"], "With some content")],
+            [ParserResult(headings=["Heading"], raw="With some content")],
         ),
         (
             "# Heading 1\n\ncontent 1\n\n# Heading 2\n\ncontent 2",
             [
-                ParserResult(["Heading 1"], "content 1"),
-                ParserResult(["Heading 2"], "content 2"),
+                ParserResult(headings=["Heading 1"], raw="content 1"),
+                ParserResult(headings=["Heading 2"], raw="content 2"),
             ],
         ),
         (
             "# Heading 1\n\ncontent 1\n\n ## Heading 2\n\ncontent 2",
             [
-                ParserResult(["Heading 1"], "content 1"),
-                ParserResult(["Heading 1", "Heading 2"], "content 2"),
+                ParserResult(headings=["Heading 1"], raw="content 1"),
+                ParserResult(
+                    headings=["Heading 1", "Heading 2"], raw="content 2"
+                ),
             ],
         ),
     ),
@@ -291,8 +293,8 @@ def test_not_removing_myst_thing_similar_to_comments(parser):
 
     expected = [
         ParserResult(
-            ["Best software % this is not comment!"],
-            "Because doesn't start from a newline",
+            headings=["Best software % this is not comment!"],
+            raw="Because doesn't start from a newline",
         )
     ]
 
@@ -322,18 +324,18 @@ def test_headless_paragraph_yielding_none(parser):
     (
         (
             "# Available hardware\n\n* PC x2 ",
-            [ParserResult(["Available hardware"], "* PC x2")],
+            [ParserResult(headings=["Available hardware"], raw="* PC x2")],
         ),
         (
             "# Available hardware\n\n1. PC x2 ",
-            [ParserResult(["Available hardware"], "1. PC x2")],
+            [ParserResult(headings=["Available hardware"], raw="1. PC x2")],
         ),
         (
             "# Available hardware\n\n* PC x2\n* Computer monitor\n* Mouse",
             [
                 ParserResult(
-                    ["Available hardware"],
-                    "* PC x2\n\n* Computer monitor\n\n* Mouse",
+                    headings=["Available hardware"],
+                    raw="* PC x2\n\n* Computer monitor\n\n* Mouse",
                 )
             ],
         ),
@@ -341,8 +343,8 @@ def test_headless_paragraph_yielding_none(parser):
             "# Available hardware\n\n1. PC x2\n1. Computer monitor\n1. Mouse",
             [
                 ParserResult(
-                    ["Available hardware"],
-                    "1. PC x2\n\n2. Computer monitor\n\n3. Mouse",
+                    headings=["Available hardware"],
+                    raw="1. PC x2\n\n2. Computer monitor\n\n3. Mouse",
                 )
             ],
         ),
@@ -350,8 +352,8 @@ def test_headless_paragraph_yielding_none(parser):
             "# Available hardware\n\n1. PC x2\n2. Computer monitor\n3. Mouse",
             [
                 ParserResult(
-                    ["Available hardware"],
-                    "1. PC x2\n\n2. Computer monitor\n\n3. Mouse",
+                    headings=["Available hardware"],
+                    raw="1. PC x2\n\n2. Computer monitor\n\n3. Mouse",
                 )
             ],
         ),
