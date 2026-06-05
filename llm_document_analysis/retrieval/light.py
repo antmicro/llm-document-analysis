@@ -399,16 +399,18 @@ class LightRAGRetriever(Configurable):
         result = await self.rag.aquery_data(question, param=param)
 
         entities = filter(
-            await self.get_metadata(result["data"]["entities"]), keywords
+            await self.get_metadata(result["data"].get("entities", [])),
+            keywords,
         )
         relationships = filter(
-            await self.get_metadata(result["data"]["relationships"]), keywords
+            await self.get_metadata(result["data"].get("relationships", [])),
+            keywords,
         )
         chunks = filter(
-            await self.get_metadata(result["data"]["chunks"]), keywords
+            await self.get_metadata(result["data"].get("chunks", [])), keywords
         )
 
-        references = result["data"]["references"]
+        references = result["data"].get("references", [])
         files = set(
             [entry["file_path"] for entry in entities + relationships + chunks]
         )
