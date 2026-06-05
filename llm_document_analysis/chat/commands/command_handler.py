@@ -634,16 +634,6 @@ class CommandHandler:
         """
         from jinja2 import Template
 
-        if self.session.db.lightrag:
-            files = self.session.db.rag.list_files()
-            docs = {
-                "In context": [
-                    {"path": doc.file_path} for doc in files.values()
-                ],
-                "Not in context": [],
-            }
-            return Template(LIST_TEMPLATE).render({"docs": docs})
-
         documents = list(self.get_entries())
 
         if sort:
