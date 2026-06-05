@@ -759,7 +759,10 @@ class Database(Configurable):
         )
 
     def graph_query(
-        self, text: str, keywords: dict[str, list[str]] = {}
+        self,
+        text: str,
+        chat_id: str,
+        keywords: dict[str, list[str]] = {},
     ) -> tuple[str, list[SourcedParagraph]]:
         """
         Creates prompt for the model based on context
@@ -769,6 +772,8 @@ class Database(Configurable):
         ----------
         text : str
             Query text
+        chat_id : str
+            Client ID
         keywords: dict[str, list[str]]
             Keywords to use for filtering
 
@@ -777,7 +782,8 @@ class Database(Configurable):
         tuple[str, list[SourcedParagraph]]
             Prompt to pass to the model and a list of paragraphs
         """
-        return self.rag.query(text, keywords)
+        names = self.storage.get_chat_context_document_names(chat_id=chat_id)
+        return self.rag.query(text, list(names), keywords)
 
     def _hash_document(self, content: bytes) -> str:
         """

@@ -696,6 +696,16 @@ class SqliteStorage(Storage):
             chat_id,
         )
 
+    def get_chat_context_document_names(
+        self, chat_id: ChatId
+    ) -> Iterable[str]:
+        return self._fetchall(
+            """SELECT name FROM chatDocuments
+                JOIN documents ON documents.id=chatDocuments.doc_id
+                WHERE chat_id=? AND context=1;""",
+            chat_id,
+        )
+
     @check_document(should_exist=True)
     @check_chat(should_exist=True)
     def get_chat_document_entry(

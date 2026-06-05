@@ -218,7 +218,9 @@ class Chat:
 
         if db.lightrag:
             keywords = self.chat_model.extract_keywords(prompt)
-            context_prompt, paragraphs = db.graph_query(prompt, keywords)
+            context_prompt, paragraphs = db.graph_query(
+                prompt, self.id, keywords
+            )
             if context_prompt:
                 prompt = context_prompt
         elif not raw:

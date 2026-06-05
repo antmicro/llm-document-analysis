@@ -108,7 +108,9 @@ def run_inference(
         context = []
         keywords = model.extract_keywords(entry["question"])
         if db.lightrag:
-            prompt, paragraphs = db.graph_query(entry["question"], keywords)
+            prompt, paragraphs = db.graph_query(
+                entry["question"], LOCAL_ID, keywords
+            )
         else:
             paragraphs, _, _ = db.query(
                 entry["question"], 5, LOCAL_ID, keywords=keywords
