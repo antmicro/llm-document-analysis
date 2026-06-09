@@ -230,6 +230,36 @@ body {
   font-size: large;
 }
 
+.placeholder {
+  display: block;
+  margin: 5px;
+  position: relative;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 5px;
+  background-color: var(--gray-100);
+}
+
+.placeholder::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-color: var(--gray-300);
+  animation: shimmer 1.3s infinite;
+  content: '';
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
 .history-bot>pre {
   white-space: pre-wrap;
   word-break: break-word;

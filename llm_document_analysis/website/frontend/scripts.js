@@ -165,6 +165,15 @@ function textAreaInput(block) {
   }
 }
 
+function showWaiting() {
+  const history = document.getElementById("history");
+  const emptyMessage = new HistoryEntryBot("").message();
+  history.appendChild(renderMarkdown(emptyMessage));
+  scrollToBottom(history);
+  const bubble = history.lastChild;
+  bubble.innerHTML = `<span class="placeholder" style="width: 30vw;"></span><span class="placeholder" style="width: 24vw;"></span><span class="placeholder" style="width: 26vw;"></span>`
+}
+
 /**
  * Sends request with received prompt to the backend.
  * @async
@@ -207,9 +216,6 @@ async function streamResponse(text) {
     body: JSON.stringify({ prompt: text, chat_id: session.chatId }),
   }).then(res => {
     const history = document.getElementById("history");
-    const emptyMessage = new HistoryEntryBot("").message();
-    history.appendChild(renderMarkdown(emptyMessage));
-    scrollToBottom(history);
     const bubble = history.lastChild;
 
     const reader = res.body.getReader();
@@ -299,20 +305,24 @@ function appendHistory(response) {
 async function sendButton() {
   const inputText = document.getElementById("input-text");
   if (!inputText.value) return;
+  const prompt = inputText.value;
   textAreaInput(true);
 
   const session = await Session.instance();
 
-  if (session.streaming && inputText.value[0] !== "!" ) {
-    appendHistory(new HistoryEntryUser(inputText.value));
-    streamResponse(inputText.value);
-    inputText.value = "";
+  appendHistory(new HistoryEntryUser(prompt));
+  inputText.value = "";
+  showWaiting();
+
+  if (session.streaming && prompt[0] !== "!" ) {
+    streamResponse(prompt);
   } else {
-    const request = sendPrompt(inputText.value);
-    appendHistory(new HistoryEntryUser(inputText.value));
-    inputText.value = "";
-    const historyEntry = await request;
-    appendHistory(historyEntry);
+    const historyEntry = await sendPrompt(prompt);
+    const history = document.getElementById("history");
+    const markdownMessage = historyEntry.message();
+    const placeholder = history.lastChild;
+    const message = renderMarkdown(markdownMessage);
+    history.replaceChild(message, placeholder);
   }
   textAreaInput(false);
 }
