@@ -73,6 +73,7 @@ class Database(Configurable):
         self,
         location: str = "db",
         lightrag: bool = False,
+        filtering: bool = False,
         config: Config | None = None,
     ) -> None:
         """
@@ -85,12 +86,15 @@ class Database(Configurable):
         lightrag : bool
             Determines if LightRAG should be used
             instead of the standard vector database.
+        filtering : bool
+            Determines if results should be filtered by keywords.
         config : Config | None
             Configuration.
         """
         config = config or Config({})
         self.location = location
         self.lightrag = lightrag
+        self.filtering = filtering
 
         if location == ":memory:":
             sqlite_location = ":memory:"

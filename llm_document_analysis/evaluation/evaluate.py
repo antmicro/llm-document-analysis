@@ -106,7 +106,9 @@ def run_inference(
     test_cases = []
     for entry in dataset_entries:
         context = []
-        keywords = model.extract_keywords(entry["question"])
+        keywords = (
+            model.extract_keywords(entry["question"]) if db.filtering else {}
+        )
         if db.lightrag:
             prompt, paragraphs = db.graph_query(
                 entry["question"], LOCAL_ID, keywords

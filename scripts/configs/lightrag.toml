@@ -7,6 +7,7 @@ server_resources = "./server_resources"
 [database]
 location = "db"
 lightrag = true
+filtering = true
 
 [logger]
 verbosity = "INFO"
