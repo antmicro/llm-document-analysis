@@ -68,22 +68,6 @@ class QwenLlamaCpp(LlamaCppModel):
         )
         self.separator = "</think>"
 
-    def prepare_model(self):
-        from llama_cpp import Llama
-
-        self.model = Llama.from_pretrained(
-            repo_id=self.model_path[0],
-            filename=self.model_path[1],
-            n_ctx=self.max_len,
-            verbose=False,
-            **self.model_config,
-        )
-
-        self.tokenizer = None
-
-        self.prepare_handler()
-        self.model_prepared = True
-
     @classmethod
     def config_name(cls) -> str:
         return "qwen"

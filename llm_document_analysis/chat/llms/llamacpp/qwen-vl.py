@@ -68,29 +68,6 @@ class QwenVLLlamaCpp(LlamaCppModel):
         )
         self.vision = True
 
-    def prepare_model(self):
-        from llama_cpp import Llama
-        from llama_cpp.llama_chat_format import Qwen25VLChatHandler
-
-        chat_handler = Qwen25VLChatHandler.from_pretrained(
-            repo_id=self.model_path[0],
-            filename=self.model_path[2],
-        )
-
-        self.model = Llama.from_pretrained(
-            repo_id=self.model_path[0],
-            filename=self.model_path[1],
-            n_ctx=self.max_len,
-            verbose=False,
-            chat_handler=chat_handler,
-            **self.model_config,
-        )
-
-        self.tokenizer = None
-
-        self.prepare_handler()
-        self.model_prepared = True
-
     def image_to_base64_data_uri(self, file_path):
         import base64
 
