@@ -64,7 +64,7 @@ def run_inference(
     llm_model_name: Annotated[
         ModelNames, Recommended(ModelNames.MISTRAL)
     ] = None,
-    dataset: Optional[str] = None,
+    dataset: str = "all",
     test_file: Path = Path("test.json"),
     config: Annotated[
         Config, config_option_skip_non_existing
@@ -78,7 +78,7 @@ def run_inference(
     ----------
     llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
         Name of the model used for generation
-    dataset : Optional[str]
+    dataset : str
         Name of the dataset
     test_file : Path
         Path to the file with test cases
@@ -92,10 +92,15 @@ def run_inference(
     """
     if llm_model_name is None:
         raise typer.BadParameter("--llm-model-name is required")
-    if dataset is None:
-        raise typer.BadParameter("--dataset is required")
 
-    dataset_entries = load_dataset(dataset)
+    if dataset == "all":
+        dataset_entries = []
+        for dir in Path("dataset").iterdir():
+            if dir.is_dir():
+                dataset_entries.extend(load_dataset(str(dir.stem)))
+    else:
+        dataset_entries = load_dataset(dataset)
+
     db = Database(**config.get(Database), config=config)
     if db.lightrag:
         asyncio.run(db.initialize_lightrag())
@@ -351,13 +356,17 @@ def compare_all(
         Configuration.
     """
     result_dir.mkdir(exist_ok=True, parents=True)
-    i = 0
     for metric in ComparisonMetric:
         for model1 in test_files:
             for model2 in test_files:
                 if model1 == model2:
                     continue
-                result_file = Path(result_dir / f"{i}.json")
+                if model1.suffix != ".json" or model2.suffix != ".json":
+                    continue
+                result_file = Path(
+                    result_dir
+                    / f"{model1.stem}_{model2.stem}_{metric.name}.json"
+                )
                 command = (
                     f"python3 -m llm_document_analysis.evaluation.evaluate"
                     f" comparison --judge-model-name {judge_model_name}"
@@ -366,7 +375,6 @@ def compare_all(
                     f" --config {config}"
                 )
                 subprocess.run(command, shell=True)
-                i += 1
 
 
 @CLICommand([])
