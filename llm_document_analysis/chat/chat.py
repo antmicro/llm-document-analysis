@@ -214,6 +214,7 @@ class Chat:
 
         str_context = []
         paragraph_ids = []
+        query = prompt
 
         if db.lightrag:
             keywords = self.chat_model.extract_keywords(prompt)
@@ -249,6 +250,7 @@ class Chat:
                     prompt=prompt,
                     full_prompt=request,
                     context=str_context,
+                    paragraphs=paragraphs,
                 )
                 self.history.add_entry(history_entry)
                 db.add_history_entry(
@@ -268,16 +270,15 @@ class Chat:
 
         llm_processing_time = time.time() - inference_time
 
-        if db.lightrag or raw:
-            ranked_paragraphs = paragraphs
-        else:
-            response_scores = db.retriever.score_response(
-                paragraphs, response_text
-            )
-            ranked_paragraphs = [
-                RankedParagraph.from_sourced(p, q, r)
-                for p, q, r in zip(paragraphs, query_scores, response_scores)
-            ]
+        response_scores = db.retriever.score_response(
+            paragraphs, response_text
+        )
+        if db.lightrag:
+            query_scores = db.retriever.score_response(paragraphs, query)
+        ranked_paragraphs = [
+            RankedParagraph.from_sourced(p, q, r)
+            for p, q, r in zip(paragraphs, query_scores, response_scores)
+        ]
 
         total_time = time.time() - start_time
 
