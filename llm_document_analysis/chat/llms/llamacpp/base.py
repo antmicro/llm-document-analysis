@@ -121,8 +121,26 @@ class LlamaCppModel(ChatModel):
             )
             self.model_path = self.model_path[0].split("/")
 
-        self.tokenizer = None
+        if self.model_config.get("thinking") is False:
+            # disable thinking for chain of thought models
+            from llama_cpp import llama_chat_format
 
+            base_chat_handler = (
+                self.model.chat_handler
+                or self.model._chat_handlers.get(self.model.chat_format)
+                or llama_chat_format.get_chat_completion_handler(
+                    self.model.chat_format
+                )
+            )
+
+            def chat_handler_with_kwargs(*args, **kwargs):
+                return base_chat_handler(
+                    *args, **{"enable_thinking": False, **kwargs}
+                )
+
+            self.model.chat_handler = chat_handler_with_kwargs
+
+        self.tokenizer = None
         self.prepare_handler()
         self.model_prepared = True
 
@@ -155,6 +173,7 @@ class LlamaCppModel(ChatModel):
         def __LLM_stub(
             n_gpu_layers: Optional[int] = -1,
             verbose: Optional[bool] = True,
+            thinking: Optional[bool] = True,
         ):
             """
             Initializes model parameters.
@@ -163,8 +182,10 @@ class LlamaCppModel(ChatModel):
             ----------
             n_gpu_layers : Optional[int]
                 Number of model layers to be offloaded to GPU
-            verbose: Optional[bool]
+            verbose : Optional[bool]
                 Print verbose output to stderr
+            thinking : Optional[bool]
+                Use chain of thought
             """
             ...
 

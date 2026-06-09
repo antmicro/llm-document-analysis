@@ -47,8 +47,9 @@ model_path = ["ggml-org/gemma-4-26B-A4B-it-GGUF", "gemma-4-26B-A4B-it-Q8_0.gguf"
 n_gpu_layers = -1
 
 [llm.llamacpp.qwen]
-model_path = ["unsloth/Qwen3.6-35B-A3B-GGUF", "Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf", "mmproj-BF16.gguf"]
+model_path = ["unsloth/Qwen3.6-35B-A3B-GGUF", "Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf"]
 n_gpu_layers = -1
+thinking = false
 
 [llm.debug]
 model_path = "/dev/null"
