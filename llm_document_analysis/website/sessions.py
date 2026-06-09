@@ -120,7 +120,7 @@ class Sessions(ABC):
         session = request.cookies.get(SESSION_KEY, None)
         token = request.cookies.get(TOKEN_KEY, None)
         refresh_token = request.cookies.get(REFRESH_KEY, None)
-        if not (session or refresh_token or self.has_session(session)):
+        if not (session and refresh_token and self.has_session(session)):
             return False, False, None
         if token_id == 1:
             return True, False, session
