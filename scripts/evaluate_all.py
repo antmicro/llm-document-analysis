@@ -1,0 +1,112 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Script for running all measurements.
+"""
+
+import subprocess
+from pathlib import Path
+
+# Configuration
+MODEL = "qwen-llamacpp"
+
+VARIANTS = {
+    "RAG.json": "scripts/configs/llm-analysis-no-filter.toml",
+    "RAG-filter.json": "scripts/configs/llm-analysis.toml",
+    "LightRAG.json": "scripts/configs/lightrag-no-filter.toml",
+    "LightRAG-filter.json": "scripts/configs/lightrag.toml",
+}
+RESULTS_ALL = Path("results_all")
+RESULTS_CONTEXT = Path("results_context")
+RESULTS_ALL.mkdir(exist_ok=True, parents=True)
+RESULTS_CONTEXT.mkdir(exist_ok=True, parents=True)
+EVAL_ALL = Path("eval_all")
+EVAL_CONTEXT = Path("eval_context")
+EVAL_ALL.mkdir(exist_ok=True, parents=True)
+EVAL_CONTEXT.mkdir(exist_ok=True, parents=True)
+
+# Run inference
+
+for name, config in VARIANTS.items():
+    command = (
+        f"python3 -m llm_document_analysis.evaluation.evaluate"
+        f" run_inference --llm-model-name {MODEL}"
+        f" --test-file {RESULTS_ALL / name} --config {config}"
+    )
+    subprocess.run(command, shell=True)
+
+for name, config in VARIANTS.items():
+    command = (
+        f"python3 -m llm_document_analysis.evaluation.evaluate"
+        f" run_inference --llm-model-name {MODEL}"
+        f" --test-file {RESULTS_CONTEXT / name} --config {config}"
+        f" --only-context"
+    )
+    subprocess.run(command, shell=True)
+
+# Evaluate response
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" compare_all {MODEL} {RESULTS_ALL}"
+    f" --result-dir {EVAL_ALL}"
+    f" --config scripts/configs/llm-analysis.toml"
+)
+subprocess.run(command, shell=True)
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" compare_all {MODEL} {RESULTS_CONTEXT}"
+    f" --result-dir {EVAL_CONTEXT}"
+    f" --config scripts/configs/llm-analysis.toml"
+)
+subprocess.run(command, shell=True)
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" visualize {EVAL_ALL} --plot-dir {EVAL_ALL}"
+)
+subprocess.run(command, shell=True)
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" visualize {EVAL_CONTEXT} --plot-dir {EVAL_CONTEXT}"
+)
+subprocess.run(command, shell=True)
+
+# Evaluate retrieval
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" retrieval {RESULTS_ALL}"
+    f" --result-file result-all.json"
+    f" --plot-file {EVAL_ALL}/retrieval.png"
+)
+subprocess.run(command, shell=True)
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" retrieval {RESULTS_ALL} --tokenize"
+    f" --result-file result-all-tokens.json"
+    f" --plot-file {EVAL_ALL}/retrieval-tokens.png"
+)
+subprocess.run(command, shell=True)
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" retrieval {RESULTS_CONTEXT}"
+    f" --result-file result-context.json"
+    f" --plot-file {EVAL_CONTEXT}/retrieval.png"
+)
+subprocess.run(command, shell=True)
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" retrieval {RESULTS_CONTEXT} --tokenize"
+    f" --result-file result-context-tokens.json"
+    f" --plot-file {EVAL_CONTEXT}/retrieval-tokens.png"
+)
+subprocess.run(command, shell=True)
