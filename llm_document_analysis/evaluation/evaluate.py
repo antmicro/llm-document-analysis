@@ -167,7 +167,7 @@ def run_inference(
 
 @CLICommand([])
 def retrieval(
-    test_files: list[Path] = [],
+    test_dir: Path,
     result_file: Path = Path("result.json"),
     plot_file: Path = Path("retrieval.png"),
     tokenize: bool = False,
@@ -177,8 +177,8 @@ def retrieval(
 
     Parameters
     ----------
-    test_files : list[Path]
-        Path to the file with test cases
+    test_dir : Path
+        Path to the directory with test cases
     result_file : Path
         Path to the file where results will be saved
     plot_file : Path
@@ -193,7 +193,9 @@ def retrieval(
     )
     encoding = tiktoken.get_encoding("cl100k_base")
 
-    for test_file in test_files:
+    for test_file in test_dir.iterdir():
+        if test_file.suffix != ".json":
+            continue
         with open(test_file, "rt", encoding="utf-8") as f:
             test_cases = json.load(f)
         results[test_file.stem] = []
@@ -353,7 +355,7 @@ def comparison(
 @CLICommand([])
 def compare_all(
     judge_model_name: str,
-    test_files: list[Path] = [],
+    test_dir: Path,
     result_dir: Path = Path(""),
     config: Path = Path("scripts/configs/llm-analysis.toml"),
 ):
@@ -364,8 +366,8 @@ def compare_all(
     ----------
     judge_model_name : str
         Name of the model used for evaluation
-    test_files : list[Path]
-        Paths to the files with test cases
+    test_dir : Path
+        Paths to the directory with test cases
     result_dir : Path
         Path to the directory with evaluation results
     config : Path
@@ -373,8 +375,8 @@ def compare_all(
     """
     result_dir.mkdir(exist_ok=True, parents=True)
     for metric in ComparisonMetric:
-        for model1 in test_files:
-            for model2 in test_files:
+        for model1 in test_dir.iterdir():
+            for model2 in test_dir.iterdir():
                 if model1 == model2:
                     continue
                 if model1.suffix != ".json" or model2.suffix != ".json":
@@ -421,6 +423,8 @@ def visualize(
     all_models = []
 
     for file in result_dir.iterdir():
+        if file.suffix != ".json":
+            continue
         with open(file, "rt", encoding="utf-8") as f:
             data = json.load(f)
         if set(data) != {"models", "results", "metric"}:
