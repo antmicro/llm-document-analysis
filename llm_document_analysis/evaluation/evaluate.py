@@ -66,6 +66,7 @@ def run_inference(
     ] = None,
     dataset: str = "all",
     test_file: Path = Path("test.json"),
+    only_context: bool = False,
     config: Annotated[
         Config, config_option_skip_non_existing
     ] = "llm-analysis.toml",
@@ -82,6 +83,8 @@ def run_inference(
         Name of the dataset
     test_file : Path
         Path to the file with test cases
+    only_context : bool
+        Only include files from the dataset in the context
     config : Annotated[Config, config_option_skip_non_existing]
         Configuration.
 
@@ -104,6 +107,19 @@ def run_inference(
     db = Database(**config.get(Database), config=config)
     if db.lightrag:
         asyncio.run(db.initialize_lightrag())
+
+    if only_context:
+        all_ids = list(db.storage.get_chat_context_document_ids(LOCAL_ID))
+        for id in all_ids:
+            db.remove_chat_context_document(LOCAL_ID, id)
+        names = []
+        for entry in dataset_entries:
+            names.extend(
+                [source["document"]["path"] for source in entry["sources"]]
+            )
+        for name in set(names):
+            id = db.storage.get_document_id_by_name(name)
+            db.add_chat_context_document(LOCAL_ID, id)
 
     model = init_model_from_config(llm_model_name.value, config)
     model.prepare_model()
