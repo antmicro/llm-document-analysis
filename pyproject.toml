@@ -89,7 +89,6 @@ layoutanalyzer = [
 ]
 
 lightrag = [
-    "lightrag-hku",
     "accelerate",
     "bitsandbytes",
 ]
