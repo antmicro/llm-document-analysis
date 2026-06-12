@@ -11,21 +11,9 @@ import json
 import os
 from itertools import chain
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any
 
-import lightrag
 from langchain_text_splitters import MarkdownHeaderTextSplitter
-from lightrag import LightRAG, QueryParam
-from lightrag.base import DocStatus
-from lightrag.kg.shared_storage import initialize_pipeline_status
-from lightrag.llm.hf import hf_embed
-from lightrag.prompt import PROMPTS
-from lightrag.utils import (
-    EmbeddingFunc,
-    Tokenizer,
-    always_get_an_event_loop,
-    setup_logger,
-)
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Configurable
@@ -38,9 +26,12 @@ from llm_document_analysis.utils.lightrag_prompts import (
 )
 from llm_document_analysis.utils.logger import Logger
 
+if TYPE_CHECKING:
+    from lightrag.utils import Tokenizer
+
 
 def chunking_func(
-    tokenizer: Tokenizer,
+    tokenizer: "Tokenizer",
     content: str,
     split_by_character: str | None = None,
     split_by_character_only: bool = False,
@@ -122,23 +113,6 @@ def chunking_func(
     return results
 
 
-def truncate_list_by_token_size(
-    list_data: list[Any],
-    key: Callable[[Any], str],
-    max_token_size: int,
-    tokenizer: Tokenizer,
-) -> list[int]:
-    """Truncate a list of data by token size."""
-    if max_token_size <= 0:
-        return []
-    tokens = 0
-    for i, data in enumerate(list_data):
-        tokens += len(tokenizer.encode(key(data)))
-        if tokens > max_token_size:
-            return list_data[: i - 1]
-    return list_data
-
-
 class LightRAGRetriever(Configurable):
     """
     Wrapper for LightRAG.
@@ -184,10 +158,13 @@ class LightRAGRetriever(Configurable):
         """
         Initializes LightRAG.
         """
+        from lightrag import LightRAG
+        from lightrag.kg.shared_storage import initialize_pipeline_status
+        from lightrag.llm.hf import hf_embed
+        from lightrag.prompt import PROMPTS
+        from lightrag.utils import EmbeddingFunc, setup_logger
+
         setup_logger("lightrag", Logger.get_level_name())
-        lightrag.utils.truncate_list_by_token_size = (
-            truncate_list_by_token_size
-        )
         PROMPTS["entity_extraction_examples"] = entity_extraction_examples
         self.rag = LightRAG(
             working_dir=self.workspace,
@@ -239,6 +216,8 @@ class LightRAGRetriever(Configurable):
         doc_path : str
             Document path
         """
+        from lightrag.utils import always_get_an_event_loop
+
         doc_id = None
         files = self.list_files()
         for id, metadata in files.items():
@@ -257,6 +236,9 @@ class LightRAGRetriever(Configurable):
         dict[str, Any]
             Document IDs and additional information
         """
+        from lightrag.base import DocStatus
+        from lightrag.utils import always_get_an_event_loop
+
         loop = always_get_an_event_loop()
         return loop.run_until_complete(
             self.rag.get_docs_by_status(DocStatus.PROCESSED)
@@ -273,6 +255,8 @@ class LightRAGRetriever(Configurable):
         payload : dict[str, list[str]]
             Additional information about document
         """
+        from lightrag.utils import always_get_an_event_loop
+
         loop = always_get_an_event_loop()
         loop.run_until_complete(self.rag.metadata.upsert({doc_name: payload}))
 
@@ -299,6 +283,8 @@ class LightRAGRetriever(Configurable):
         tuple[str, list[SourcedParagraph]]
             Prompt to pass to the model and a list of paragraphs
         """
+        from lightrag.utils import always_get_an_event_loop
+
         loop = always_get_an_event_loop()
         return loop.run_until_complete(
             self.aquery(question, documents, keywords)
@@ -314,6 +300,8 @@ class LightRAGRetriever(Configurable):
         return results
 
     def format_context(self, entities, relationships, chunks, references):
+        from lightrag.prompt import PROMPTS
+
         entities = [
             {
                 key: entry.get(key, "")
@@ -390,6 +378,8 @@ class LightRAGRetriever(Configurable):
         tuple[str, list[SourcedParagraph]]
             Prompt to pass to the model and a list of paragraphs
         """
+        from lightrag import QueryParam
+
         param = QueryParam(
             mode=self.mode,
             only_need_context=True,
