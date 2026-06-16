@@ -10,6 +10,7 @@ Module for testing models on PDF documents.
 import asyncio
 import json
 import subprocess
+import time
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -150,6 +151,7 @@ def run_inference(
             set_context(db, names)
 
         for entry in entries[dataset]:
+            start_time = time.time()
             context = []
             keywords = (
                 model.extract_keywords(entry["question"])
@@ -166,13 +168,17 @@ def run_inference(
                 )
                 context = [p.format() for p in paragraphs]
                 prompt = entry["question"]
+            retrieval_time = time.time() - start_time
 
+            llm_start_time = time.time()
             response, _, _ = model.generate(
                 prompt,
                 context=context,
                 history=None,
                 raw=db.lightrag,
             )
+            llm_time = time.time() - llm_start_time
+            total_time = time.time() - start_time
 
             test_case = {
                 "input": entry["question"],
@@ -184,6 +190,9 @@ def run_inference(
                 "expected_sources": [
                     source["document"]["path"] for source in entry["sources"]
                 ],
+                "retrieval_time": retrieval_time,
+                "llm_time": llm_time,
+                "total_time": total_time,
             }
             test_cases.append(test_case)
 
@@ -292,6 +301,63 @@ def retrieval(
 
     with open(result_file, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=4)
+
+
+@CLICommand([])
+def time_plots(
+    test_dir: Path,
+    plot_file: Path = Path("time.png"),
+):
+    """
+    Draws plots visualizing inference time.
+
+    Parameters
+    ----------
+    test_dir : Path
+        Path to the directory with test cases
+    plot_file : Path
+        Path to the file where the plot will be saved
+    """
+    plot_results = DataFrame(
+        columns=["prompt", "model", "time [s]", "metric"],
+        dtype=int,
+    )
+    for test_file in test_dir.iterdir():
+        if test_file.suffix != ".json":
+            continue
+        with open(test_file, "rt", encoding="utf-8") as f:
+            test_cases = json.load(f)
+        for case in test_cases:
+            plot_results.loc[len(plot_results)] = {
+                "prompt": case["input"],
+                "model": test_file.stem,
+                "time [s]": case["retrieval_time"],
+                "metric": "retrieval time",
+            }
+            plot_results.loc[len(plot_results)] = {
+                "prompt": case["input"],
+                "model": test_file.stem,
+                "time [s]": case["llm_time"],
+                "metric": "LLM time",
+            }
+            plot_results.loc[len(plot_results)] = {
+                "prompt": case["input"],
+                "model": test_file.stem,
+                "time [s]": case["total_time"],
+                "metric": "total time",
+            }
+
+    fig, ax = subplots(figsize=(10, 8))
+    barplot(
+        data=plot_results,
+        x="model",
+        y="time [s]",
+        hue="metric",
+    )
+    ax.set_title("Inference time")
+    fig.tight_layout()
+    fig.savefig(plot_file)
+    close(fig)
 
 
 @CLICommand([])

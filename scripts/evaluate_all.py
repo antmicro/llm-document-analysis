@@ -115,3 +115,19 @@ command = (
     f" --plot-file {EVAL_CONTEXT}/retrieval-tokens.png"
 )
 subprocess.run(command, shell=True)
+
+# Visualize inference time
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" time_plots {RESULTS_ALL}"
+    f" --plot-file {EVAL_ALL}/time.png"
+)
+subprocess.run(command, shell=True)
+
+command = (
+    f"python3 -m llm_document_analysis.evaluation.evaluate"
+    f" time_plots {RESULTS_CONTEXT}"
+    f" --plot-file {EVAL_CONTEXT}/time.png"
+)
+subprocess.run(command, shell=True)
