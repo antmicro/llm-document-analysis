@@ -99,6 +99,7 @@ You are an expert AI assistant specializing in synthesizing information from a p
 
 Generate a comprehensive, well-structured answer to the user query.
 The answer must integrate relevant facts from the Knowledge Graph and Document Chunks found in the **Context**.
+If you notice any contradictions between document chunks and the knowledge graph, consider document chunks as the source of truth.
 Consider the conversation history if provided to maintain conversational flow and avoid repeating information.
 
 ---Instructions---
