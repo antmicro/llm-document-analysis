@@ -59,6 +59,26 @@ def load_dataset(dataset: str) -> list[dict[str, str]]:
     return dataset["prompts"]
 
 
+def set_context(db: Database, names: list[str]):
+    """
+    Prepares database for LLM inference.
+    Removes all documents from context and adds only allowed documents.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    names : list[str]
+        Names of documents to include in the context
+    """
+    all_ids = list(db.storage.get_chat_context_document_ids(LOCAL_ID))
+    for id in all_ids:
+        db.remove_chat_context_document(LOCAL_ID, id)
+    for name in set(names):
+        id = db.storage.get_document_id_by_name(name)
+        db.add_chat_context_document(LOCAL_ID, id)
+
+
 @CLICommand([Database])
 def run_inference(
     llm_model_name: Annotated[
@@ -96,70 +116,76 @@ def run_inference(
     if llm_model_name is None:
         raise typer.BadParameter("--llm-model-name is required")
 
-    if dataset == "all":
-        dataset_entries = []
-        for dir in Path("dataset").iterdir():
-            if dir.is_dir():
-                dataset_entries.extend(load_dataset(str(dir.stem)))
-    else:
-        dataset_entries = load_dataset(dataset)
-
     db = Database(**config.get(Database), config=config)
     if db.lightrag:
         asyncio.run(db.initialize_lightrag())
 
-    if only_context:
-        all_ids = list(db.storage.get_chat_context_document_ids(LOCAL_ID))
-        for id in all_ids:
-            db.remove_chat_context_document(LOCAL_ID, id)
-        names = []
-        for entry in dataset_entries:
-            names.extend(
-                [source["document"]["path"] for source in entry["sources"]]
-            )
-        for name in set(names):
-            id = db.storage.get_document_id_by_name(name)
-            db.add_chat_context_document(LOCAL_ID, id)
-
     model = init_model_from_config(llm_model_name.value, config)
     model.prepare_model()
 
+    datasets = (
+        [f.stem for f in Path("dataset").iterdir() if f.is_dir()]
+        if dataset == "all"
+        else [dataset]
+    )
+
+    entries = {}
+    names = []
+    for dataset in datasets:
+        entries[dataset] = load_dataset(dataset)
+        for entry in entries[dataset]:
+            names.extend(
+                [source["document"]["path"] for source in entry["sources"]]
+            )
+    set_context(db, names)
+
     test_cases = []
-    for entry in dataset_entries:
-        context = []
-        keywords = (
-            model.extract_keywords(entry["question"]) if db.filtering else {}
-        )
-        if db.lightrag:
-            prompt, paragraphs = db.graph_query(
-                entry["question"], LOCAL_ID, keywords
-            )
-        else:
-            paragraphs, _, _ = db.query(
-                entry["question"], 5, LOCAL_ID, keywords=keywords
-            )
-            context = [p.format() for p in paragraphs]
-            prompt = entry["question"]
+    for dataset in datasets:
+        if only_context:
+            names = []
+            for entry in entries[dataset]:
+                names.extend(
+                    [source["document"]["path"] for source in entry["sources"]]
+                )
+            set_context(db, names)
 
-        response, _, _ = model.generate(
-            prompt,
-            context=context,
-            history=None,
-            raw=db.lightrag,
-        )
+        for entry in entries[dataset]:
+            context = []
+            keywords = (
+                model.extract_keywords(entry["question"])
+                if db.filtering
+                else {}
+            )
+            if db.lightrag:
+                prompt, paragraphs = db.graph_query(
+                    entry["question"], LOCAL_ID, keywords
+                )
+            else:
+                paragraphs, _, _ = db.query(
+                    entry["question"], 5, LOCAL_ID, keywords=keywords
+                )
+                context = [p.format() for p in paragraphs]
+                prompt = entry["question"]
 
-        test_case = {
-            "input": entry["question"],
-            "actual_output": response,
-            "expected_output": entry["answer"],
-            "retrieval_context": [
-                p.model_dump(mode="json") for p in paragraphs
-            ],
-            "expected_sources": [
-                source["document"]["path"] for source in entry["sources"]
-            ],
-        }
-        test_cases.append(test_case)
+            response, _, _ = model.generate(
+                prompt,
+                context=context,
+                history=None,
+                raw=db.lightrag,
+            )
+
+            test_case = {
+                "input": entry["question"],
+                "actual_output": response,
+                "expected_output": entry["answer"],
+                "retrieval_context": [
+                    p.model_dump(mode="json") for p in paragraphs
+                ],
+                "expected_sources": [
+                    source["document"]["path"] for source in entry["sources"]
+                ],
+            }
+            test_cases.append(test_case)
 
     with open(test_file, "w", encoding="utf-8") as f:
         json.dump(test_cases, f, indent=4)
