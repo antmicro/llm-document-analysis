@@ -122,12 +122,16 @@ class VLLMModel(ChatModel):
         self,
         prompt: str,
         stream: bool = False,
+        temperature: Optional[int] = None,
     ) -> str:
         if stream:
             Logger.warning("Streaming is not supported in vLLM inference")
+        sampling_params = self.sampling_params
+        if temperature:
+            sampling_params["temperature"] = temperature
         response = self.model.generate(
             prompt,
-            sampling_params=self.sampling_params,
+            sampling_params=sampling_params,
             use_tqdm=self.use_tqdm or not self.disable_logging,
         )
         return response[0].outputs[0].text

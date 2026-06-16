@@ -148,11 +148,19 @@ class LlamaCppModel(ChatModel):
         self,
         prompt: str,
         stream: bool = False,
+        temperature: Optional[int] = None,
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
-        response = self.model.create_chat_completion(
-            messages=[{"role": "user", "content": prompt}],
-            stream=stream,
-        )
+        if temperature:
+            response = self.model.create_chat_completion(
+                messages=[{"role": "user", "content": prompt}],
+                stream=stream,
+                temperature=temperature,
+            )
+        else:
+            response = self.model.create_chat_completion(
+                messages=[{"role": "user", "content": prompt}],
+                stream=stream,
+            )
         if stream:
             return response
         response = response["choices"][0]["message"]["content"]

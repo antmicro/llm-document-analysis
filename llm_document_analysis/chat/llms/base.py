@@ -116,6 +116,7 @@ class ChatModel(config.Configurable, ABC):
         self,
         prompt: str,
         stream: bool = False,
+        temperature: Optional[int] = None,
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
         """
         Generates answer to given prompt with additional information.
@@ -126,6 +127,8 @@ class ChatModel(config.Configurable, ABC):
            Prompt for the model
         stream : bool
             Yields the answer iteratively in chunks
+        temperature: Optional[int]
+            The temperature to use for sampling
 
         Returns
         -------
@@ -223,6 +226,7 @@ class ChatModel(config.Configurable, ABC):
         ensure_max_length: bool = True,
         stream: bool = False,
         raw: bool = False,
+        temperature: Optional[int] = None,
     ) -> Union[Tuple[str, str, str], Generator[Any, Any, Any]]:
         """
         Generates answer to given prompt with additional information.
@@ -244,6 +248,8 @@ class ChatModel(config.Configurable, ABC):
             Yields the answer iteratively in chunks
         raw : bool
             Generates answer without any additional context
+        temperature: Optional[int]
+            The temperature to use for sampling
 
         Returns
         -------
@@ -252,7 +258,9 @@ class ChatModel(config.Configurable, ABC):
             or generator for response streaming
         """
         if raw:
-            return self._generate(prompt, stream=stream), None, None
+            return self._generate(
+                prompt, stream=stream, temperature=temperature
+            ), None, None
         else:
             request, summary = self.create_request(
                 prompt=prompt,
@@ -261,7 +269,9 @@ class ChatModel(config.Configurable, ABC):
                 history=history,
                 ensure_max_length=ensure_max_length,
             )
-            response = self._generate(request, stream=stream)
+            response = self._generate(
+                request, stream=stream, temperature=temperature
+            )
             return response, summary, request
 
     def extract_keywords(self, prompt: str) -> dict[str, list[str]]:

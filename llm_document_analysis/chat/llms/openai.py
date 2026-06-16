@@ -183,6 +183,7 @@ class OpenAIChat(ChatModel):
         self,
         prompt: str,
         stream: bool = False,
+        temperature: Optional[int] = None,
     ) -> str:
         if stream:
             Logger.warning("Streaming is not supported in OpenAI chat mode")
