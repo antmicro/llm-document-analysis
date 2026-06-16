@@ -48,21 +48,26 @@ for name, config in VARIANTS.items():
     subprocess.run(command, shell=True)
 
 # Evaluate response
+JUDGE_MODELS = [
+    "mistral-llamacpp",
+    "gemma-llamacpp",
+    "qwen-llamacpp",
+]
 
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
-    f" compare_all {MODEL} {RESULTS_ALL}"
-    f" --result-dir {EVAL_ALL}"
-    f" --config scripts/configs/llm-analysis.toml"
+    f" compare_all {RESULTS_ALL} --result-dir {EVAL_ALL}"
+    f" --config scripts/configs/judges.toml "
 )
+command += " ".join([f"--judge-model-name {model}" for model in JUDGE_MODELS])
 subprocess.run(command, shell=True)
 
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
-    f" compare_all {MODEL} {RESULTS_CONTEXT}"
-    f" --result-dir {EVAL_CONTEXT}"
-    f" --config scripts/configs/llm-analysis.toml"
+    f" compare_all {RESULTS_CONTEXT} --result-dir {EVAL_CONTEXT}"
+    f" --config scripts/configs/judges.toml "
 )
+command += " ".join([f"--judge-model-name {model}" for model in JUDGE_MODELS])
 subprocess.run(command, shell=True)
 
 command = (

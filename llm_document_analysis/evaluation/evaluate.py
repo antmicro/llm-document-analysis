@@ -339,6 +339,7 @@ def comparison(
             context=[],
             history=None,
             raw=True,
+            temperature=0,
         )
         results.append(json_repair.loads(response))
 
@@ -354,8 +355,8 @@ def comparison(
 
 @CLICommand([])
 def compare_all(
-    judge_model_name: str,
     test_dir: Path,
+    judge_model_name: list[str] = [],
     result_dir: Path = Path(""),
     config: Path = Path("scripts/configs/llm-analysis.toml"),
 ):
@@ -364,10 +365,10 @@ def compare_all(
 
     Parameters
     ----------
-    judge_model_name : str
-        Name of the model used for evaluation
     test_dir : Path
         Paths to the directory with test cases
+    judge_model_name : list[str]
+        Name of the model used for evaluation
     result_dir : Path
         Path to the directory with evaluation results
     config : Path
@@ -375,24 +376,26 @@ def compare_all(
     """
     result_dir.mkdir(exist_ok=True, parents=True)
     for metric in ComparisonMetric:
+        metric = metric.name
         for model1 in test_dir.iterdir():
             for model2 in test_dir.iterdir():
                 if model1 == model2:
                     continue
                 if model1.suffix != ".json" or model2.suffix != ".json":
                     continue
-                result_file = Path(
-                    result_dir
-                    / f"{model1.stem}_{model2.stem}_{metric.name}.json"
-                )
-                command = (
-                    f"python3 -m llm_document_analysis.evaluation.evaluate"
-                    f" comparison --judge-model-name {judge_model_name}"
-                    f" --test-files {model1} --test-files {model2}"
-                    f" --metric {metric.name} --result-file {result_file}"
-                    f" --config {config}"
-                )
-                subprocess.run(command, shell=True)
+                for judge in judge_model_name:
+                    result_file = Path(
+                        result_dir
+                        / f"{model1.stem}_{model2.stem}_{metric}_{judge}.json"
+                    )
+                    command = (
+                        f"python3 -m llm_document_analysis.evaluation.evaluate"
+                        f" comparison --judge-model-name {judge}"
+                        f" --test-files {model1} --test-files {model2}"
+                        f" --metric {metric} --result-file {result_file}"
+                        f" --config {config}"
+                    )
+                    subprocess.run(command, shell=True)
 
 
 @CLICommand([])
