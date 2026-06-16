@@ -206,6 +206,7 @@ def retrieval(
     result_file: Path = Path("result.json"),
     plot_file: Path = Path("retrieval.png"),
     tokenize: bool = False,
+    order: Optional[Path] = None,
 ):
     """
     Calculates context precision and recall to evaluate retrieval quality.
@@ -220,7 +221,15 @@ def retrieval(
         Path to the file where the plot will be saved
     tokenize : bool
         Calculate metrics based on tokens, not documents.
+    order : Optional[Path]
+        Path to the JSON file listing models in correct order
     """
+    if order:
+        with open(order) as f:
+            order_list = json.load(f)
+    else:
+        order_list = None
+
     results = {}
     plot_results = DataFrame(
         columns=["prompt", "model", "score", "metric"],
@@ -290,10 +299,17 @@ def retrieval(
             y="score",
             hue="metric",
             palette={"recall": color_palette()[1]},
+            order=order_list,
         )
         ax.set_title("Retrieval quality: token-level")
     else:
-        barplot(data=plot_results, x="model", y="score", hue="metric")
+        barplot(
+            data=plot_results,
+            x="model",
+            y="score",
+            hue="metric",
+            order=order_list,
+        )
         ax.set_title("Retrieval quality: document-level")
     fig.tight_layout()
     fig.savefig(plot_file)
@@ -307,6 +323,7 @@ def retrieval(
 def time_plots(
     test_dir: Path,
     plot_file: Path = Path("time.png"),
+    order: Optional[Path] = None,
 ):
     """
     Draws plots visualizing inference time.
@@ -317,7 +334,15 @@ def time_plots(
         Path to the directory with test cases
     plot_file : Path
         Path to the file where the plot will be saved
+    order : Optional[Path]
+        Path to the JSON file listing models in correct order
     """
+    if order:
+        with open(order) as f:
+            order_list = json.load(f)
+    else:
+        order_list = None
+
     plot_results = DataFrame(
         columns=["prompt", "model", "time [s]", "metric"],
         dtype=int,
@@ -353,6 +378,7 @@ def time_plots(
         x="model",
         y="time [s]",
         hue="metric",
+        order=order_list,
     )
     ax.set_title("Inference time")
     fig.tight_layout()
@@ -496,6 +522,7 @@ def visualize(
     plot_dir: Path = Path("heatmaps/"),
     markdown: Optional[Path] = None,
     latex: Optional[Path] = None,
+    order: Optional[Path] = None,
 ):
     """
     Aggregates results from JSON files by metric and model.
@@ -513,7 +540,15 @@ def visualize(
         Path to the file where markdown tables will be stored
     latex : Optional[Path]
         Path to the file where LaTeX tables will be stored
+    order : Optional[Path]
+        Path to the JSON file listing models in correct order
     """
+    if order:
+        with open(order) as f:
+            order_list = json.load(f)
+    else:
+        order_list = None
+
     all_results = {}
     all_models = []
 
@@ -585,6 +620,10 @@ def visualize(
 
         if metric == "correctness":
             fig, ax = subplots(figsize=(12, 10))
+            if order_list:
+                percentage_matrix = percentage_matrix.loc[
+                    order_list, order_list
+                ]
             draw_heatmap(percentage_matrix, "Win percentage: correctness", ax)
             fig.tight_layout()
             fig.savefig(Path(plot_dir / "correctness.png"))
@@ -614,6 +653,8 @@ def visualize(
 
     fig, axes = subplots(2, 2, figsize=(12, 11))
     for ax, (metric, matrix) in zip(axes.flat, percentage_results.items()):
+        if order_list:
+            matrix = matrix.loc[order_list, order_list]
         draw_heatmap(matrix, metric, ax)
     fig.suptitle("Win percentage", fontsize=18)
     fig.tight_layout()

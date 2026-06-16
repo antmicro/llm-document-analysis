@@ -7,6 +7,7 @@
 Script for running all measurements.
 """
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -19,6 +20,9 @@ VARIANTS = {
     "LightRAG.json": "scripts/configs/lightrag-no-filter.toml",
     "LightRAG-filter.json": "scripts/configs/lightrag.toml",
 }
+with open("order.json", "w") as f:
+    json.dump([name.split(".")[0] for name in VARIANTS.keys()], f)
+
 RESULTS_ALL = Path("results_all")
 RESULTS_CONTEXT = Path("results_context")
 RESULTS_ALL.mkdir(exist_ok=True, parents=True)
@@ -72,13 +76,13 @@ subprocess.run(command, shell=True)
 
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
-    f" visualize {EVAL_ALL} --plot-dir {EVAL_ALL}"
+    f" visualize {EVAL_ALL} --plot-dir {EVAL_ALL} --order order.json"
 )
 subprocess.run(command, shell=True)
 
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
-    f" visualize {EVAL_CONTEXT} --plot-dir {EVAL_CONTEXT}"
+    f" visualize {EVAL_CONTEXT} --plot-dir {EVAL_CONTEXT} --order order.json"
 )
 subprocess.run(command, shell=True)
 
@@ -88,7 +92,7 @@ command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_ALL}"
     f" --result-file result-all.json"
-    f" --plot-file {EVAL_ALL}/retrieval.png"
+    f" --plot-file {EVAL_ALL}/retrieval.png --order order.json"
 )
 subprocess.run(command, shell=True)
 
@@ -96,7 +100,7 @@ command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_ALL} --tokenize"
     f" --result-file result-all-tokens.json"
-    f" --plot-file {EVAL_ALL}/retrieval-tokens.png"
+    f" --plot-file {EVAL_ALL}/retrieval-tokens.png --order order.json"
 )
 subprocess.run(command, shell=True)
 
@@ -104,7 +108,7 @@ command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_CONTEXT}"
     f" --result-file result-context.json"
-    f" --plot-file {EVAL_CONTEXT}/retrieval.png"
+    f" --plot-file {EVAL_CONTEXT}/retrieval.png --order order.json"
 )
 subprocess.run(command, shell=True)
 
@@ -112,7 +116,7 @@ command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_CONTEXT} --tokenize"
     f" --result-file result-context-tokens.json"
-    f" --plot-file {EVAL_CONTEXT}/retrieval-tokens.png"
+    f" --plot-file {EVAL_CONTEXT}/retrieval-tokens.png --order order.json"
 )
 subprocess.run(command, shell=True)
 
@@ -121,13 +125,13 @@ subprocess.run(command, shell=True)
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" time_plots {RESULTS_ALL}"
-    f" --plot-file {EVAL_ALL}/time.png"
+    f" --plot-file {EVAL_ALL}/time.png --order order.json"
 )
 subprocess.run(command, shell=True)
 
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" time_plots {RESULTS_CONTEXT}"
-    f" --plot-file {EVAL_CONTEXT}/time.png"
+    f" --plot-file {EVAL_CONTEXT}/time.png --order order.json"
 )
 subprocess.run(command, shell=True)
