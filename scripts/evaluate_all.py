@@ -55,7 +55,6 @@ for name, config in VARIANTS.items():
 JUDGE_MODELS = [
     "mistral-llamacpp",
     "gemma-llamacpp",
-    "qwen-llamacpp",
 ]
 
 command = (
@@ -91,7 +90,6 @@ subprocess.run(command, shell=True)
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_ALL}"
-    f" --result-file result-all.json"
     f" --plot-file {EVAL_ALL}/retrieval.png --order order.json"
 )
 subprocess.run(command, shell=True)
@@ -99,7 +97,6 @@ subprocess.run(command, shell=True)
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_ALL} --tokenize"
-    f" --result-file result-all-tokens.json"
     f" --plot-file {EVAL_ALL}/retrieval-tokens.png --order order.json"
 )
 subprocess.run(command, shell=True)
@@ -107,7 +104,6 @@ subprocess.run(command, shell=True)
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_CONTEXT}"
-    f" --result-file result-context.json"
     f" --plot-file {EVAL_CONTEXT}/retrieval.png --order order.json"
 )
 subprocess.run(command, shell=True)
@@ -115,7 +111,6 @@ subprocess.run(command, shell=True)
 command = (
     f"python3 -m llm_document_analysis.evaluation.evaluate"
     f" retrieval {RESULTS_CONTEXT} --tokenize"
-    f" --result-file result-context-tokens.json"
     f" --plot-file {EVAL_CONTEXT}/retrieval-tokens.png --order order.json"
 )
 subprocess.run(command, shell=True)

@@ -21,7 +21,7 @@ import yaml
 from matplotlib.axes import Axes
 from matplotlib.pyplot import close, subplots
 from pandas import DataFrame
-from seaborn import barplot, color_palette, heatmap, light_palette
+from seaborn import barplot, heatmap, light_palette
 
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
@@ -203,7 +203,6 @@ def run_inference(
 @CLICommand([])
 def retrieval(
     test_dir: Path,
-    result_file: Path = Path("result.json"),
     plot_file: Path = Path("retrieval.png"),
     tokenize: bool = False,
     order: Optional[Path] = None,
@@ -215,8 +214,6 @@ def retrieval(
     ----------
     test_dir : Path
         Path to the directory with test cases
-    result_file : Path
-        Path to the file where results will be saved
     plot_file : Path
         Path to the file where the plot will be saved
     tokenize : bool
@@ -245,78 +242,73 @@ def retrieval(
         results[test_file.stem] = []
         for case in test_cases:
             if tokenize:
-                expected = set(encoding.encode(case["input"]))
+                prompt = set(encoding.encode(case["input"]))
+                expected = set(encoding.encode(case["expected_output"]))
                 sentences = [
                     " ".join(entry["sentences"])
                     for entry in case["retrieval_context"]
                 ]
                 actual = set(encoding.encode("\n".join(sentences)))
+                prompt_recall = len(prompt & actual) / len(prompt)
+                expected_recall = len(expected & actual) / len(expected)
+                plot_results.loc[len(plot_results)] = {
+                    "prompt": case["input"],
+                    "model": test_file.stem,
+                    "score": prompt_recall,
+                    "metric": "prompt",
+                }
+                plot_results.loc[len(plot_results)] = {
+                    "prompt": case["input"],
+                    "model": test_file.stem,
+                    "score": expected_recall,
+                    "metric": "expected response",
+                }
             else:
                 expected = set(case["expected_sources"])
                 actual = set(
                     [entry["filename"] for entry in case["retrieval_context"]]
                 )
-            precision = len(expected & actual) / len(actual)
-            recall = len(expected & actual) / len(expected)
-            f1 = (
-                2 * precision * recall / (precision + recall)
-                if precision + recall > 0
-                else 0
-            )
-            results[test_file.stem].append(
-                {
+                precision = len(expected & actual) / len(actual)
+                recall = len(expected & actual) / len(expected)
+                f1 = (
+                    2 * precision * recall / (precision + recall)
+                    if precision + recall > 0
+                    else 0
+                )
+                plot_results.loc[len(plot_results)] = {
                     "prompt": case["input"],
-                    "expected": list(expected),
-                    "actual": list(actual),
-                    "precision": precision,
-                    "recall": recall,
+                    "model": test_file.stem,
+                    "score": precision,
+                    "metric": "precision",
                 }
-            )
-            plot_results.loc[len(plot_results)] = {
-                "prompt": case["input"],
-                "model": test_file.stem,
-                "score": precision,
-                "metric": "precision",
-            }
-            plot_results.loc[len(plot_results)] = {
-                "prompt": case["input"],
-                "model": test_file.stem,
-                "score": recall,
-                "metric": "recall",
-            }
-            plot_results.loc[len(plot_results)] = {
-                "prompt": case["input"],
-                "model": test_file.stem,
-                "score": f1,
-                "metric": "f1",
-            }
+                plot_results.loc[len(plot_results)] = {
+                    "prompt": case["input"],
+                    "model": test_file.stem,
+                    "score": recall,
+                    "metric": "recall",
+                }
+                plot_results.loc[len(plot_results)] = {
+                    "prompt": case["input"],
+                    "model": test_file.stem,
+                    "score": f1,
+                    "metric": "f1",
+                }
 
     fig, ax = subplots(figsize=(10, 8))
-    if tokenize:
-        barplot(
-            data=plot_results[plot_results["metric"] == "recall"],
-            x="model",
-            y="score",
-            hue="metric",
-            palette={"recall": color_palette()[1]},
-            order=order_list,
-        )
-        ax.set_title("Retrieval quality: token-level")
-    else:
-        barplot(
-            data=plot_results,
-            x="model",
-            y="score",
-            hue="metric",
-            order=order_list,
-        )
-        ax.set_title("Retrieval quality: document-level")
+    barplot(
+        data=plot_results,
+        x="model",
+        y="score",
+        hue="metric",
+        order=order_list,
+    )
+    name = "token" if tokenize else "document"
+    metric = " recall" if tokenize else ""
+    ax.set_title(f"Retrieval quality: {name}-level{metric}")
+    ax.set_ylim(0, 1)
     fig.tight_layout()
     fig.savefig(plot_file)
     close(fig)
-
-    with open(result_file, "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=4)
 
 
 @CLICommand([])
