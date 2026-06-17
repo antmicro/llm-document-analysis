@@ -379,6 +379,119 @@ def time_plots(
 
 
 @CLICommand([])
+def time_comparison(
+    test_dir_1: Path,
+    test_dir_2: Path,
+    time_plot_file: Path = Path("time.png"),
+    token_plot_file: Path = Path("tokens.png"),
+    order: Optional[Path] = None,
+):
+    """
+    Draws plots visualizing inference time and token usage
+    for pairs of models within two test directories.
+
+    Parameters
+    ----------
+    test_dir_1 : Path
+        Path to the directory with test cases
+    test_dir_2 : Path
+        Path to the directory with test cases
+    time_plot_file : Path
+        Path to the file where the plot will be saved
+    token_plot_file : Path
+        Path to the file where the plot will be saved
+    order : Optional[Path]
+        Path to the JSON file listing models in correct order
+    """
+    if order:
+        with open(order) as f:
+            order_list = json.load(f)
+    else:
+        order_list = None
+
+    encoding = tiktoken.get_encoding("cl100k_base")
+
+    time_results = DataFrame(
+        columns=["prompt", "model", "time [s]", "version"],
+        dtype=int,
+    )
+    token_results = DataFrame(
+        columns=["prompt", "model", "token count", "version"],
+        dtype=int,
+    )
+    for test_file in test_dir_1.iterdir():
+        if test_file.suffix != ".json":
+            continue
+        test_file_2 = test_dir_2 / test_file.name
+        with open(test_file, "rt", encoding="utf-8") as f:
+            test_cases_1 = json.load(f)
+        with open(test_file_2, "rt", encoding="utf-8") as f:
+            test_cases_2 = json.load(f)
+        for case1, case2 in zip(test_cases_1, test_cases_2):
+            time_results.loc[len(time_results)] = {
+                "prompt": case1["input"],
+                "model": test_file.stem,
+                "time [s]": case1["llm_time"],
+                "version": "reasoning off",
+            }
+            time_results.loc[len(time_results)] = {
+                "prompt": case1["input"],
+                "model": test_file.stem,
+                "time [s]": case2["llm_time"],
+                "version": "reasoning on",
+            }
+            token_results.loc[len(token_results)] = {
+                "prompt": case1["input"],
+                "model": test_file.stem,
+                "token count": len(encoding.encode(case1["actual_output"])),
+                "version": "response: reasoning off",
+            }
+            if "</think>" in case2["actual_output"]:
+                reasoning, response = case2["actual_output"].split("</think>")
+            else:
+                print("no token!")
+                continue
+            token_results.loc[len(token_results)] = {
+                "prompt": case1["input"],
+                "model": test_file.stem,
+                "token count": len(encoding.encode(response)),
+                "version": "response: reasoning on",
+            }
+            token_results.loc[len(token_results)] = {
+                "prompt": case1["input"],
+                "model": test_file.stem,
+                "token count": len(encoding.encode(reasoning)),
+                "version": "reasoning",
+            }
+
+    fig, ax = subplots(figsize=(10, 8))
+    barplot(
+        data=time_results,
+        x="model",
+        y="time [s]",
+        hue="version",
+        order=order_list,
+    )
+    ax.set_title("LLM inference time")
+    fig.tight_layout()
+    fig.savefig(time_plot_file)
+    close(fig)
+
+    fig, ax = subplots(figsize=(10, 8))
+    barplot(
+        data=token_results,
+        x="model",
+        y="token count",
+        hue="version",
+        order=order_list,
+    )
+    ax.set_title("Token usage")
+    fig.tight_layout()
+    fig.savefig(token_plot_file)
+    close(fig)
+
+
+@CLICommand([])
 def comparison(
     judge_model_name: Annotated[
         ModelNames, Recommended(ModelNames.MISTRAL)
@@ -426,6 +539,13 @@ def comparison(
     for test_file in test_files:
         with open(test_file, "rt", encoding="utf-8") as f:
             test_cases = json.load(f)
+
+        for i, case in enumerate(test_cases):
+            if "</think>" in case["actual_output"]:
+                response = case["actual_output"].split("</think>")[-1]
+                case.update({"actual_output": response})
+                test_cases[i] = case
+
         data.append(test_cases)
         models.append(test_file.stem)
 
@@ -506,6 +626,63 @@ def compare_all(
                         f" --config {config}"
                     )
                     subprocess.run(command, shell=True)
+
+
+@CLICommand([])
+def compare_equivalent(
+    test_dir_1: Path,
+    test_dir_2: Path,
+    judge_model_name: list[str] = [],
+    result_dir: Path = Path(""),
+    config: Path = Path("scripts/configs/llm-analysis.toml"),
+):
+    """
+    Instead of comparing all models in one directory, takes two directories
+    as parameters and compares models with the same between them.
+
+    Parameters
+    ----------
+    test_dir_1 : Path
+        Path to the directory with test cases
+    test_dir_2 : Path
+        Path to the directory with test cases
+    judge_model_name : list[str]
+        Name of the model used for evaluation
+    result_dir : Path
+        Path to the directory with evaluation results
+    config : Path
+        Configuration.
+    """
+    result_dir.mkdir(exist_ok=True, parents=True)
+    for metric in ComparisonMetric:
+        metric = metric.name
+        for model1 in test_dir_1.iterdir():
+            if model1.suffix != ".json":
+                continue
+            model2 = test_dir_2 / model1.name
+            for judge in judge_model_name:
+                result_file = Path(
+                    result_dir / f"{model1.stem}_{metric}_{judge}_1.json"
+                )
+                command = (
+                    f"python3 -m llm_document_analysis.evaluation.evaluate"
+                    f" comparison --judge-model-name {judge}"
+                    f" --test-files {model1} --test-files {model2}"
+                    f" --metric {metric} --result-file {result_file}"
+                    f" --config {config}"
+                )
+                subprocess.run(command, shell=True)
+                result_file = Path(
+                    result_dir / f"{model1.stem}_{metric}_{judge}_2.json"
+                )
+                command = (
+                    f"python3 -m llm_document_analysis.evaluation.evaluate"
+                    f" comparison --judge-model-name {judge}"
+                    f" --test-files {model2} --test-files {model1}"
+                    f" --metric {metric} --result-file {result_file}"
+                    f" --config {config}"
+                )
+                subprocess.run(command, shell=True)
 
 
 @CLICommand([])

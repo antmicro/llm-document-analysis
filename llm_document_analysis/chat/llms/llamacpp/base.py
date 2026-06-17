@@ -163,10 +163,7 @@ class LlamaCppModel(ChatModel):
             )
         if stream:
             return response
-        response = response["choices"][0]["message"]["content"]
-        if self.separator and (self.separator in response):
-            response = response.split(self.separator)[-1].lstrip("\n")
-        return response
+        return response["choices"][0]["message"]["content"]
 
     @classmethod
     def config_name(cls) -> str:
