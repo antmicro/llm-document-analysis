@@ -269,6 +269,19 @@ class Session:
         )
         self.db.remove_chat_context_document(chat_id, doc_id=doc_id, tag=tag)
 
+    def add_local_docs(self, chat_id: ChatId):
+        """
+        Adds documents with local owner to chat context.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat Id
+        """
+        docs = self.db.get_user_document_entries("local")
+        for doc in docs:
+            self.add_to_chat(chat_id, doc.id)
+
     def get_chat_document_entries(
         self, chat_id: ChatId
     ) -> Iterable[ChatDocumentInformation]:

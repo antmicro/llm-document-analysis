@@ -160,6 +160,8 @@ class TaskType(Enum):
     REMOVE_CHAT_DOCS = auto()
     # Remove files
     REMOVE_CHAT_DOCUMENT_BY_TAG = auto()
+    # Add local documents
+    ADD_LOCAL_DOCS = auto()
 
     ################
     # Manage user #
@@ -1121,6 +1123,31 @@ def remove_chat_document_by_tag(
     code = FileActionCode.REMOVED
     action = FileAction(doc_id=0, name="", tag=tag, code=code)
     return ResponseFileActions(file_actions=[action])
+
+
+@worker_task(TaskType.ADD_LOCAL_DOCS)
+def add_local_docs(
+    session_id: str, chat_id: ChatId, logger: logging.Logger
+) -> FileActionCode:
+    """
+    Adds documents with local owner to chat context.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    chat_id : ChatId
+        Chat Id
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    FileActionCode
+        Result of the task
+    """
+    manager.add_local_docs(session_id, chat_id)
+    return FileActionCode.ADDED
 
 
 @worker_task(TaskType.CHAT_DOCUMENTS_INFO)

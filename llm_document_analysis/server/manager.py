@@ -505,6 +505,19 @@ class SessionManager:
             chat_id, doc_id=doc_id, tag=tag
         )
 
+    def add_local_docs(self, id: str, chat_id: ChatId):
+        """
+        Adds documents with local owner to chat context.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat Id
+        """
+        self.session_mapping[id].add_local_docs(chat_id)
+
     def get_chat_document_entries(
         self, id: str, chat_id: ChatId
     ) -> Iterable[ChatDocumentInformation]:
