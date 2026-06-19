@@ -45,6 +45,4 @@ for q in questions:
     command.append("--questions")
     command.append(q)
 
-result = subprocess.run(command)
-if result.returncode != 0:
-    raise RuntimeError("Chat did not finish successfully")
+subprocess.run(command, check=True)
