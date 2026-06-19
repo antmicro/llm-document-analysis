@@ -226,6 +226,7 @@ class ServerWithWorker(FastAPI):
         system_state_ttl: float = 1.0,
         polling_time: float = 0.2,
         error_cooldown: int = 60 * ERROR_COOLDOWN_MINUTES,
+        expose_local_documents: bool = False,
         config: Config | None = None,
     ):
         """
@@ -252,6 +253,8 @@ class ServerWithWorker(FastAPI):
             Amount of seconds between two server errors for the latter to be
             handled. If time does not exceed the given interval, the server
             stops
+        expose_local_documents : bool
+            Adds documents with local user to web chat context
         config : Config | None
             Configuration
         """
@@ -328,6 +331,7 @@ class ServerWithWorker(FastAPI):
         self.llm_model_name = llm_model_name
         self.config = config or Config({})
         self.store = FileStore(**self.config.get(FileStore))
+        self.expose_local_documents = expose_local_documents
 
         self.static_files = StaticFiles(directory=frontend_dir, html=True)
         self.app_session = FastAPI()
@@ -662,7 +666,12 @@ class ServerWithWorker(FastAPI):
             New chat id
         """
         session_id = request.cookies.get(SESSION_KEY)
-        return await self.add_request(TaskType.NEW_CHAT, session_id, None)
+        chat = await self.add_request(TaskType.NEW_CHAT, session_id, None)
+        if self.expose_local_documents:
+            await self.add_request(
+                TaskType.ADD_LOCAL_DOCS, session_id, chat.id
+            )
+        return chat
 
     @server_endpoints.register_method("/prompt", SESSION_APP, method="post")
     async def receive_prompt(

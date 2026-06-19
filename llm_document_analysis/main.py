@@ -484,6 +484,9 @@ def server(
         server_endpoints,
         https=config.get(Website).get("https"),
         llm_model_name=llm_model_name,
+        expose_local_documents=config.get(Website).get(
+            "expose_local_documents"
+        ),
         config=config,
     )
 

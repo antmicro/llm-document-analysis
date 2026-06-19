@@ -26,6 +26,7 @@ class Website(Configurable):
         "port": 7777,
         "https": False,
         "server_resources": Path("./server_resources"),
+        "expose_local_documents": False,
     }
 
     def __init__(
@@ -34,6 +35,7 @@ class Website(Configurable):
         port: int = values["port"],
         https: bool = values["https"],
         server_resources: Path = values["server_resources"],
+        expose_local_documents: bool = values["expose_local_documents"],
     ):
         """
         Initialise values to configure the backend with them.
@@ -50,6 +52,8 @@ class Website(Configurable):
             )
         if server_resources:
             Website.values["server_resources"] = Path(server_resources)
+        if isinstance(expose_local_documents, bool):
+            Website.values["expose_local_documents"] = expose_local_documents
 
     @classmethod
     def attach_web_config(cls, config: Config) -> Config:
@@ -106,5 +110,11 @@ class Website(Configurable):
                 default=cls.values["server_resources"],
                 help="Directory to store resources uploaded from clients.",
                 converter=PathConverter,
+            ),
+            Parameter(
+                name="expose_local_documents",
+                arg_type=bool,
+                default=cls.values["expose_local_documents"],
+                help="Adds documents with local owner to web chat context.",
             ),
         ]
