@@ -1,0 +1,33 @@
+[website]
+host = "0.0.0.0"
+port = 7777
+https = false
+server_resources = "./server_resources"
+
+[database]
+location = "db"
+lightrag = true
+
+[logger]
+verbosity = "INFO"
+
+[llm]
+
+[llm.openai]
+model = "mistral-small3.1:latest"
+server = "127.0.0.1"
+port = "11434"
+
+[lightragretriever]
+llm_model_name = "Qwen/Qwen3-4B-Instruct-2507"
+tokenizer = "sentence-transformers/all-MiniLM-L6-v2"
+embedding_model = "BAAI/bge-large-en-v1.5"
+embedding_dim = 1024
+workspace = "db/lightrag"
+mode = "hybrid"
+
+[parsers.pdf]
+chunk_size = 0
+describe_images = true
+description_model = "Qwen/Qwen3-VL-4B-Instruct"
+description_prompt = "Describe the image. Be consise and accurate. Do not make assumptions."
