@@ -73,7 +73,7 @@ class Role(Enum):
 
 
 @register_model("openai")
-class OpenAIChat(ChatModel):
+class OpenAIChat(ChatModel, config.Configurable):
     """Class handling communication with any OpenAI-compliant server."""
 
     def __init__(
@@ -83,7 +83,7 @@ class OpenAIChat(ChatModel):
         port: int,
         protocol: str = "http",
         api_key: Optional[str] = None,
-        timeout: float = 25,
+        timeout: float = 120,
     ):
         """
         Set up basic information required to connect to the server.
