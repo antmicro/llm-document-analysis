@@ -1,5 +1,7 @@
 # LLM document analysis
 
+Copyright (c) 2026 [Antmicro](https://www.antmicro.com)
+
 This project provides a set of tools for analyzing documents of various types (text, HTML, PDF, ...) using vector databases and large language models.
 
 ## Installation
@@ -29,46 +31,11 @@ To run the web UI for the project, install additional dependencies for the serve
 uv pip install -e ".[website]"
 ```
 
-## Quickstart
+## Preparing the knowledge base
 
-1. Generate .txt files from a documentation of your choice
-
-   Run `make text` in a sphinx-based documentation directory.
-
-2. Scrape the files
-
-   ```bash
-   llm-analysis scrap 'text/**/*.txt'
-   ```
-
-   > **Note**: This step is optional. You can add documents directly from CLI and/or GUI mode.
-
-3. Run the project
-
-   To use LLM document analysis in CLI mode, simply run the following command in you terminal:
-
-   ```bash
-   llm-analysis chat --llm-model-name gptoss-llamacpp --config ./scripts/configs/llm-analysis.toml
-   ```
-
-   This will automatically download the model from the Hugging Face repository listed in the config and store it in cache.
-
-   If you wish to use a local model, provide the path to it with the appropriate flag. To see the available models and options, use `--help`.
-
-   To run the server, execute:
-
-   ```bash
-   JWT_SECRET="<jwt-secret-string>" llm-analysis server --llm-vllm-mistral-model-path ./Mistral-7B-Instruct-v0.2 --llm-model-name mistral
-   ```
-
-   The output of this command will show you the IP address and port used by the server.
-   By default it is [http://0.0.0.0:7777](http://0.0.0.0:7777).
-   You can open a browser and go to this address to use the web client.
-
-## Preparing the documents for analysis
-
-The tool uses vector databases to store documents and find the most relevant paragraphs with regard to the input queries.
-We can create entries in the vector database for our documents with the `llm-analysis scrap` command:
+LLM Document Analysis uses **retrieval-augmented generation (RAG)** to find the most relevant document chunks with regard to the each query.
+You can create entries in the vector database for your documents with the `llm-analysis scrap` command.
+Provide a glob pattern to parse multiple files with one command:
 
 ```bash
 llm-analysis scrap 'text/**/*.txt' ...
@@ -88,18 +55,9 @@ Contents of parsed documents can be viewed with the `llm-analysis show_document`
 llm-analysis show_document 'path/to/document'
 ```
 
-## Finding most relevant paragraphs in the vector database
+> **Note**: You can also manage documents directly from CLI and/or GUI mode using the special commands.
 
-To search for paragraphs with a similar meaning to the query in the created database run:
-
-```bash
-llm-analysis query --question '...'
-```
-
-## Using the LLM in CLI chat mode
-
-Once we have the database, in addition to querying it with `llm-analysis query`, we can also use LLM to analyse those documents, with the help of the created database and Retrieval Augmented Generation approaches.
-In this approach, the LLM is fed with documents relevant to the asked query, so that it can produce relevant responses given the broader context.
+## Running the CLI chat
 
 Start the chat with:
 
@@ -107,18 +65,20 @@ Start the chat with:
 llm-analysis chat --llm-model-name llama-llamacpp --config ./scripts/configs/llm-analysis-cpu.toml
 ```
 
-If database is not in default location, `--db-location` and `--db-table` can be specified to provide the correct paths.
+Select one of the supported models with the `--llm-model-name` parameter.
 
-In the chat, you can use special commands preceded by `!`. Use `!help` to check the list of available options.
+Check available options with:
 
+```bash
+llm-analysis chat --help
+```
 
-## Running Web UI
+## Running the web UI
 
-All of the CLI features can be accessed through browser interface.
-The tool provides a server allowing multiple users to interface with the same model using different sets of documents.
-It can be used as a local LLM server accessible through a browser, where multiple users work on different documents using reasonable hardware setup (depending on the selected model).
+All of the CLI features can also be accessed through a browser interface.
+LLM document analysis provides a server that allows multiple users to interface with the same model using different sets of documents.
 
-To use the Web UI, first install additional packages:
+To use the web UI, first install additional packages:
 
 ```bash
 uv pip install -e '.[website]'
@@ -132,25 +92,37 @@ In deployment, it can be created e.g. with:
 python3 -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-To run the server, execute:
-
-```
-JWT_SECRET="<jwt-secret-string>" llm-analysis server ...
-```
-
-with the model of your choice, e.g.
+You can now run the server with the model of your choice, e.g.
 
 ```bash
 JWT_SECRET="<jwt-secret-string>" llm-analysis server --llm-model-name llama-llamacpp --config ./scripts/configs/llm-analysis-cpu.toml
 ```
 
-By default server runs on `http://0.0.0.0:7777`
+By default the server runs on `http://0.0.0.0:7777`
 
 Use `--help` to see more options.
 For development, the following command will restart the server each time the changes are introduced:
 
 ```
 uvicorn --host [HOST] --port [PORT] --reload llm_document_analysis.website.backend:app
+```
+
+## Chat functionality
+
+In CLI chat and web UI alike, you can use special commands preceded by `!`.
+Type `!help` to check the list of available options.
+
+## Configuration
+
+The project uses configuration files in TOML format.
+Ready-made configs for various use cases are available in the `scripts/configs/` directory.
+You can also create your own file and pass it to any command by setting the `--config` parameter.
+Most notably, the file needs to include the path to the LLM used for the chat.
+This can either be a local path, or, in case of `llama-cpp` models, a HuggingFace repository ID along with a specific model file.
+
+```toml
+[llm.llamacpp.gemma]
+model_path = ["ggml-org/gemma-4-26B-A4B-it-GGUF", "gemma-4-26B-A4B-it-Q8_0.gguf"]
 ```
 
 ## Testing the project
