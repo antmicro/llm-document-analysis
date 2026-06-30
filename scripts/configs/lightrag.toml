@@ -5,7 +5,7 @@ https = false
 server_resources = "./server_resources"
 
 [database]
-location = "test-db/db"
+location = "db"
 lightrag = true
 
 [logger]
@@ -42,8 +42,22 @@ llm_model_name = "Qwen/Qwen3-4B-Instruct-2507"
 tokenizer = "sentence-transformers/all-MiniLM-L6-v2"
 embedding_model = "BAAI/bge-large-en-v1.5"
 embedding_dim = 1024
-workspace = "test-db/lightrag"
+workspace = "db/lightrag"
 mode = "hybrid"
+entity_types = '''
+  Classify each entity using one of the following types. If no type fits, use `Other`.
+
+  - Device: Electronic components, integrated circuits, boards
+  - Project: Software tools, repositories
+  - Organization: Companies, institutions, government bodies, groups
+  - Concept: Abstract ideas, theories, principles, beliefs
+  - Method: Procedures, techniques, algorithms, workflows
+  - Data: Quantitative or structured information (statistics, datasets, measurements)
+  - Interface: Interfaces or pins of devices
+  - Feature: Functionalities of projects or devices
+  - Register: Hardware registers of devices
+  - Procedure: Functions, methods, implementations of features
+'''
 
 [parsers.pdf]
 chunk_size = 0

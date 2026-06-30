@@ -11,7 +11,7 @@ import json
 import os
 from itertools import chain
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 from langchain_text_splitters import MarkdownHeaderTextSplitter
 from transformers import AutoModel, AutoTokenizer
@@ -126,6 +126,7 @@ class LightRAGRetriever(Configurable):
         embedding_dim: int,
         workspace: Path,
         mode: str,
+        entity_types: Optional[str],
     ):
         """
         Initializes LightRAG parameters.
@@ -146,6 +147,9 @@ class LightRAGRetriever(Configurable):
         mode : str
             LightRAG mode to use when generating an answer.
             Available options: local, global, hybrid. mix. naive.
+        entity_types : Optional[str]
+            Formatted list of entities that can be extracted
+            along with their descriptions.
         """
         self.llm_model_name = llm_model_name
         self.tokenizer = AutoTokenizer.from_pretrained(tokenizer)
@@ -153,6 +157,7 @@ class LightRAGRetriever(Configurable):
         self.embedding_dim = embedding_dim
         self.workspace = workspace
         self.mode = mode
+        self.entity_types = entity_types
 
     async def initialize_rag(self):
         """
@@ -180,6 +185,7 @@ class LightRAGRetriever(Configurable):
                 ),
             ),
             chunking_func=chunking_func,
+            addon_params={"entity_types_guidance": self.entity_types},
         )
         if not os.path.exists(self.workspace):
             os.mkdir(self.workspace)
