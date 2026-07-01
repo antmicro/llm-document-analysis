@@ -91,6 +91,7 @@ layoutanalyzer = [
 lightrag = [
     "accelerate",
     "bitsandbytes",
+    "lightrag-hku @ https://github.com/antmicro/lightrag/archive/filtering-documents.zip"
 ]
 
 [build-system]
