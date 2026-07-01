@@ -126,7 +126,7 @@ class LightRAGRetriever(Configurable):
         embedding_dim: int,
         workspace: Path,
         mode: str,
-        entity_types: Optional[str],
+        entity_types: Optional[str] = None,
     ):
         """
         Initializes LightRAG parameters.
@@ -185,7 +185,9 @@ class LightRAGRetriever(Configurable):
                 ),
             ),
             chunking_func=chunking_func,
-            addon_params={"entity_types_guidance": self.entity_types},
+            addon_params={"entity_types_guidance": self.entity_types}
+            if self.entity_types
+            else {},
         )
         if not os.path.exists(self.workspace):
             os.mkdir(self.workspace)
