@@ -69,7 +69,7 @@ Select one of the supported models with the `--llm-model-name` parameter.
 
 Check available options with:
 
-```bash
+```
 llm-analysis chat --help
 ```
 
