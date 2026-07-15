@@ -1152,7 +1152,7 @@ class ServerWithWorker(FastAPI):
         self,
         request: Request,
         tags: list[str],
-        file_types: list[str],
+        file_types: list[str] = [],
         files: list[UploadFile] = [],
         urls: list[str] = [],
         chat_id: ChatId = Form(None),
@@ -1187,10 +1187,54 @@ class ServerWithWorker(FastAPI):
 
         Raises
         ------
-        ValueError
-            Raised if simultaneously `files` and `tags` were not supplied.
+        HTTPException
+            If neither urls, files, nor tags have been provided.
+            If when provided with urls or files, the lists of corresponding
+                file_types or tags are not the same length.
         """
         session_id = request.cookies.get(SESSION_KEY)
+
+        # Validate params integrity:
+        if not (urls or files or tags):
+            raise HTTPException(
+                status_code=422,
+                details="Either tags, files, or urls must be provided.",
+            )
+
+        if urls:
+            if len(tags) != len(urls):
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "When providing a list of urls,"
+                        "a list ofcorresponding tags must also be provided."
+                    ),
+                )
+            if len(file_types) != len(urls):
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "When providing a list of urls, a list of"
+                        "corresponding file_types must also be provided."
+                    ),
+                )
+        elif files:
+            if len(tags) != len(files):
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "When providing a list of files,"
+                        "a list of corresponding tags must also be provided."
+                    ),
+                )
+            if len(file_types) != len(files):
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "When providing a list of files, a list of"
+                        "corresponding file_types must also be provided."
+                    ),
+                )
 
         if urls:
             file_items = self.receive_pdf_file_from_url(
