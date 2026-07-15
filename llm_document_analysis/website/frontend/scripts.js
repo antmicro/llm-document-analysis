@@ -148,7 +148,7 @@ function textAreaInput(block) {
   const inputText = document.getElementById("input-text");
   const buttons = [];
   buttons.push(
-    ...document.getElementById("choose-buttons").querySelectorAll("button")
+    ...document.getElementById("choose-files-buttons").querySelectorAll("button")
   );
   buttons.push(
     ...document.getElementById("manage-buttons").querySelectorAll("button")
@@ -454,7 +454,7 @@ async function postFormData(formData) {
  * Updates highlighting of new filenames in the upload table.
  */
 function updateUploadHighlight() {
-  const table = globalThis.uploadTable;
+  const table = globalThis.localUploadTable;
   const rows = table.rows().data().toArray();
 
   let sameFilenameFlag = false;
@@ -493,17 +493,17 @@ function updateUploadHighlight() {
     });
   });
 
-  document.getElementById("upload-button").disabled = sameFilenameFlag;
+  document.getElementById("send-files-button").disabled = sameFilenameFlag;
 
   return sameFilenameFlag;
 }
 
 /**
- * Collects the information from the `uploadTable`, calls `postFiles`,
+ * Collects the information from the `localUploadTable`, calls `postFiles`,
  * closes the modal for uploading.
  */
 function sendFiles() {
-  const table = globalThis.uploadTable;
+  const table = globalThis.localUploadTable;
   const rows = table.rows().data().toArray();
 
   // For each row, get information and file
@@ -530,7 +530,36 @@ function sendFiles() {
   }
 
   postFiles(collected);
-  closeUpload();
+  closeLocalUpload();
+}
+
+/**
+ * Collects the information from the `urlUploadTable`, calls `postUrls`,
+ * closes the modal for uploading.
+ */
+function sendUrls() {
+  const table = globalThis.urlUploadTable;
+  const rows = table.rows().data().toArray();
+
+  // For each row, get information and file
+  const collected = Array.from(
+    rows.map((_rowIdx, i) => {
+      let url = table.custom.urls[i + 1];
+      const tag = table.cell(i, table.custom.tagColumn).node().innerText;
+      const type = table.cell(i, table.custom.typeColumn).node().innerText;
+
+
+      const fileItem = new FileItem();
+      fileItem.url = url;
+      fileItem.tag = tag;
+      fileItem.type = type;
+
+      return fileItem;
+    })
+  );
+
+  postUrls(collected);
+  closeUrlUpload();
 }
 
 /**
@@ -725,8 +754,8 @@ function reportException(error, context) {
  * and prints corresponding information.
  * @async
  */
-async function chooseManual() {
-  const table = globalThis.uploadTable;
+async function chooseFiles() {
+  const table = globalThis.localUploadTable;
 
   const newFiles = Array.from(await selectFiles());
 
@@ -769,8 +798,8 @@ async function chooseManual() {
       // If current had the same filename => remove all other "same-filename"
       // and add "new-filename" if needed
       if (newFilename[0].classList.contains("same-filename")) {
-        document.getElementById("upload-button").disabled = false;
-        globalThis.uploadTable.rows().every((rowIdx) => {
+        document.getElementById("send-files-button").disabled = false;
+        globalThis.localUploadTable.rows().every((rowIdx) => {
           const otherNewFilename = table
             .cell(rowIdx, table.custom.newNameColumn)
             .node().childNodes[0];
@@ -931,7 +960,7 @@ async function fetchTypeOptions() {
 }
 
 /**
- * Creates dropdown for a document(tag) of the file in `uploadTable`. Updates
+ * Creates dropdown for a document(tag) of the file in `localUploadTable`. Updates
  * all the dropdowns when user enters new tag.
  * @param {HTMLElement|jQuery} cell - jQuery cell of the table.
  * @param {SelectizeOptions} tagOptions - An array of options with value and text.
@@ -979,12 +1008,28 @@ function createTypeDropdown(cell, typeOptions, initialType = null) {
 }
 
 /**
- * Callback for updating all Selectize dropdowns of tag of `uploadTable`
+ * Callback for updating all Selectize dropdowns of tag of the currently opened upload table.
  * when new tag is entered.
  * @param {string} tag - Text of the new option.
  */
 function addGlobalTagOption(tag) {
-  const table = globalThis.uploadTable;
+  // Determine which table is currently being displayed.
+  let table = null;
+  const url_upload_menu = document.getElementById("url-upload-menu");
+  const local_upload_menu = document.getElementById("local-upload-menu");
+
+  if (url_upload_menu.style.display === "flex") {
+    table = globalThis.urlUploadTable;
+  }
+
+  if (local_upload_menu.style.display === "flex") {
+    table = globalThis.localUploadTable;
+  }
+
+  if (table === null) {
+    return;
+  }
+
   if (!table.custom.tagOptions.options.some((option) => option.value === tag)) {
     const newOption = new SelectizeOption(tag, tag);
     table.custom.tagOptions.options.push(newOption);
@@ -993,11 +1038,27 @@ function addGlobalTagOption(tag) {
 }
 
 /**
- * Adds a new option for all Selectize dropdowns of tag of `uploadTable`.
+ * Adds a new option for all Selectize dropdowns of tag of the currently opened upload table.
  * @param {SelectizeOption} tag - Tag with value and text.
  */
 function updateAllDropdowns(newOption) {
-  const table = globalThis.uploadTable;
+  // Determine which table is currently being displayed.
+  let table = null;
+  const url_upload_menu = document.getElementById("url-upload-menu");
+  const local_upload_menu = document.getElementById("local-upload-menu");
+
+  if (url_upload_menu.style.display === "flex") {
+    table = globalThis.urlUploadTable;
+  }
+
+  if (local_upload_menu.style.display === "flex") {
+    table = globalThis.localUploadTable;
+  }
+
+  if (table === null) {
+    return;
+  }
+
   table.rows().every(function (rowIdx) {
     const cell = table.cell(rowIdx, table.custom.tagColumn).node();
     const $select = $(cell).find(".tag-dropdown")[0].selectize;
@@ -1256,8 +1317,8 @@ function removeFiles() {
  * @param {string} id - Id of the modal
  */
 function closeModal(id) {
-  if (id === "upload-menu") {
-    closeUpload();
+  if (id === "local-upload-menu") {
+    closeLocalUpload();
   } else if (id === "manage-menu") {
     closeManage();
   }
@@ -1271,12 +1332,56 @@ globalThis.onclick = function (event) {
   }
 };
 
+
+/**
+ * Opens modal for picking source from which files will be uploaded.
+ */
+function openUploadSource() {
+  const modal = document.getElementById("upload-source-modal");
+
+  // Open modal
+  modal.style.display = "flex";
+
+  const button_local = document.getElementById("upload-source-local");
+  const button_url = document.getElementById("upload-source-url");
+
+  button_local.addEventListener("click", uploadLocal);
+  button_url.addEventListener("click", uploadUrl);
+}
+
+async function uploadLocal() {
+  closeUploadSource();
+  openLocalUpload();
+
+}
+
+async function uploadUrl() {
+  closeUploadSource();
+  openUrlUpload();
+}
+
+/**
+ * Closes modal for picking upload source.
+ */
+function closeUploadSource() {
+  const modal = document.getElementById("upload-source-modal");
+
+  // Close modal
+  modal.style.display = "none";
+
+
+  const button_local = document.getElementById("upload-source-local");
+  const button_url = document.getElementById("upload-source-url");
+  button_local.removeEventListener("click", uploadLocal);
+  button_url.removeEventListener("click", uploadUrl);
+}
+
 /**
  * Opens modal for uploading files with a table.
  */
-function openUpload() {
-  const table = globalThis.uploadTable;
-  const modal = document.getElementById("upload-menu");
+function openLocalUpload() {
+  const table = globalThis.localUploadTable;
+  const modal = document.getElementById("local-upload-menu");
 
   // Open modal
   modal.style.display = "flex";
@@ -1288,9 +1393,9 @@ function openUpload() {
 /**
  * Closes modal for uploading and cleans up the data.
  */
-function closeUpload() {
-  const table = globalThis.uploadTable;
-  const modal = document.getElementById("upload-menu");
+function closeLocalUpload() {
+  const table = globalThis.localUploadTable;
+  const modal = document.getElementById("local-upload-menu");
 
   // Close modal
   modal.style.display = "none";
@@ -1298,6 +1403,134 @@ function closeUpload() {
   table.custom.files = {};
   table.custom.uniqueId = 0;
   table.custom.tagOptions = null;
+}
+
+/**
+ * Compose an element for querying a user for url.
+ * @returns {Promise<?string>} A promise that resolves to url or null if user cancels.
+ */
+function selectUrl() {
+  const modal = document.getElementById("select-url-modal");
+  const url_address = document.getElementById("url-address");
+  modal.style.display = "flex";
+  url_address.value = "";
+
+  const button_submit = document.getElementById("select-url-submit");
+  const button_cancel = document.getElementById("select-url-cancel");
+
+  return new Promise((resolve) => {
+    button_submit.addEventListener("click", () => {
+      modal.style.display = "none";
+      resolve(url_address.value);
+    }, { once: true });
+    button_cancel.addEventListener("click", () => {
+      modal.style.display = "none";
+      resolve(null);
+    }, { once: true });
+  });
+}
+
+/**
+ * Opens menu for uploading URLs with a table.
+ */
+function openUrlUpload() {
+  const table = globalThis.urlUploadTable;
+  const modal = document.getElementById("url-upload-menu");
+
+  // Open modal
+  modal.style.display = "flex";
+  table.custom.urls = {};
+  table.custom.uniqueId = 0;
+  table.custom.tagOptions = [];
+}
+
+/**
+ * Closes modal for uploading URLs and cleans up the data.
+ */
+function closeUrlUpload() {
+  const table = globalThis.urlUploadTable;
+  const modal = document.getElementById("url-upload-menu");
+
+  // Close modal
+  modal.style.display = "none";
+  table.clear().draw();
+  table.custom.urls = {};
+  table.custom.uniqueId = 0;
+  table.custom.tagOptions = null;
+}
+
+async function chooseUrl() {
+  const table = globalThis.urlUploadTable;
+
+  const url = await selectUrl();
+  if (url == null) {
+    return;
+  }
+
+  let typeOptions = TypeOptions.getInstance();
+  if (typeOptions === undefined) typeOptions = await fetchTypeOptions();
+  table.custom.tagOptions = await fetchTagOptions();
+
+  const pdfTypeOption = typeOptions
+    .selectizeOptions
+    .options
+    .find((option) => option.value === "pdf");
+
+  if (pdfTypeOption === undefined) {
+    appendHistory(new HistoryEntryBot("*You cannot upload PDF from URL as your model doesn't support that filetype!*"))
+    return;
+  }
+
+  let pdfTypeOptions = new SelectizeOptions(
+    Array.of(pdfTypeOption),
+    pdfTypeOption
+  );
+
+
+  let initialOptions = {};
+  try {
+    await setInitialOptions(
+      pdfTypeOptions,
+      table.custom.tagOptions
+    )
+  } catch (_) {
+    return;
+  }
+
+  const id = table.custom.uniqueId + 1;
+  table.custom.uniqueId = id;
+  table.custom.urls[id] = url;
+
+  const newRow = table.row.add(
+        $(`<tr id="${id}">
+           <td><pre spellcheck="false">${url}</pre></td>
+           <td><select class='tag-dropdown'></select></td>
+           <td><select class='tag-dropdown no-backspace'></select></td>
+           <td><span class="row-remove-span">&times;</span></td>
+         </tr>`)[0]
+    ).draw().node();
+
+  const closeButton = $(newRow).find("span.row-remove-span").eq(0);
+  closeButton.on("click", function () {
+    const id = $(newRow)[0].id;
+    delete table.custom.urls[id];
+    table.row(newRow).remove().draw(false);
+  });
+
+  // Create dropdowns
+  createTagDropdown(
+    $(newRow).find("td").eq(table.custom.tagColumn),
+    table.custom.tagOptions,
+    null
+  );
+
+  createTypeDropdown(
+    $(newRow).find("td").eq(table.custom.typeColumn),
+    pdfTypeOptions,
+    pdfTypeOption
+  );
+
+
 }
 
 /**
@@ -1475,7 +1708,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   // Table for uploading
-  const uploadTable = $("#upload-table").DataTable({
+  const localUploadTable = $("#local-upload-table").DataTable({
     paging: false,
     info: false,
     searching: false,
@@ -1493,9 +1726,9 @@ document.addEventListener("DOMContentLoaded", () => {
     },
   });
 
-  globalThis.uploadTable = uploadTable;
+  globalThis.localUploadTable = localUploadTable;
 
-  uploadTable.custom = {
+  localUploadTable.custom = {
     files: {},
     uniqueId: 0,
     tagOptions: null,
@@ -1505,9 +1738,47 @@ document.addEventListener("DOMContentLoaded", () => {
     typeColumn: 3,
   };
 
-  uploadTable.on("draw", function () {
-    const button = document.getElementById("upload-button");
-    if (uploadTable.rows().count() == 0) {
+  localUploadTable.on("draw", function () {
+    const button = document.getElementById("send-files-button");
+    if (localUploadTable.rows().count() == 0) {
+      button.disabled = true;
+    } else {
+      button.disabled = false;
+    }
+  });
+
+  // Table for urls uploading
+  const urlUploadTable = $("#url-upload-table").DataTable({
+    paging: false,
+    info: false,
+    searching: false,
+    ordering: true,
+    autoWidth: false,
+    lengthChange: false,
+    columnDefs: [
+      {
+        targets: [1, 2, 3],
+        orderable: false,
+      },
+    ],
+    language: {
+      emptyTable: "No URLs entered",
+    },
+  });
+
+  globalThis.urlUploadTable = urlUploadTable;
+
+  urlUploadTable.custom = {
+    urls: {},
+    uniqueId: 0,
+    tagOptions: null,
+    tagColumn: 1,
+    typeColumn: 2,
+  };
+
+  urlUploadTable.on("draw", function () {
+    const button = document.getElementById("send-urls-button");
+    if (urlUploadTable.rows().count() == 0) {
       button.disabled = true;
     } else {
       button.disabled = false;

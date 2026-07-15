@@ -285,7 +285,7 @@ body {
   font-size: large;
 }
 
-#input-text, #component-name {
+#input-text, #component-name, #url-address {
   flex-grow: 11;
 
   resize: none;
@@ -474,7 +474,8 @@ body {
   overflow: auto;
 }
 
-#choose-buttons,
+#choose-files-buttons,
+#choose-urls-buttons,
 #manage-buttons {
   display: flex;
   flex-direction: row;
@@ -633,14 +634,14 @@ table.dataTable tbody td .done {
   margin-bottom: auto;
   margin-left: auto;
   margin-right: auto;
-  width: 20%;
+  width: 40%;
   height: fit-content;
   max-height: 60%;
   overflow: auto;
 }
 
 #init-options {
-  display: block;
+  display: flex;
 }
 
 #init-options .selectize-input {

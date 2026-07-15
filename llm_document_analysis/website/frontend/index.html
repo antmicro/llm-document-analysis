@@ -61,7 +61,7 @@ SPDX-License-Identifier: Apache-2.0
       <textarea id="input-text"></textarea>
       <div class="input-buttons">
         <button id="input-send" class="hovered" onclick="sendButton()">Send</button>
-        <button id="input-files" class="hovered" onclick="openUpload()">Upload</button>
+        <button id="input-files" class="hovered" onclick="openUploadSource()">Upload</button>
         <button id="input-files" class="hovered" onclick="openManage()">Manage files</button>
         <button id="input-files" class="hovered" onclick="openComponent()">Add component</button>
         <div class="feedback-buttons">
@@ -70,13 +70,14 @@ SPDX-License-Identifier: Apache-2.0
         </div>
       </div>
     </div>
+
     <!-- Upload files -->
-    <div id="upload-menu" class="modal">
-      <div id="upload-contents" class="modal-content">
-        <span id="upload-close" class="modal-close" onclick="closeUpload()">&times;</span>
-        <h2 class="modal-title">Choose files</h2>
+    <div id="local-upload-menu" class="modal">
+      <div id="local-upload-contents" class="modal-content">
+        <span id="local-upload-close" class="modal-close" onclick="closeLocalUpload()">&times;</span>
+        <h2 class="modal-title">Choose Files</h2>
         <div class="modal-zone">
-          <table id="upload-table" class="display dark" style="width:100%">
+          <table id="local-upload-table" class="display dark" style="width:100%">
             <thead>
               <tr>
                 <th>Old filename</th>
@@ -90,9 +91,35 @@ SPDX-License-Identifier: Apache-2.0
             </tbody>
           </table>
         </div>
-        <div id="choose-buttons" class="input-buttons">
-          <button id="choose-button" class="hovered modal-button" onclick="chooseManual()">Choose</button>
-          <button id="upload-button" class="hovered modal-button" onclick="sendFiles()" disabled>Upload</button>
+        <div id="choose-files-buttons" class="input-buttons">
+          <button id="choose-file-button" class="hovered modal-button" onclick="chooseFiles()">Choose</button>
+          <button id="send-files-button" class="hovered modal-button" onclick="sendFiles()" disabled>Upload</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload URLs -->
+    <div id="url-upload-menu" class="modal">
+      <div id="url-upload-contents" class="modal-content">
+        <span id="url-upload-close" class="modal-close" onclick="closeUrlUpload()">&times;</span>
+        <h2 class="modal-title">Choose URLs</h2>
+        <div class="modal-zone">
+          <table id="url-upload-table" class="display dark" style="width:100%">
+            <thead>
+              <tr>
+                <th>URL</th>
+                <th>Tag</th>
+                <th>Type</th>
+                <th></th> <!-- Remove buttons -->
+              </tr>
+            </thead>
+            <tbody>
+            </tbody>
+          </table>
+        </div>
+        <div id="choose-urls-buttons" class="input-buttons">
+          <button id="choose-url-button" class="hovered modal-button" onclick="chooseUrl()">Choose</button>
+          <button id="send-urls-button" class="hovered modal-button" onclick="sendUrls()" disabled>Upload</button>
         </div>
       </div>
     </div>
@@ -126,7 +153,6 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     </div>
 
-
     <!-- Input initial options -->
     <div id="init-modal" class="modal init-modal">
       <div id="init-modal-contents" class="modal-content init-modal-content">
@@ -150,6 +176,31 @@ SPDX-License-Identifier: Apache-2.0
         <div id="init-buttons" class="input-buttons">
           <button id="component-cancel" class="hovered modal-button">Cancel</button>
           <button id="component-submit" class="hovered modal-button">Submit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pick file upload source -->
+    <div id="upload-source-modal" class="modal init-modal">
+      <div id="upload-source-modal-contents" class="modal-content init-modal-content">
+        <h2 class="modal-title">Upload Source</h2>
+        <div id="init-buttons" class="input-buttons">
+          <button id="upload-source-local" class="hovered modal-button">Local Files</button>
+          <button id="upload-source-url" class="hovered modal-button">URLs</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pick url to upload -->
+    <div id="select-url-modal" class="modal init-modal">
+      <div id="select-url-modal-contents" class="modal-content init-modal-content">
+        <h2 class="modal-title">Enter URL</h2>
+        <div id="init-options">
+          <textarea id="url-address"></textarea>
+        </div>
+        <div id="init-buttons" class="input-buttons">
+          <button id="select-url-cancel" class="hovered modal-button">Cancel</button>
+          <button id="select-url-submit" class="hovered modal-button">Submit</button>
         </div>
       </div>
     </div>

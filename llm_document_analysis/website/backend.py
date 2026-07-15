@@ -1153,7 +1153,7 @@ class ServerWithWorker(FastAPI):
         request: Request,
         tags: list[str],
         file_types: list[str],
-        files: list[UploadFile],
+        files: list[UploadFile] = [],
         urls: list[str] = [],
         chat_id: ChatId = Form(None),
     ) -> ResponseFileActions:
