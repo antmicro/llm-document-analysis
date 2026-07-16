@@ -30,6 +30,7 @@ from llm_document_analysis.db import Database, DocumentInsertQueryDB
 from llm_document_analysis.extract.formats import ParserException
 from llm_document_analysis.extract.parsers import Parser
 from llm_document_analysis.extract.scraping import (
+    download_files,
     expand_patterns,
 )
 from llm_document_analysis.retrieval.base import Retriever
@@ -63,6 +64,8 @@ def scrap(
     sources: List[str],
     sources_type: SourceTypes = SourceTypes.AUTO,
     name: Optional[str] = None,
+    download: Optional[bool] = False,
+    download_dir: Optional[Path] = ".downloads",
     config: Annotated[Config, config_option] = "llm-analysis.toml",
 ):
     """
@@ -78,6 +81,11 @@ def scrap(
         Expected type of sources, used for choosing right parser function
     name : Optional[str]
         Name of the tag under which the given sources will be shared
+    download : Optional[bool]
+        Treat SOURCES as a list of URLs that will be fetched before processing
+    download_dir : Optional[Path]
+        Directory to which requested files will be downloaded.
+        Applies only if --download is specified.
     config : Annotated[Config, config_option]
         Configuration.
 
@@ -89,6 +97,22 @@ def scrap(
     import tqdm
 
     Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
+
+    if download:
+        try:
+            download_dir.mkdir(parents=True, exist_ok=True)
+        except Exception as ex:
+            Logger.warning(f"Failed to create download directory: {ex}")
+            typer.Exit(code=1)
+        downloaded = download_files(sources, download_dir)
+        Logger.info(
+            f"Successfully downloaded {len(downloaded)} "
+            f"file{'' if len(downloaded) == 0 else 's'}"
+        )
+        sources = downloaded
+    else:
+        sources = expand_patterns(sources)
+
     db = Database(**config.get(Database), config=config)
     if db.lightrag:
         asyncio.run(db.initialize_lightrag())
@@ -102,7 +126,7 @@ def scrap(
             raise typer.BadParameter(f'Tag name "{name}"')
 
     # calculate embeddings and insert them
-    for source in tqdm.tqdm(expand_patterns(sources)):
+    for source in tqdm.tqdm(sources):
         try:
             doc_id = db.add_document(
                 DocumentInsertQueryDB(

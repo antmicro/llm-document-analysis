@@ -45,6 +45,7 @@ dependencies = [
     "tabulate",
     "openai",
     "watchfiles>=1.2.0",
+    "requests>=2.32.5",
 ]
 
 [project.optional-dependencies]

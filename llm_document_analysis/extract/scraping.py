@@ -7,9 +7,12 @@
 Module with functions used for extracting content from files.
 """
 
+import urllib
 from glob import glob
 from pathlib import Path
 from typing import Callable, Iterator, List, Optional, Union
+
+import requests
 
 from llm_document_analysis.config import Config
 from llm_document_analysis.extract.formats import (
@@ -62,6 +65,70 @@ def expand_patterns(patterns: List[str]) -> List[Path]:
     for source in patterns:
         result_sources.extend(map(Path, glob(source, recursive=True)))
     return result_sources
+
+
+def download_files(urls: List[str], download_dir: Path) -> List[Path]:
+    """
+    Fetch documents from given list of urls to a given directory.
+
+    Parameters
+    ----------
+    urls: List[str]
+        URLs to fetch
+    download_dir: Path
+        Directory to which files will be downloaded
+
+    Returns
+    -------
+    List[Path]
+        A list of path to downloaded files
+
+    """
+    downloaded = []
+
+    if type(download_dir) is str:
+        download_dir = Path(download_dir)
+
+    try:
+        download_dir.mkdir(exist_ok=True, parents=True)
+    except Exception as e:
+        Logger.warn(f"Failed to create {download_dir}: {e}")
+
+    for url in urls:
+        split_result = urllib.parse.urlsplit(url)
+        if split_result.hostname == "" or split_result.hostname is None:
+            Logger.warn(f"Could not find hostname in {url}. Skipping.")
+            continue
+        if split_result.path == "" or split_result.path is None:
+            Logger.warn(f"Could not find filename in {url}. Skipping.")
+            continue
+
+        filename = split_result.path.split("/")[-1]
+        filepath = download_dir / filename
+
+        try:
+            response = requests.get(url, timeout=30, stream=True)
+        except requests.RequestException as e:
+            Logger.warn(f"Request failed: {e}. Skipping.")
+            continue
+
+        if response.status_code != 200:
+            Logger.warn(
+                f"Failed to fetch {url} with status code"
+                f"HTTP{response.status_code}. Skipping."
+            )
+            continue
+
+        Logger.info(f"Downloading {url} as {filepath}")
+        with open(filepath, "wb") as f:
+            for chunk in response.iter_content(chunk_size=128):
+                f.write(chunk)
+
+        Logger.info(f"Successfully downloaded {filename}")
+
+        downloaded.append(filepath)
+
+    return downloaded
 
 
 def parse_file(
