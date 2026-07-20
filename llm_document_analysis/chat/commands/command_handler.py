@@ -10,6 +10,7 @@ Module for working with commands in the interactive mode.
 import inspect
 import re
 import shlex
+import tempfile
 from collections import defaultdict
 from contextlib import nullcontext, redirect_stdout
 from functools import wraps
@@ -45,6 +46,7 @@ from llm_document_analysis.extract.formats import (
     RankedParagraph,
 )
 from llm_document_analysis.extract.scraping import (
+    download_files,
     expand_patterns,
 )
 from llm_document_analysis.retrieval.storage.entry import (
@@ -261,6 +263,7 @@ class CommandHandler:
         self,
         processor: Callable[[str, Dict], Any],
         sources: Optional[Iterable[Union[str, Path]]] = None,
+        download: Optional[bool] = False,
     ) -> str:
         """
         Iterates over a list of documents and processes them.
@@ -272,6 +275,8 @@ class CommandHandler:
         sources: Optional[Iterable[Union[str, Path]]]
             Documents to process. If not provided, all chat documents are taken
             into account
+        download: Optional[bool]
+            Treat sources as URLs.
 
         Returns
         -------
@@ -282,8 +287,14 @@ class CommandHandler:
 
         data = defaultdict(list)
 
+        download_dir = None
+
         if not sources:
             sources = map(lambda x: x.document.path, self.get_entries())
+        elif download:
+            download_dir = tempfile.TemporaryDirectory()
+            downloaded = download_files(sources, download_dir.name)
+            sources = map(str, downloaded)
         else:
             sources = map(str, expand_patterns(sources))
 
@@ -310,6 +321,9 @@ class CommandHandler:
             except ValueError as ex:
                 Logger.warning(f"Unexpected error with {source}: {ex}")
 
+        if download_dir:
+            download_dir.cleanup()
+
         return "\n".join(
             f"{key}: {value}" for ((_, key), value) in sorted(data.items())
         )
@@ -318,6 +332,7 @@ class CommandHandler:
     def ctx_document_add(
         self,
         sources: List[str],
+        download: Optional[bool] = False,
     ) -> str:
         """
         Adds new document to the current analysis.
@@ -326,6 +341,8 @@ class CommandHandler:
         ----------
         sources : List[str]
             Documents to add
+        download: Optional[bool]
+            Treat sources as URLs and download them before processing
 
         Returns
         -------
@@ -340,6 +357,7 @@ class CommandHandler:
                 "Added to context",
             ),
             sources,
+            download,
         )
 
     @register_command()
@@ -390,6 +408,7 @@ class CommandHandler:
         tag: str = "",
         force: bool = False,
         context: bool = True,
+        download: Optional[bool] = False,
     ) -> str:
         """
         Adds new document to the database and context.
@@ -406,6 +425,8 @@ class CommandHandler:
             Whether to update existing documents
         context : bool
             Whether to add documents to context
+        download: Optional[bool]
+            Treat sources as URLs and download them before processing
 
         Returns
         -------
@@ -438,7 +459,7 @@ class CommandHandler:
                     )
                     data[(50, "Existed")].append(source)
 
-        return self.process_documents(processor, sources)
+        return self.process_documents(processor, sources, download)
 
     @register_command()
     def document_refresh(

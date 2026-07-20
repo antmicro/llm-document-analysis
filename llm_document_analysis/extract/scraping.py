@@ -67,7 +67,7 @@ def expand_patterns(patterns: List[str]) -> List[Path]:
     return result_sources
 
 
-def download_files(urls: List[str], download_dir: Path) -> List[Path]:
+def download_files(urls: List[str], download_dir: Path | str) -> List[Path]:
     """
     Fetch documents from given list of urls to a given directory.
 
@@ -75,7 +75,7 @@ def download_files(urls: List[str], download_dir: Path) -> List[Path]:
     ----------
     urls: List[str]
         URLs to fetch
-    download_dir: Path
+    download_dir: Path | str
         Directory to which files will be downloaded
 
     Returns
