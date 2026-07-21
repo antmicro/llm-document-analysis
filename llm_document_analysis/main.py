@@ -418,41 +418,9 @@ def chat(
     chat.start(db, questions)
 
 
-@CLICommand(
-    [
-        FileStore,
-        Encoder,
-        Reranker,
-        Retriever,
-        Database,
-        ChatModel,
-        Parser,
-        LightRAGRetriever,
-        type(Logger),
-        Website,
-    ],
-    configurable=True,
-)
-def server(
-    llm_model_name: Annotated[
-        ModelNames, Recommended(ModelNames.MISTRAL)
-    ] = None,
-    config: Annotated[Config, config_option] = "llm-analysis.toml",
-):
+def _run_server(llm_model_name, config):
     """
-    Starts the LLM document analysis server.
-
-    Parameters
-    ----------
-    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
-        Name of the model
-    config : Annotated[Config, config_option]
-        Configuration.
-
-    Raises
-    ------
-    typer.BadParameter
-        Raised when required option was not specified
+    Server setup wrapper for the server cli command.
     """
     from llm_document_analysis.website.backend import (
         ServerWithWorker,
@@ -499,6 +467,83 @@ def server(
             config.get(type(Logger)).get("verbosity", "WARN")
         ],
     )
+
+
+@CLICommand(
+    [
+        FileStore,
+        Encoder,
+        Reranker,
+        Retriever,
+        Database,
+        ChatModel,
+        Parser,
+        LightRAGRetriever,
+        type(Logger),
+        Website,
+    ],
+    configurable=True,
+)
+def server(
+    llm_model_name: Annotated[
+        ModelNames, Recommended(ModelNames.MISTRAL)
+    ] = None,
+    config: Annotated[Config, config_option] = "llm-analysis.toml",
+    reload: Optional[bool] = False,
+):
+    """
+    Starts the LLM document analysis server.
+
+    Parameters
+    ----------
+    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+        Name of the model
+    config : Annotated[Config, config_option]
+        Configuration.
+    reload : Optional[bool]
+        Reload server on file change
+    """
+    if reload:
+        from multiprocessing import Process
+        from pathlib import Path
+
+        from rich.console import Console
+        from rich.style import Style
+        from watchfiles import PythonFilter, watch
+
+        style = Style(color="red", bold=True)
+        console = Console(style=style)
+
+        console.print("DEV: Starting dev server...")
+
+        project_dir = Path(__file__).parent.resolve()
+
+        console.print(
+            f"DEV: Watching for python file changes in {project_dir}"
+        )
+
+        console.print("DEV: Starting dev server...")
+
+        p = Process(target=_run_server, args=[llm_model_name, config])
+        p.start()
+
+        for changes in watch(project_dir, watch_filter=PythonFilter()):
+            changed_files = ", ".join(
+                set(map(lambda change: change[1], changes))
+            )
+
+            console.print(
+                f"Datected changes in {changed_files}, restarting server..."
+            )
+
+            p.terminate()
+            p.join()
+
+            p = Process(target=_run_server, args=[llm_model_name, config])
+            p.start()
+
+    else:
+        _run_server(llm_model_name, config)
 
 
 @CLICommand(

@@ -104,7 +104,7 @@ Use `--help` to see more options.
 For development, the following command will restart the server each time the changes are introduced:
 
 ```
-uvicorn --host [HOST] --port [PORT] --reload llm_document_analysis.website.backend:app
+JWT_SECRET="<jwt-secret-string>" llm-analysis server --llm-model-name llama-llamacpp --config ./scripts/configs/llm-analysis-cpu.toml --reload
 ```
 
 ## Chat functionality
