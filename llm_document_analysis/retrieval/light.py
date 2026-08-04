@@ -19,7 +19,6 @@ from transformers import AutoModel, AutoTokenizer
 from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import Document, SourcedParagraph
 from llm_document_analysis.retrieval.filter import filter
-from llm_document_analysis.utils.lightrag_hf import hf_model_complete
 from llm_document_analysis.utils.lightrag_prompts import (
     context_prompt,
     entity_extraction_examples,
@@ -28,6 +27,10 @@ from llm_document_analysis.utils.logger import Logger
 
 if TYPE_CHECKING:
     from lightrag.utils import Tokenizer
+
+
+LLM_MODEL_NAME = None
+LLM_BASE_URL = None
 
 
 def chunking_func(
@@ -113,6 +116,29 @@ def chunking_func(
     return results
 
 
+async def llm_model_func(
+    prompt, system_prompt=None, history_messages=[], **kwargs
+) -> str:
+    """
+    OpenAI API compatible LLM function.
+    """
+    from lightrag.llm.openai import openai_complete_if_cache
+
+    os.environ["LLM_TIMEOUT"] = "1200"
+    os.environ["OPENAI_LLM_MAX_TOKENS"] = "9000"
+
+    return await openai_complete_if_cache(
+        model=LLM_MODEL_NAME,
+        prompt=prompt,
+        system_prompt=system_prompt,
+        history_messages=history_messages,
+        base_url=LLM_BASE_URL,
+        api_key="placeholder",
+        timeout=600,
+        **kwargs,
+    )
+
+
 class LightRAGRetriever(Configurable):
     """
     Wrapper for LightRAG.
@@ -121,6 +147,7 @@ class LightRAGRetriever(Configurable):
     def __init__(
         self,
         llm_model_name: str,
+        llm_base_url: str,
         tokenizer: str,
         embedding_model: str,
         embedding_dim: int,
@@ -135,6 +162,8 @@ class LightRAGRetriever(Configurable):
         ----------
         llm_model_name : str
             Name of the Hugging Face LLM
+        llm_base_url : str
+            URL to the model running OpenAI API
         tokenizer : str
             Name of the Hugging Face tokenizer model
         embedding_model : str
@@ -151,7 +180,11 @@ class LightRAGRetriever(Configurable):
             Formatted list of entities that can be extracted
             along with their descriptions.
         """
-        self.llm_model_name = llm_model_name
+        global LLM_MODEL_NAME
+        global LLM_BASE_URL
+        LLM_MODEL_NAME = llm_model_name
+        LLM_BASE_URL = llm_base_url
+
         self.tokenizer = AutoTokenizer.from_pretrained(tokenizer)
         self.embedding_model = AutoModel.from_pretrained(embedding_model)
         self.embedding_dim = embedding_dim
@@ -173,7 +206,7 @@ class LightRAGRetriever(Configurable):
         PROMPTS["entity_extraction_examples"] = entity_extraction_examples
         self.rag = LightRAG(
             working_dir=self.workspace,
-            llm_model_func=hf_model_complete,
+            llm_model_func=llm_model_func,
             llm_model_name=self.llm_model_name,
             embedding_func=EmbeddingFunc(
                 embedding_dim=self.embedding_dim,
@@ -189,6 +222,10 @@ class LightRAGRetriever(Configurable):
             addon_params={"entity_types_guidance": self.entity_types}
             if self.entity_types
             else {},
+            max_parallel_insert=4,
+            llm_model_max_async=8,
+            embedding_batch_num=64,
+            embedding_func_max_async=16,
         )
         if not os.path.exists(self.workspace):
             os.mkdir(self.workspace)
