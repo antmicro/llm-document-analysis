@@ -19,7 +19,8 @@ server = "127.0.0.1"
 port = "11434"
 
 [lightragretriever]
-llm_model_name = "Qwen/Qwen3-4B-Instruct-2507"
+llm_model_name = "mistral-small3.1:latest"
+llm_base_url = "http://localhost:11434/v1"
 tokenizer = "sentence-transformers/all-MiniLM-L6-v2"
 embedding_model = "BAAI/bge-large-en-v1.5"
 embedding_dim = 1024

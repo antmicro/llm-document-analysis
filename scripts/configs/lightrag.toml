@@ -39,7 +39,8 @@ n_gpu_layers = -1
 model_path = "/dev/null"
 
 [lightragretriever]
-llm_model_name = "Qwen/Qwen3-4B-Instruct-2507"
+llm_model_name = "gateway-model"
+llm_base_url = "http://localhost:3000/v1"
 tokenizer = "sentence-transformers/all-MiniLM-L6-v2"
 embedding_model = "BAAI/bge-large-en-v1.5"
 embedding_dim = 1024
@@ -59,6 +60,12 @@ entity_types = '''
   - Register: Hardware registers of devices
   - Procedure: Functions, methods, implementations of features
 '''
+max_parallel_insert = 4
+llm_model_max_async = 8
+embedding_batch_num = 64
+embedding_func_max_async = 16
+llm_timeout = 1200
+llm_max_tokens = 9000
 
 [parsers.pdf]
 chunk_size = 0
