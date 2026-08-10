@@ -198,19 +198,18 @@ def create_components_database(
         if "?" in filename:
             filename = filename.split("?")[0]
 
+        doc_id = db.storage.get_document_id_by_name(filename)
+        if not doc_id:
+            Logger.warning(f"Document is not in the database: {url}")
+            continue
+
+        for component in values["ids"]:
+            db.add_component(name=component, doc_id=doc_id)
+
         if db.lightrag:
             db.add_metadata(filename, values["info"])
         else:
-            doc_id = db.storage.get_document_id_by_name(filename)
-            if not doc_id:
-                Logger.warning(f"Document is not in the database: {url}")
-                continue
-
-            for component in values["ids"]:
-                db.add_component(name=component, doc_id=doc_id)
-
-            else:
-                db.add_payload(doc_id, values["info"])
+            db.add_payload(doc_id, values["info"])
 
     if db.lightrag:
         asyncio.run(db.rag.rag.metadata.index_done_callback())
