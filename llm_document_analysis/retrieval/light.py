@@ -388,6 +388,9 @@ class LightRAGRetriever(Configurable):
         """
         from lightrag import QueryParam
 
+        if not documents:
+            return question, []
+
         param = QueryParam(
             mode=self.mode,
             only_need_context=True,
