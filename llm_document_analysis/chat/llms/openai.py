@@ -83,7 +83,7 @@ class OpenAIChat(ChatModel, config.Configurable):
         port: int,
         protocol: str = "http",
         api_key: Optional[str] = None,
-        timeout: float = 120,
+        timeout: float = 1800,
     ):
         """
         Set up basic information required to connect to the server.
@@ -137,7 +137,7 @@ class OpenAIChat(ChatModel, config.Configurable):
         self.model_prepared = False
         self.session = None
         self.history = History()
-        self.server = f"{protocol}://{server}:{port}/api/chat"
+        self.server = f"{protocol}://{server}:{port}/v1/chat/completions"
         self.model = model
         self.api_key = api_key
         self.timeout = timeout
@@ -216,6 +216,7 @@ class OpenAIChat(ChatModel, config.Configurable):
                 f"{response.status_code}. \nReason: {response.reason} "
                 f"due to {reason}"
             )
+
         Logger.info("An HTTP response was received from: %s", self.server)
         Logger.debug(
             "The OpenAI client received a response from the server.\n"
@@ -227,8 +228,9 @@ class OpenAIChat(ChatModel, config.Configurable):
 
         json_response = response.json()
         if (
-            "message" not in json_response
-            or "content" not in json_response["message"]
+            "choices" not in json_response
+            or "message" not in json_response["choices"][0]
+            or "content" not in json_response["choices"][0]["message"]
         ):
             raise ModelResponseMissing(
                 f"The {self.model} model failed to deliver response "
@@ -236,7 +238,7 @@ class OpenAIChat(ChatModel, config.Configurable):
                 f"The address of the OpenAI server: {self.server}"
             )
 
-        response = json_response["message"]["content"]
+        response = json_response["choices"][0]["message"]["content"]
         self.history.last().response = response
         return response
 
