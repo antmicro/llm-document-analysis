@@ -264,8 +264,13 @@ class Chat:
             # Otherwise process the stream
             response_text = ""
             for chunk in response:
-                if "content" in chunk["choices"][0]["delta"]:
-                    text = chunk["choices"][0]["delta"]["content"]
+                if isinstance(chunk, dict):
+                    if "content" in chunk["choices"][0]["delta"]:
+                        text = chunk["choices"][0]["delta"]["content"]
+                        print(text, end="")
+                        response_text += text
+                else:
+                    text = chunk.choices[0].delta.content
                     print(text, end="")
                     response_text += text
         else:
