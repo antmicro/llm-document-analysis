@@ -6,12 +6,10 @@
 """Module with OpenAIChat class connecting to OpenAI-compliant server."""
 
 
-import json
-from enum import Enum
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable, Optional, Union
 
-import requests
-from typing_extensions import override
+import tiktoken
+from openai import OpenAI, Stream
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -20,55 +18,6 @@ from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_histor
     SummarizeHistory,
 )
 from llm_document_analysis.chat.llms.utils.prompts import MISTRAL_CHAT_TEMPLATE
-from llm_document_analysis.utils.logger import Logger
-
-
-class ModelResponseMissing(Exception):
-    """Exception raised if a model did not respond to a prompt."""
-
-
-class IncorrectConnectionProtocol(Exception):
-    """
-    Exception raised if there was an attempt to use an incorrect
-    protocol for a server connection.
-    """
-
-
-class TokensNotSupported(Exception):
-    """Exception raised if a model is requested to operate on tokens."""
-
-
-class MissingPrompt(Exception):
-    """Exception raised if one or more prompts are empty or missing."""
-
-
-class InvalidPortNumber(Exception):
-    """
-    Exception raised if a port number is outside of the range [1, 65_536].
-    """
-
-
-class OpenAITokenizer:
-    """Tokenizer for an OpenAI supporting client."""
-
-    def encode(self, x: list[str], *args, **kwargs) -> list[str]:
-        return x
-
-    def decode(self, x: list[str], *args, **kwargs) -> list[str]:
-        return x
-
-
-class Role(Enum):
-    """
-    Hierarchical roles with different levels of authority,
-    according to OpenAI API specification.
-    """
-
-    PLATFORM = "platform"
-    DEVELOPER = "developer"
-    USER = "user"
-    ASSISTANT = "assistant"
-    NO_AUTHORITY = ""
 
 
 @register_model("openai")
@@ -82,7 +31,6 @@ class OpenAIChat(ChatModel, config.Configurable):
         port: int,
         protocol: str = "http",
         api_key: Optional[str] = None,
-        timeout: float = 1800,
     ):
         """
         Set up basic information required to connect to the server.
@@ -101,13 +49,6 @@ class OpenAIChat(ChatModel, config.Configurable):
         api_key : Optional[str]
             API key to allow for an authentication of a client.
             Some server allow usage by not authenticated users.
-        timeout : float
-            Number of seconds, after which an HTTP request is dropped.
-
-        Raises
-        ------
-        IncorrectConnectionProtocol
-            Raised if any protocol different than HTTP or HTTPS was used.
         """
         super().__init__(
             model_path=None,
@@ -116,90 +57,39 @@ class OpenAIChat(ChatModel, config.Configurable):
             max_len=8192,
             max_response_len=4096,
             long_prompt_handler_type=SummarizeHistory,
-            tokenizer=OpenAITokenizer(),
         )
-        self.long_prompt_handler = self.long_prompt_handler_type(self)
-
-        protocol = protocol.lower()
-        if not protocol.startswith("http"):
-            raise IncorrectConnectionProtocol(
-                f"Cannot connect with the protocol {protocol!r}."
-                "Use either http or https."
-            )
-
-        if not isinstance(port, int) or port < 1 or port > 2**16:
-            raise InvalidPortNumber(
-                f"Port number {port} is invalid. "
-                "Use a number from 1 to 65'536."
-            )
-
         self.model_prepared = False
-        self.session = None
-        self.server = f"{protocol}://{server}:{port}/v1/chat/completions"
+        self.client = None
+        self.server = f"{protocol}://{server}:{port}/v1"
         self.model = model
         self.api_key = api_key
-        self.timeout = timeout
+        self.tokenizer = tiktoken.get_encoding("o200k_base")
+        self.streaming = True
 
     def _generate(
         self,
         prompt: str,
         stream: bool = False,
         temperature: Optional[int] = None,
-    ) -> str:
-        data = {
-            "model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
-            "stream": stream,
-            "temperature": temperature,
-        }
-        Logger.debug("The following data will be sent: %s", data)
-
-        headers = (
-            {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+    ) -> Union[str, Stream]:
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[{"role": "user", "content": prompt}],
+            stream=stream,
+            temperature=temperature,
         )
-        response = self.session.post(
-            url=self.server,
-            json=data,
-            headers=headers,
-            timeout=self.timeout,
-        )
-        Logger.info("An HTTP request was sent to: %s", self.server)
+        if stream:
+            return response
 
-        if response.status_code != 200:
-            reason: str = json.loads(response.text)["error"]
-            raise ModelResponseMissing(
-                "The response returned non-successful return code: "
-                f"{response.status_code}. \nReason: {response.reason} "
-                f"due to {reason}"
-            )
+        return response.choices[0].message.content
 
-        Logger.info("An HTTP response was received from: %s", self.server)
-        Logger.debug(
-            "The OpenAI client received a response from the server.\n"
-            "Status code: %i\n"
-            "JSON content: %s",
-            response.status_code,
-            str(response.text),
-        )
-
-        json_response = response.json()
-        if (
-            "choices" not in json_response
-            or "message" not in json_response["choices"][0]
-            or "content" not in json_response["choices"][0]["message"]
-        ):
-            raise ModelResponseMissing(
-                f"The {self.model} model failed to deliver response "
-                f"to the prompt.\n "
-                f"The address of the OpenAI server: {self.server}"
-            )
-
-        return json_response["choices"][0]["message"]["content"]
-
-    @override
     def prepare_model(self):
         """Prepare the session."""
-        self.session = requests.Session()
+        self.client = OpenAI(
+            base_url=self.server,
+            api_key=self.api_key if self.api_key else "placeholder",
+        )
+        self.prepare_handler()
         self.model_prepared = True
 
     @classmethod
