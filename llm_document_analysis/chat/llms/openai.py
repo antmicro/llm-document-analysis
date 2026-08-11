@@ -14,7 +14,6 @@ import requests
 from typing_extensions import override
 
 from llm_document_analysis import config
-from llm_document_analysis.chat.history import History, HistoryEntry
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.model_registry import register_model
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
@@ -136,48 +135,10 @@ class OpenAIChat(ChatModel, config.Configurable):
 
         self.model_prepared = False
         self.session = None
-        self.history = History()
         self.server = f"{protocol}://{server}:{port}/v1/chat/completions"
         self.model = model
         self.api_key = api_key
         self.timeout = timeout
-
-    @staticmethod
-    def _to_openai_history(history: History) -> list[dict[str, str]]:
-        """
-        Convert history to format required by OpenAI prompts.
-
-        Parameters
-        ----------
-        history : History
-            Chat history with prompts and responses.
-
-        Returns
-        -------
-        list[dict[str, str]]
-            List of dictionaries containing roles and messages of chat
-            participants.
-        """
-        openai_history = []
-        for _history_entry in history:
-            openai_history.append(
-                {
-                    "content": _history_entry.prompt,
-                    "role": Role.USER.value,
-                }
-            )
-
-            if not _history_entry.response:
-                break
-
-            openai_history.append(
-                {
-                    "content": _history_entry.response,
-                    "role": Role.ASSISTANT.value,
-                }
-            )
-
-        return openai_history
 
     def _generate(
         self,
@@ -185,16 +146,11 @@ class OpenAIChat(ChatModel, config.Configurable):
         stream: bool = False,
         temperature: Optional[int] = None,
     ) -> str:
-        if stream:
-            Logger.warning("Streaming is not supported in OpenAI chat mode")
-
-        entry = HistoryEntry(prompt=prompt, response="")
-        self.history.add_entry(entry)
-
         data = {
             "model": self.model,
-            "messages": OpenAIChat._to_openai_history(self.history),
-            "stream": False,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": stream,
+            "temperature": temperature,
         }
         Logger.debug("The following data will be sent: %s", data)
 
@@ -238,9 +194,7 @@ class OpenAIChat(ChatModel, config.Configurable):
                 f"The address of the OpenAI server: {self.server}"
             )
 
-        response = json_response["choices"][0]["message"]["content"]
-        self.history.last().response = response
-        return response
+        return json_response["choices"][0]["message"]["content"]
 
     @override
     def prepare_model(self):
