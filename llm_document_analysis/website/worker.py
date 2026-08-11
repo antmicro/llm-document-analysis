@@ -566,8 +566,12 @@ def stream_response(
     response = manager.request(session_id, content[0], prompt_str, stream=True)
     if isinstance(response, Iterator):
         for chunk in response:
-            if "content" in chunk["choices"][0]["delta"]:
-                text = chunk["choices"][0]["delta"]["content"]
+            if isinstance(chunk, dict):
+                if "content" in chunk["choices"][0]["delta"]:
+                    text = chunk["choices"][0]["delta"]["content"]
+                    STREAM_QUEUE.put(text)
+            else:
+                text = chunk.choices[0].delta.content
                 STREAM_QUEUE.put(text)
     else:
         STREAM_QUEUE.put(response.format_str())
