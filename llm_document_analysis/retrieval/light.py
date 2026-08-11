@@ -184,6 +184,7 @@ class LightRAGRetriever(Configurable):
                     embed_model=self.embedding_model,
                 ),
             ),
+            tokenizer=self.tokenizer,
             chunking_func=chunking_func,
             addon_params={"entity_types_guidance": self.entity_types}
             if self.entity_types
