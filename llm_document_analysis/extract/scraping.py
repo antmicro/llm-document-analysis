@@ -8,6 +8,7 @@ Module with functions used for extracting content from files.
 """
 
 import urllib
+import uuid
 from glob import glob
 from pathlib import Path
 from typing import Callable, Iterator, List, Optional, Union
@@ -99,11 +100,16 @@ def download_files(urls: List[str], download_dir: Path | str) -> List[Path]:
         if split_result.hostname == "" or split_result.hostname is None:
             Logger.warn(f"Could not find hostname in {url}. Skipping.")
             continue
-        if split_result.path == "" or split_result.path is None:
-            Logger.warn(f"Could not find filename in {url}. Skipping.")
-            continue
 
-        filename = split_result.path.split("/")[-1]
+        if split_result.path == "" or split_result.path is None:
+            filename = uuid.uuid4().hex + ".pdf"
+            Logger.info(
+                f"Could not find filename in {url}. "
+                f"Random name was assigned: {filename}."
+            )
+        else:
+            filename = split_result.path.split("/")[-1]
+
         filepath = download_dir / filename
 
         try:
