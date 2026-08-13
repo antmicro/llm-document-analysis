@@ -42,6 +42,7 @@ from llm_document_analysis.retrieval.storage.entry import (
 )
 from llm_document_analysis.retrieval.storage.exception import (
     ChatDocumentAlreadyExistsError,
+    ChatDocumentNotFoundError,
     DocumentAlreadyExistsError,
     DocumentAlreadyInContextError,
     DocumentAlreadyNotInContextError,
@@ -179,6 +180,8 @@ class TaskType(Enum):
     ################
     # Add component
     ADD_COMPONENT = auto()
+    # Remove component
+    REMOVE_COMPONENT = auto()
     # Add documents
     ADD_USER_DOCS = auto()
     # Refresh files
@@ -200,6 +203,7 @@ WorkerFuncArgs = (
     | tuple[str, Config]
     | tuple[ChatId, list[str]]
     | tuple[str, ChatId | None]
+    | tuple[str, ChatId]
     | (str | None)
     | ManageChatDocs
     | ManageUserDocs
@@ -862,6 +866,63 @@ def add_component(
         raise error
     results.append(to_results(file_item, doc_id, file_code))
 
+    return ResponseFileActions(file_actions=results, message=message)
+
+
+@worker_task(TaskType.REMOVE_COMPONENT)
+def remove_component(
+    session_id: str,
+    content: tuple[str, ChatId],
+    logger: logging.Logger,
+) -> ResponseFileActions:
+    """
+    Removes document associated with the given component from chat context.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : tuple[str, ChatId]
+        Name of the component and chat ID
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseFileActions
+        Result of the task
+    """
+    component, chat_id = content
+
+    results = []
+    to_results = FileAction.from_file_description
+    message = ""
+    file_item = NewFileDescription(
+        name="missing",
+        tag=component,
+        file_type="pdf",
+        path=Path("missing"),
+    )
+
+    doc_id = manager.get_component_datasheet(
+        id=session_id,
+        component=component,
+    )
+    if doc_id:
+        entry = manager.get_document_entry(session_id, doc_id)
+        file_item.name = entry.name
+        file_item.path = Path(entry.path)
+    else:
+        file_code = FileActionCode.FAILED_DATABASE
+
+    try:
+        if doc_id and chat_id:
+            manager.remove_from_chat(session_id, chat_id, doc_id=doc_id)
+            file_code = FileActionCode.REMOVED
+    except ChatDocumentNotFoundError:
+        file_code = FileActionCode.NO_SUCH_FILE
+
+    results.append(to_results(file_item, doc_id, file_code))
     return ResponseFileActions(file_actions=results, message=message)
 
 
