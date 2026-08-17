@@ -566,18 +566,35 @@ def stream_response(
     response = manager.request(session_id, content[0], prompt_str, stream=True)
     if isinstance(response, Iterator):
         for chunk in response:
+            text = None
             if isinstance(chunk, dict):
+                # llama.cpp streaming format
                 if "content" in chunk["choices"][0]["delta"]:
                     text = chunk["choices"][0]["delta"]["content"]
-                    if text:
-                        STREAM_QUEUE.put(text)
             else:
+                # OpenAI API streaming format
+                if not chunk.choices[0]:
+                    _stream_item(session_id, "error")
+                    break
+                print(chunk.choices[0])
+                if chunk.choices[0].finish_reason == "stop":
+                    break
                 text = chunk.choices[0].delta.content
-                if text:
-                    STREAM_QUEUE.put(text)
+            if text:
+                _stream_item(session_id, text)
     else:
-        STREAM_QUEUE.put(response.format_str())
-    STREAM_QUEUE.put("done")
+        _stream_item(session_id, response.format_str())
+
+    _stream_item(session_id, "stop")
+
+
+def _stream_item(session_id: str, content: str):
+    STREAM_QUEUE.put(
+        {
+            "session_id": session_id,
+            "content": content,
+        }
+    )
 
 
 @worker_task(TaskType.CHECK_CAPABILITIES)

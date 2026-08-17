@@ -262,6 +262,8 @@ class ServerWithWorker(FastAPI):
         self.https = https
 
         self.sessions = InMemorySessions()
+        self.session_stream_queues: dict[str, asyncio.Queue] = {}
+        self._stream_distributor_task: asyncio.Task | None = None
 
         global _register_session
         _register_session = self._register_session
@@ -553,6 +555,18 @@ class ServerWithWorker(FastAPI):
                 detail="The server is no longer available",
             )
 
+    async def _stream_distributor(self):
+        """
+        Background task that reads from the shared multiprocessing queue
+        and distributes items to per-session asyncio.Queues, preserving
+        order for each session.
+        """
+        while True:
+            item = await asyncio.to_thread(worker.STREAM_QUEUE.get)
+            session_id = item["session_id"]
+            if session_id in self.session_stream_queues:
+                await self.session_stream_queues[session_id].put(item)
+
     async def emit_status_updates(self):
         """
         Periodically emit status updates to
@@ -725,16 +739,20 @@ class ServerWithWorker(FastAPI):
             )
         )
         return StreamingResponse(
-            self.read_stream(),
+            self.read_stream(session_id),
             media_type="text/plain",
         )
 
-    async def read_stream(self):
+    async def read_stream(self, session_id: str):
+        queue = self.session_stream_queues.get(session_id)
+        if queue is None:
+            queue = asyncio.Queue()
+            self.session_stream_queues[session_id] = queue
         while True:
-            item = worker.STREAM_QUEUE.get()
-            if item == "done":
+            item = await queue.get()
+            if item["content"] == "stop":
                 break
-            yield item
+            yield item["content"]
 
     @server_endpoints.register_method(
         "/capabilities", SESSION_APP, method="post"
@@ -1502,6 +1520,8 @@ class ServerWithWorker(FastAPI):
         }
         refresh_token = {"id": str(uuid4())}
         self.sessions.add_session(session_id, token, refresh_token, expires)
+        if session_id not in self.session_stream_queues:
+            self.session_stream_queues[session_id] = asyncio.Queue()
         return (session_id, token, refresh_token, expires)
 
     def setup_new_tokens(
@@ -1686,6 +1706,9 @@ class ServerWithWorker(FastAPI):
         None
         """
         run_background_communication()
+        self._stream_distributor_task = asyncio.create_task(
+            self._stream_distributor()
+        )
         asyncio.create_task(self.emit_status_updates())
         self.create_periodic_task(
             self.cleanup_sessions, SESSION_EXPIRE_MINUTES * 60 // 2
