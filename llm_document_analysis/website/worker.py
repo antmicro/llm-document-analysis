@@ -569,10 +569,12 @@ def stream_response(
             if isinstance(chunk, dict):
                 if "content" in chunk["choices"][0]["delta"]:
                     text = chunk["choices"][0]["delta"]["content"]
-                    STREAM_QUEUE.put(text)
+                    if text:
+                        STREAM_QUEUE.put(text)
             else:
                 text = chunk.choices[0].delta.content
-                STREAM_QUEUE.put(text)
+                if text:
+                    STREAM_QUEUE.put(text)
     else:
         STREAM_QUEUE.put(response.format_str())
     STREAM_QUEUE.put("done")
