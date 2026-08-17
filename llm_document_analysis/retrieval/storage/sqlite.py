@@ -238,7 +238,7 @@ class SqliteStorage(Storage):
     def add_document(self, query: DocumentInsertQueryWithHash) -> DocId:
         with self.conn:
             return self.conn.execute(
-                """INSERT INTO documents(owner_id, path, type, tag, name, hash) VALUES(?, ?, ?, ?, ?, ?);""",  # noqa: E501
+                """INSERT INTO documents(owner_id, path, type, tag, name, hash, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?);""",  # noqa: E501
                 (
                     query.owner_id,
                     query.path,
@@ -246,6 +246,7 @@ class SqliteStorage(Storage):
                     query.tag,
                     query.name,
                     query.hash,
+                    datetime.now(),
                 ),
             ).lastrowid
 
@@ -351,9 +352,10 @@ class SqliteStorage(Storage):
     def update_document_hash(self, hash: str, doc_id: DocId):
         with self.conn:
             self.conn.execute(
-                "UPDATE documents SET hash = ? WHERE id = ?;",
+                "UPDATE documents SET hash = ?, timestamp = ? WHERE id = ?;",
                 (
                     hash,
+                    datetime.now(),
                     doc_id,
                 ),
             )
@@ -1112,6 +1114,7 @@ class SqliteStorage(Storage):
                     tag TEXT,
                     name TEXT,
                     hash TEXT,
+                    timestamp TEXT,
                     FOREIGN KEY(owner_id) REFERENCES users(id)
                 );""",
             """CREATE TABLE IF NOT EXISTS
