@@ -561,11 +561,22 @@ class ServerWithWorker(FastAPI):
         and distributes items to per-session asyncio.Queues, preserving
         order for each session.
         """
-        while True:
-            item = await asyncio.to_thread(worker.STREAM_QUEUE.get)
-            session_id = item["session_id"]
-            if session_id in self.session_stream_queues:
-                await self.session_stream_queues[session_id].put(item)
+        try:
+            while True:
+                item = await asyncio.to_thread(worker.STREAM_QUEUE.get)
+                session_id = item["session_id"]
+                if session_id in self.session_stream_queues:
+                    await self.session_stream_queues[session_id].put(item)
+        except asyncio.CancelledError:
+            LOGGER.debug("Stream distributor task cancelled.")
+
+    async def _unblock_stream_queues(self):
+        """
+        Unblock any read_stream generators waiting on session queues
+        by putting a sentinel stop item.
+        """
+        for session_id, stream in self.session_stream_queues.items():
+            await stream.put({"session_id": session_id, "content": "stop"})
 
     async def emit_status_updates(self):
         """
@@ -1706,10 +1717,8 @@ class ServerWithWorker(FastAPI):
         None
         """
         run_background_communication()
-        self._stream_distributor_task = asyncio.create_task(
-            self._stream_distributor()
-        )
-        asyncio.create_task(self.emit_status_updates())
+        self.create_background_task(self._stream_distributor())
+        self.create_background_task(self.emit_status_updates())
         self.create_periodic_task(
             self.cleanup_sessions, SESSION_EXPIRE_MINUTES * 60 // 2
         )
@@ -1723,6 +1732,7 @@ class ServerWithWorker(FastAPI):
             yield
         except asyncio.exceptions.CancelledError:
             pass
+        await self._unblock_stream_queues()
         await self.cleanup_background_tasks(cancel=True)
         stop_all()
 
