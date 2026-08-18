@@ -9,7 +9,7 @@
 from typing import Callable, Iterable, Optional, Union
 
 import tiktoken
-from openai import OpenAI, Stream
+from openai import APIConnectionError, BadRequestError, OpenAI, Stream
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -18,6 +18,7 @@ from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_histor
     SummarizeHistory,
 )
 from llm_document_analysis.chat.llms.utils.prompts import MISTRAL_CHAT_TEMPLATE
+from llm_document_analysis.utils.logger import Logger
 
 
 @register_model("openai")
@@ -72,15 +73,27 @@ class OpenAIChat(ChatModel, config.Configurable):
         stream: bool = False,
         temperature: Optional[int] = None,
     ) -> Union[str, Stream]:
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=[{"role": "user", "content": prompt}],
-            stream=stream,
-            temperature=temperature,
-        )
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[{"role": "user", "content": prompt}],
+                stream=stream,
+                temperature=temperature,
+            )
+        except APIConnectionError as e:
+            Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
+            return "ERROR: Failed to connect to the model"
+        except BadRequestError as e:
+            Logger.error(
+                f"OpenAI BAD REQUEST error {e.status_code}: {e.message}"
+            )
+            return "ERROR: The request could not be processed by the model"
+        except Exception as e:
+            Logger.error(f"OpenAI unexpected error: {e}")
+            return "ERROR: An unexpected error occurred during LLM inference"
+
         if stream:
             return response
-
         return response.choices[0].message.content
 
     def prepare_model(self):
