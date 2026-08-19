@@ -429,6 +429,10 @@ class Chat:
             if line.count("---") == 0 and line.strip() != ""
         ]
 
+        if not lines:
+            self.console.print(table)
+            return
+
         # Extract headers, create columns
         first_line = lines[0]
         for column in first_line.split("|"):
