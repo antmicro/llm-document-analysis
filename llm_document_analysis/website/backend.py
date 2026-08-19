@@ -72,6 +72,7 @@ from llm_document_analysis.website.message_types import (
     SystemItem,
     SystemMessageType,
     TokenItem,
+    UserDescription,
 )
 from llm_document_analysis.website.sessions import (
     ALGORITHM,
@@ -632,9 +633,11 @@ class ServerWithWorker(FastAPI):
         future.add_done_callback(callback)
         return future
 
-    @server_endpoints.register_method("/new_session", DEFAULT_APP)
+    @server_endpoints.register_method(
+        "/new_session", DEFAULT_APP, method="post"
+    )
     async def new_session(
-        self, request: Request, response: Response
+        self, request: Request, body: UserDescription, response: Response
     ) -> TokenItem:
         """
         Endpoint creating new session.
@@ -643,6 +646,8 @@ class ServerWithWorker(FastAPI):
         ----------
         request : Request
             Object containing request metadata
+        body : UserDescription
+            User ID
         response : Response
             Object containing response metadata
 
@@ -670,7 +675,11 @@ class ServerWithWorker(FastAPI):
             )
             session_id = token_item.id
 
-        future = self.add_request_sync(TaskType.NEW_SESSION, session_id, None)
+        user_id = body.id if body.id != "placeholder" else session_id
+
+        future = self.add_request_sync(
+            TaskType.NEW_SESSION, session_id, user_id
+        )
         self.create_background_task(future)
 
         session_path = worker.server_resources / session_id

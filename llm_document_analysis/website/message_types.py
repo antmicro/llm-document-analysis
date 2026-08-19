@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Self
 from pydantic import BaseModel
 
 from llm_document_analysis.chat.history import HistoryEntry
-from llm_document_analysis.retrieval.storage.entry import ChatId, DocId
+from llm_document_analysis.retrieval.storage.entry import ChatId, DocId, UserId
 
 
 class SystemMessageType(str, Enum):
@@ -161,6 +161,14 @@ class ChatDescription(BaseModel):
     """
 
     id: ChatId
+
+
+class UserDescription(BaseModel):
+    """
+    The format for communicating user ID.
+    """
+
+    id: UserId
 
 
 class PromptItem(BaseModel):

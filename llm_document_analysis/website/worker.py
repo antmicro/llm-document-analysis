@@ -443,7 +443,7 @@ def worker_task(type_: TaskType) -> Callable:
 
 @worker_task(TaskType.NEW_SESSION)
 def register_new_session(
-    session_id: str, _content: Any, logger: logging.Logger
+    session_id: str, user_id: str, logger: logging.Logger
 ):
     """
     Registers a client session.
@@ -452,14 +452,14 @@ def register_new_session(
     ----------
     session_id : str
         ID of the session
-    _content : Any
-        Redundant parameter to match required signature
+    user_id : str
+        ID of the user
     logger : logging.Logger
         Object creating logs
     """
     manager.new_session(
         id=session_id,
-        user_id=session_id,  # TODO (achmutov): Use actual user ID
+        user_id=user_id,
     )
 
 

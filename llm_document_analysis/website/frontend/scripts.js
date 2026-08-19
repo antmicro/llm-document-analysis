@@ -58,7 +58,13 @@ class Session {
    */
   static async newSession() {
     try {
-      const jwt_data = await (await fetch("/new_session")).json();
+      const jwt_data = await (await fetch("/new_session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id: "placeholder" }),
+      })).json();
       const chatId = (await (await fetch("/session/new_chat")).json()).id;
       const session = new Session(jwt_data.id, chatId);
 
