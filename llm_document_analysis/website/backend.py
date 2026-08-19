@@ -557,16 +557,18 @@ class ServerWithWorker(FastAPI):
 
     async def _stream_distributor(self):
         """
-        Background task that reads from the shared multiprocessing queue
+        Background task that reads from the shared multiprocessing pipe
         and distributes items to per-session asyncio.Queues, preserving
         order for each session.
         """
         try:
             while True:
-                item = await asyncio.to_thread(worker.STREAM_QUEUE.get)
+                item = await asyncio.to_thread(worker.read_stream_conn.recv)
                 session_id = item["session_id"]
                 if session_id in self.session_stream_queues:
                     await self.session_stream_queues[session_id].put(item)
+        except (EOFError, OSError):
+            LOGGER.debug("Pipe connection closed.")
         except asyncio.CancelledError:
             LOGGER.debug("Stream distributor task cancelled.")
 
@@ -577,6 +579,7 @@ class ServerWithWorker(FastAPI):
         """
         for session_id, stream in self.session_stream_queues.items():
             await stream.put({"session_id": session_id, "content": "stop"})
+            stream = None
 
     async def emit_status_updates(self):
         """
@@ -1717,7 +1720,9 @@ class ServerWithWorker(FastAPI):
         None
         """
         run_background_communication()
-        self.create_background_task(self._stream_distributor())
+        self._stream_distributor_task = self.create_background_task(
+            self._stream_distributor()
+        )
         self.create_background_task(self.emit_status_updates())
         self.create_periodic_task(
             self.cleanup_sessions, SESSION_EXPIRE_MINUTES * 60 // 2
@@ -1732,6 +1737,12 @@ class ServerWithWorker(FastAPI):
             yield
         except asyncio.exceptions.CancelledError:
             pass
+        if self._stream_distributor_task is not None:
+            self._stream_distributor_task.cancel()
+            try:
+                await self._stream_distributor_task
+            except (asyncio.CancelledError, EOFError, OSError):
+                pass
         await self._unblock_stream_queues()
         await self.cleanup_background_tasks(cancel=True)
         stop_all()

@@ -22,13 +22,14 @@ from typing import (
     Dict,
     Iterable,
     Iterator,
+    Optional,
     Self,
     Tuple,
     TypeVar,
 )
 from uuid import uuid4
 
-from torch.multiprocessing import Manager, Queue
+from torch.multiprocessing import Manager, Pipe, Queue
 
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.model_registry import get_model
@@ -89,8 +90,9 @@ SHARED_DICT = mp_manager.dict()
 # UUID of the task that is currently being executed by the worker process
 SHARED_DICT["current_uuid"] = ""
 
-# Queue for passing the streamed LLM response between processes
-STREAM_QUEUE = Queue()
+# Pipe for passing the streamed LLM response between processes
+read_stream_conn = None
+write_conn = None
 
 # Path to the directory for storing uploaded files
 server_resources = Path("./server_resources")
@@ -576,7 +578,6 @@ def stream_response(
                 if not chunk.choices[0]:
                     _stream_item(session_id, "error")
                     break
-                print(chunk.choices[0])
                 if chunk.choices[0].finish_reason == "stop":
                     break
                 text = chunk.choices[0].delta.content
@@ -589,12 +590,15 @@ def stream_response(
 
 
 def _stream_item(session_id: str, content: str):
-    STREAM_QUEUE.put(
-        {
-            "session_id": session_id,
-            "content": content,
-        }
-    )
+    try:
+        write_conn.send(
+            {
+                "session_id": session_id,
+                "content": content,
+            }
+        )
+    except (BrokenPipeError, OSError):
+        pass
 
 
 @worker_task(TaskType.CHECK_CAPABILITIES)
@@ -1385,7 +1389,12 @@ def clear_queue(ex: Exception) -> None:
         )
 
 
-def worker_main(input_q: "Queue", output_q: "Queue", logger: logging.Logger):
+def worker_main(
+    input_q: Queue,
+    output_q: Queue,
+    logger: logging.Logger,
+    stream_conn: Optional[Pipe] = None,
+):
     """
     The main worker loop.
 
@@ -1400,7 +1409,12 @@ def worker_main(input_q: "Queue", output_q: "Queue", logger: logging.Logger):
         Queue for results
     logger : logging.Logger
         Object creating logs
+    stream_conn : Optional[Pipe]
+        Write end of the pipe for streaming responses
     """
+    global write_conn
+    if stream_conn is not None:
+        write_conn = stream_conn
     while True:
         try:
             inp = input_q.get(block=True)
@@ -1435,7 +1449,12 @@ def worker_main(input_q: "Queue", output_q: "Queue", logger: logging.Logger):
         )
 
 
-def run_worker(input_q: "Queue", output_q: "Queue", logger: logging.Logger):
+def run_worker(
+    input_q: Queue,
+    output_q: Queue,
+    logger: logging.Logger,
+    stream_conn: Optional[Pipe] = None,
+):
     """
     Starts the worker process.
 
@@ -1447,12 +1466,16 @@ def run_worker(input_q: "Queue", output_q: "Queue", logger: logging.Logger):
         Queue for results
     logger : logging.Logger
         Object creating logs
+    stream_conn : Optional[Pipe]
+        Write end of the pipe for streaming responses
     """
     from torch.multiprocessing import Process
 
     global WORKER_PROC
     WORKER_PROC = Process(
-        name="worker", target=worker_main, args=(input_q, output_q, logger)
+        name="worker",
+        target=worker_main,
+        args=(input_q, output_q, logger, stream_conn),
     )
     WORKER_PROC.start()
 
@@ -1462,7 +1485,6 @@ def run_background_communication():
     Starts the thread for server-worker communication.
     """
     import coloredlogs
-    from torch.multiprocessing import Queue
 
     logger = logging.getLogger(__name__)
     # logger.setLevel(logging.getLogger("uvicorn.asgi").level)
@@ -1478,7 +1500,11 @@ def run_background_communication():
     )
 
     output_q = Queue()
-    run_worker(get_subproc_input_q(), output_q, logger)
+    read_conn, write_conn = Pipe()
+    run_worker(get_subproc_input_q(), output_q, logger, write_conn)
+
+    global read_stream_conn
+    read_stream_conn = read_conn
 
     global BACKGROUND_TH
     BACKGROUND_TH = Thread(
@@ -1573,7 +1599,17 @@ def stop_all():
     """
     Stops both thread of server-worker communication and the worker process.
     """
-    global THREAD_RUNNING
+    global THREAD_RUNNING, read_stream_conn, write_conn
+
+    if read_stream_conn is not None:
+        read_stream_conn.close()
+        read_stream_conn = None
+    if write_conn is not None:
+        write_conn.close()
+        write_conn = None
+
     WORKER_PROC.kill()
     THREAD_RUNNING = False
     WORKER_PROC.join()
+    if BACKGROUND_TH is not None:
+        BACKGROUND_TH.join(timeout=5)
