@@ -10,6 +10,7 @@ Module with abstract class definition for document storage wrappers.
 from abc import ABC, abstractmethod
 from typing import Iterable
 
+from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.extract.formats import (
     Paragraph,
     SourcedParagraph,
@@ -708,6 +709,25 @@ class Storage(ABC):
         -------
         Iterable[str]
             Retrieved document tags
+        """
+        ...
+
+    @abstractmethod
+    def get_chat_history_entries(
+        self, chat_id: ChatId
+    ) -> Iterable[HistoryEntry]:
+        """
+        Retrieves history entries from a given chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[HistoryEntry]
+            Prompts and responses in the chat
         """
         ...
 

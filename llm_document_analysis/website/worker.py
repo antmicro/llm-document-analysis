@@ -51,6 +51,7 @@ from llm_document_analysis.server.manager import SessionManager
 from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.website.message_types import (
     Capabilities,
+    ChatContent,
     ChatDescription,
     ClientStatusCode,
     FileAction,
@@ -64,6 +65,7 @@ from llm_document_analysis.website.message_types import (
     ResponseHistoryEntry,
     ResponseItem,
     ResponseOptions,
+    SimpleHistoryEntry,
     SystemMessageType,
 )
 from llm_document_analysis.website.sessions import Sessions
@@ -151,6 +153,8 @@ class TaskType(Enum):
     TAG_OPTIONS = auto()
     # Save chat with user feedback
     SAVE_FEEDBACK = auto()
+    # Request information about a chat
+    CHAT_CONTENT = auto()
 
     #########################
     # Manage chat documents #
@@ -1243,6 +1247,44 @@ def chat_documents_info(
     msg = [(d.name, d.tag, d.context) for d in document_infos]
     logger.info(f"Document information requested: {msg}")
     return document_infos
+
+
+@worker_task(TaskType.CHAT_CONTENT)
+def chat_content(
+    session_id: str, chat_id: ChatId, logger: logging.Logger
+) -> ChatContent:
+    """
+    Collects information about chat history and context.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    chat_id : ChatId
+        Chat Id
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ChatContent
+        Response with chat history and documents information
+    """
+    manager.new_chat(session_id, chat_id)
+    document_infos = [
+        ResponseChatDocumentInfo(
+            doc_id=doc_info.document.id,
+            name=doc_info.document.name,
+            tag=doc_info.document.tag,
+            context=doc_info.chat.context,
+        )
+        for doc_info in manager.get_chat_document_entries(session_id, chat_id)
+    ]
+    history_entries = [
+        SimpleHistoryEntry(prompt=entry.prompt, response=entry.response)
+        for entry in manager.get_chat_history(session_id, chat_id)
+    ]
+    return ChatContent(history=history_entries, documents=document_infos)
 
 
 @worker_task(TaskType.TAG_OPTIONS)

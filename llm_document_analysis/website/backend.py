@@ -827,6 +827,32 @@ class ServerWithWorker(FastAPI):
         session_id = request.cookies.get(SESSION_KEY)
         return await self.add_request(TaskType.CHAT_LIST, session_id, body.id)
 
+    @server_endpoints.register_method(
+        "/get_chat_content", SESSION_APP, method="post"
+    )
+    async def get_chat_content(
+        self, request: Request, body: ChatDescription
+    ) -> JSONResponse:
+        """
+        Gets history and context of a given chat.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body : ChatDescription
+            Chat ID
+
+        Returns
+        -------
+        JSONResponse
+            Response with chat history and documents
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        return await self.add_request(
+            TaskType.CHAT_CONTENT, session_id, body.id
+        )
+
     @server_endpoints.register_method("/feedback", SESSION_APP, method="post")
     async def save_feedback(
         self, request: Request, body: ChatFeedback

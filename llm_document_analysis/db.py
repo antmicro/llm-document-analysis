@@ -730,6 +730,24 @@ class Database(Configurable):
         """
         return self.storage.get_chat_document(chat_id=chat_id, doc_id=doc_id)
 
+    def get_chat_history_entries(
+        self, chat_id: ChatId
+    ) -> Iterable[HistoryEntry]:
+        """
+        Retrieves history entries from a given chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[HistoryEntry]
+            Prompts and responses in the chat
+        """
+        return self.storage.get_chat_history_entries(chat_id=chat_id)
+
     #############
     # Retrieval #
     #############

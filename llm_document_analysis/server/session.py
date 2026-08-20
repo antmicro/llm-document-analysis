@@ -637,6 +637,22 @@ class Session:
             chat_id, self.get_history.__qualname__
         ).history
 
+    def get_database_history(self, chat_id: ChatId) -> Iterable[HistoryEntry]:
+        """
+        Returns history of the given chat stored in the database.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[HistoryEntry]
+            Prompts and responses in the chat
+        """
+        return self.db.get_chat_history_entries(chat_id=chat_id)
+
     def clear(self, chat_id: ChatId):
         """
         Clears chat history.

@@ -582,6 +582,26 @@ class SessionManager:
             raise ValueError(msg)
         return self.session_mapping[id].get_chat_tags(chat_id)
 
+    def get_chat_history(
+        self, id: str, chat_id: ChatId
+    ) -> Iterable[HistoryEntry]:
+        """
+        Gets history of the provided chat.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id: ChatId
+            Chat ID
+
+        Returns
+        -------
+        Iterable[HistoryEntry]
+            History of the provided chat
+        """
+        return self.session_mapping[id].get_database_history(chat_id)
+
     ############
     # Chatting #
     ############

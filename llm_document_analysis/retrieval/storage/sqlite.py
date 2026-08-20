@@ -16,6 +16,7 @@ from typing import (
     Optional,
 )
 
+from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.extract.formats import (
     Document,
     Paragraph,
@@ -960,6 +961,19 @@ class SqliteStorage(Storage):
                 chat_id,
             )
         )
+
+    @check_chat(should_exist=True)
+    def get_chat_history_entries(
+        self, chat_id: ChatId
+    ) -> Iterable[HistoryEntry]:
+        return [
+            HistoryEntry(prompt=prompt, response=response)
+            for prompt, response in self._fetchall(
+                """SELECT prompt, response FROM historyEntries
+                WHERE chat_id = ?;""",
+                chat_id,
+            )
+        ]
 
     def contains_chat(self, chat_id: ChatId) -> bool:
         res = self._fetchone(

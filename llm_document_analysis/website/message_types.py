@@ -349,3 +349,21 @@ class ResponseHistoryEntry(ResponseItem):
             context=history_entry.context,
             paragraphs=new_paragraphs,
         )
+
+
+class SimpleHistoryEntry(BaseModel):
+    """
+    The format for storing prompts and responses.
+    """
+
+    prompt: Optional[str]
+    response: Optional[str]
+
+
+class ChatContent(BaseModel):
+    """
+    The format for retrieving chat information.
+    """
+
+    history: list[SimpleHistoryEntry]
+    documents: list[ResponseChatDocumentInfo]
