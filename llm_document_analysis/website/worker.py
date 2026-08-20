@@ -38,6 +38,7 @@ from llm_document_analysis.extract.formats import ParserException
 from llm_document_analysis.retrieval.storage.entry import (
     ChatId,
     DocId,
+    UserId,
 )
 from llm_document_analysis.retrieval.storage.exception import (
     ChatDocumentAlreadyExistsError,
@@ -134,6 +135,8 @@ class TaskType(Enum):
     SETUP = auto()
     # Set up new session
     NEW_SESSION = auto()
+    # Get list of chats
+    CHAT_LIST = auto()
 
     ########
     # Chat #
@@ -599,6 +602,35 @@ def _stream_item(session_id: str, content: str):
         )
     except (BrokenPipeError, OSError):
         pass
+
+
+@worker_task(TaskType.CHAT_LIST)
+def get_chat_list(
+    session_id: str, user_id: UserId, logger: logging.Logger
+) -> ResponseOptions:
+    """
+    Gets a list of chats owned by the user.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    user_id : UserId
+        User ID
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseOptions
+        Response with a list of user chats
+    """
+    chats = manager.get_user_chats(session_id, user_id)
+    return ResponseOptions(
+        type=SystemMessageType.INFO,
+        message="",
+        options=list(chats),
+    )
 
 
 @worker_task(TaskType.CHECK_CAPABILITIES)

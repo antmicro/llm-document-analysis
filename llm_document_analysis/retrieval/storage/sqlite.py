@@ -482,6 +482,14 @@ class SqliteStorage(Storage):
             )
         )
 
+    def get_user_chats(self, user_id: UserId) -> Iterable[str]:
+        return set(
+            self._fetchall(
+                "SELECT uuid FROM chats WHERE creator_id = ?;",
+                user_id,
+            )
+        )
+
     def contains_user(self, user_id) -> bool:
         query = "SELECT id FROM users WHERE id = ?;"
         return bool(self._fetchone(query, user_id))

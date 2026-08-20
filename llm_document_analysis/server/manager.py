@@ -360,6 +360,24 @@ class SessionManager:
         """
         return self.session_mapping[id].get_user_tags()
 
+    def get_user_chats(self, id: str, user_id: UserId) -> Iterable[ChatId]:
+        """
+        Retrieves user chats.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        user_id : UserId
+            User ID
+
+        Returns
+        -------
+        Iterable[ChatId]
+            Chats owned by the user
+        """
+        return self.session_mapping[id].get_user_chats(user_id)
+
     #########
     # Chats #
     #########

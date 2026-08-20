@@ -320,6 +320,23 @@ class Storage(ABC):
         ...
 
     @abstractmethod
+    def get_user_chats(self, user_id: UserId) -> Iterable[str]:
+        """
+        Retrieves chats owned by a given user.
+
+        Parameters
+        ----------
+        user_id : UserId
+            User ID
+
+        Returns
+        -------
+        Iterable[str]
+            Retrieved chat IDs
+        """
+        ...
+
+    @abstractmethod
     def contains_user(self, user_id: UserId) -> bool:
         """
         Checks whether the user is in the storage.

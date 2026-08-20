@@ -803,6 +803,30 @@ class ServerWithWorker(FastAPI):
             TaskType.CHECK_CAPABILITIES, session_id, body.id
         )
 
+    @server_endpoints.register_method(
+        "/get_chat_list", SESSION_APP, method="post"
+    )
+    async def get_chat_list(
+        self, request: Request, body: UserDescription
+    ) -> JSONResponse:
+        """
+        Gets a list of chat IDs owned by the user.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body : UserDescription
+            User ID
+
+        Returns
+        -------
+        JSONResponse
+            Response with a list of user chats
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        return await self.add_request(TaskType.CHAT_LIST, session_id, body.id)
+
     @server_endpoints.register_method("/feedback", SESSION_APP, method="post")
     async def save_feedback(
         self, request: Request, body: ChatFeedback
