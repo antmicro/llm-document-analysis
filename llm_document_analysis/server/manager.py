@@ -382,7 +382,7 @@ class SessionManager:
     # Chats #
     #########
 
-    def new_chat(self, id: str) -> Chat:
+    def new_chat(self, id: str, chat_id: Optional[ChatId] = None) -> Chat:
         """
         Creates new chat in a session.
 
@@ -390,6 +390,8 @@ class SessionManager:
         ----------
         id : str
             Session ID
+        chat_id : Optional[ChatId]
+            Chat ID
 
         Returns
         -------
@@ -405,7 +407,9 @@ class SessionManager:
             msg = "Trying to create chat without uninitialized model"
             raise ValueError(msg)
 
-        return self.session_mapping[id].new_chat(self.chat_model)
+        return self.session_mapping[id].new_chat(
+            chat_model=self.chat_model, id=chat_id
+        )
 
     def remove_chat(self, id: str, chat_id: ChatId):
         """
