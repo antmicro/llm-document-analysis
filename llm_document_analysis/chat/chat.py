@@ -14,6 +14,7 @@ from typing import Iterator, List, Optional, Tuple, Union
 from uuid import uuid4
 
 from llama_cpp.llama_types import CreateCompletionStreamResponse
+from openai import Stream
 from rich.text import Text
 
 from llm_document_analysis.chat.commands.command_handler import CommandHandler
@@ -171,7 +172,7 @@ class Chat:
         stream: bool = False,
         raw: bool = False,
         user_id: UserId = LOCAL_ID,
-    ) -> Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]:
+    ) -> Union[HistoryEntry, Stream, Iterator[CreateCompletionStreamResponse]]:
         """
         Processes a prompt and saves the history entry.
 
@@ -195,7 +196,7 @@ class Chat:
 
         Returns
         -------
-        Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]
+        Union[HistoryEntry, Stream, Iterator[CreateCompletionStreamResponse]]
             Response of the model
         """
         if self.command_handler and self.command_handler.is_system_command(
@@ -256,10 +257,12 @@ class Chat:
                     paragraphs=paragraphs,
                 )
                 self.history.add_entry(history_entry)
-                db.add_history_entry(
+                entry_id = db.add_history_entry(
                     self.id, user_id, history_entry, "", paragraph_ids
                 )
-                return response
+                return self._update_history_on_stream_end(
+                    response, history_entry, db, entry_id
+                )
 
             # Otherwise process the stream
             response_text = ""
@@ -314,6 +317,51 @@ class Chat:
             console_status.__exit__(None, None, None)
 
         return history_entry
+
+    def _update_history_on_stream_end(
+        self,
+        stream: Union[Stream, Iterator[CreateCompletionStreamResponse]],
+        history_entry: HistoryEntry,
+        db: Database,
+        entry_id: int,
+    ) -> Iterator[CreateCompletionStreamResponse]:
+        """
+        Wraps a response stream, accumulating the full response text.
+
+        Once the stream ends, the accumulated text is saved to the
+        history entry and the database.
+
+        Parameters
+        ----------
+        stream : Union[Stream, Iterator[CreateCompletionStreamResponse]]
+            Stream of response chunks
+        history_entry : HistoryEntry
+            History entry with empty response to be updated
+        db : Database
+            Database used for saving the full response
+        entry_id : int
+            ID of the history entry in the database
+
+        Yields
+        ------
+        CreateCompletionStreamResponse
+            Response chunks from the stream
+        """
+        response_text = ""
+        try:
+            for chunk in stream:
+                if isinstance(chunk, dict):
+                    if "content" in chunk["choices"][0]["delta"]:
+                        response_text += chunk["choices"][0]["delta"][
+                            "content"
+                        ]
+                elif chunk.choices and chunk.choices[0].delta.content:
+                    response_text += chunk.choices[0].delta.content
+                yield chunk
+        finally:
+            if response_text:
+                history_entry.response = response_text
+                db.update_history_entry(entry_id, response_text)
 
     def process_image(
         self,

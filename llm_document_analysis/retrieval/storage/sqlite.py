@@ -667,6 +667,14 @@ class SqliteStorage(Storage):
                 (chat_id, user_id, datetime.now(), response, prompt, summary),
             ).lastrowid
 
+    def update_history_entry(self, entry_id: int, response: str):
+        with self.conn:
+            self.conn.execute(
+                """UPDATE historyEntries SET response = ?
+                    WHERE id = ?;""",
+                (response, entry_id),
+            )
+
     def add_paragraph_entry(self, history_entry_id: int, paragraph_id: int):
         with self.conn:
             self.conn.execute(
