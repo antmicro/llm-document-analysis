@@ -483,13 +483,25 @@ class SqliteStorage(Storage):
             )
         )
 
-    def get_user_chats(self, user_id: UserId) -> Iterable[str]:
-        return set(
+    def get_user_chats(
+        self, user_id: UserId, skip_empty: bool = True
+    ) -> Iterable[str]:
+        chats = set(
             self._fetchall(
                 "SELECT uuid FROM chats WHERE creator_id = ?;",
                 user_id,
             )
         )
+        if not skip_empty:
+            return chats
+        return [
+            chat
+            for chat in chats
+            if self._fetchall(
+                """SELECT prompt FROM historyEntries WHERE chat_id = ?;""",
+                chat,
+            )
+        ]
 
     def contains_user(self, user_id) -> bool:
         query = "SELECT id FROM users WHERE id = ?;"

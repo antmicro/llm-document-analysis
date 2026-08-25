@@ -321,7 +321,9 @@ class Storage(ABC):
         ...
 
     @abstractmethod
-    def get_user_chats(self, user_id: UserId) -> Iterable[str]:
+    def get_user_chats(
+        self, user_id: UserId, skip_empty: bool = True
+    ) -> Iterable[str]:
         """
         Retrieves chats owned by a given user.
 
@@ -329,6 +331,8 @@ class Storage(ABC):
         ----------
         user_id : UserId
             User ID
+        skip_empty : bool
+            Skip chats with no history entries
 
         Returns
         -------
