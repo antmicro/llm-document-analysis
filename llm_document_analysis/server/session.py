@@ -22,6 +22,7 @@ from llm_document_analysis.db import Database, DocumentInsertQueryDB
 from llm_document_analysis.retrieval.storage.entry import (
     ChatDocumentInformation,
     ChatDocumentInsertQuery,
+    ChatEntry,
     ChatId,
     DocId,
     DocumentEntry,
@@ -616,7 +617,7 @@ class Session:
         """
         return self.db.get_user_tags(self.user_id)
 
-    def get_user_chats(self, user_id: UserId) -> Iterable[ChatId]:
+    def get_user_chats(self, user_id: UserId) -> Iterable[ChatEntry]:
         """
         Retrieves user chats.
 
@@ -627,7 +628,7 @@ class Session:
 
         Returns
         -------
-        Iterable[ChatId]
+        Iterable[ChatEntry]
             Chats owned by the user
         """
         return self.db.get_user_chats(user_id)

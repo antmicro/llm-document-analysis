@@ -490,24 +490,31 @@ class SqliteStorage(Storage):
             )
         )
 
-    def get_user_chats(
-        self, user_id: UserId, skip_empty: bool = True
-    ) -> Iterable[str]:
-        chats = set(
-            self._fetchall(
-                "SELECT uuid FROM chats WHERE creator_id = ?;",
-                user_id,
-            )
+    def get_user_chats(self, user_id: UserId) -> Iterable[ChatEntry]:
+        rows = self._fetchall(
+            """
+            SELECT chats.uuid, chats.timestamp, historyEntries.prompt
+            FROM chats
+            JOIN historyEntries ON historyEntries.chat_id = chats.uuid
+            WHERE chats.creator_id = ?
+            ORDER BY historyEntries.timestamp;
+            """,
+            user_id,
         )
-        if not skip_empty:
-            return chats
+        timestamps = {}
+        prompts = {}
+        for chat_id, timestamp, prompt in rows:
+            if chat_id not in timestamps:
+                timestamps[chat_id] = timestamp
+                prompts[chat_id] = prompt
         return [
-            chat
-            for chat in chats
-            if self._fetchall(
-                """SELECT prompt FROM historyEntries WHERE chat_id = ?;""",
-                chat,
+            ChatEntry(
+                uuid=chat_id,
+                creator_id=user_id,
+                timestamp=timestamp,
+                name=prompts[chat_id],
             )
+            for chat_id, timestamp in timestamps.items()
         ]
 
     def contains_user(self, user_id) -> bool:
@@ -523,8 +530,11 @@ class SqliteStorage(Storage):
     def add_chat(self, chat_id: ChatId, user_id: UserId):
         with self.conn:
             self.conn.execute(
-                "INSERT INTO chats(uuid, creator_id) VALUES(?, ?);",
-                (chat_id, user_id),
+                """
+                INSERT INTO chats(uuid, creator_id, timestamp)
+                VALUES(?, ?, ?);
+                """,
+                (chat_id, user_id, datetime.now()),
             )
 
     @check_chat(should_exist=True)
@@ -1137,6 +1147,7 @@ class SqliteStorage(Storage):
                 chats(
                     uuid TEXT PRIMARY KEY,
                     creator_id TEXT,
+                    timestamp TEXT,
                     FOREIGN KEY(creator_id) REFERENCES users(id)
                 );""",
             """CREATE TABLE IF NOT EXISTS

@@ -22,6 +22,7 @@ from llm_document_analysis.db import Database
 from llm_document_analysis.extract.scraping import ensure_nltk_corpus
 from llm_document_analysis.retrieval.storage.entry import (
     ChatDocumentInformation,
+    ChatEntry,
     ChatId,
     DocId,
     DocumentEntry,
@@ -378,7 +379,7 @@ class SessionManager:
         """
         return self.session_mapping[id].get_user_tags()
 
-    def get_user_chats(self, id: str, user_id: UserId) -> Iterable[ChatId]:
+    def get_user_chats(self, id: str, user_id: UserId) -> Iterable[ChatEntry]:
         """
         Retrieves user chats.
 
@@ -391,7 +392,7 @@ class SessionManager:
 
         Returns
         -------
-        Iterable[ChatId]
+        Iterable[ChatEntry]
             Chats owned by the user
         """
         return self.session_mapping[id].get_user_chats(user_id)

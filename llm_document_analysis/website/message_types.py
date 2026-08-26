@@ -362,9 +362,27 @@ class SimpleHistoryEntry(BaseModel):
 
 class ChatContent(BaseModel):
     """
-    The format for retrieving chat information.
+    The format for retrieving detailed chat information.
     """
 
     history: list[SimpleHistoryEntry]
     documents: list[ResponseChatDocumentInfo]
     components: list[str]
+
+
+class ChatData(BaseModel):
+    """
+    The format for retrieving basic chat data.
+    """
+
+    id: str
+    name: str
+    timestamp: str
+
+
+class ChatList(BaseModel):
+    """
+    The format for retrieving a list of chats.
+    """
+
+    data: list[ChatData]

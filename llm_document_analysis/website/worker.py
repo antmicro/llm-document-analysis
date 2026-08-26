@@ -52,7 +52,9 @@ from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.website.message_types import (
     Capabilities,
     ChatContent,
+    ChatData,
     ChatDescription,
+    ChatList,
     ClientStatusCode,
     FileAction,
     FileActionCode,
@@ -611,7 +613,7 @@ def _stream_item(session_id: str, content: str):
 @worker_task(TaskType.CHAT_LIST)
 def get_chat_list(
     session_id: str, user_id: UserId, logger: logging.Logger
-) -> ResponseOptions:
+) -> ChatList:
     """
     Gets a list of chats owned by the user.
 
@@ -626,14 +628,15 @@ def get_chat_list(
 
     Returns
     -------
-    ResponseOptions
+    ChatList
         Response with a list of user chats
     """
     chats = manager.get_user_chats(session_id, user_id)
-    return ResponseOptions(
-        type=SystemMessageType.INFO,
-        message="",
-        options=list(chats),
+    return ChatList(
+        data=[
+            ChatData(id=chat.uuid, name=chat.name, timestamp=chat.timestamp)
+            for chat in chats
+        ]
     )
 
 

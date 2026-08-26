@@ -448,7 +448,7 @@ class Database(Configurable):
         """
         return self.storage.get_user_tags(user_id=user_id)
 
-    def get_user_chats(self, user_id: UserId) -> Iterable[str]:
+    def get_user_chats(self, user_id: UserId) -> Iterable[ChatEntry]:
         """
         Retrieves chats owned by a given user.
 
@@ -459,8 +459,8 @@ class Database(Configurable):
 
         Returns
         -------
-        Iterable[str]
-            Retrieved chat IDs
+        Iterable[ChatEntry]
+            Retrieved chats
         """
         return self.storage.get_user_chats(user_id=user_id)
 

@@ -8,6 +8,7 @@ Module for creating database entries.
 """
 
 from dataclasses import dataclass
+from typing import Optional
 
 UserId = str
 ChatId = str
@@ -134,7 +135,13 @@ class ChatEntry:
         Chat ID
     creator_id : UserId
         User ID who created the chat
+    timestamp : Optional[str]
+        Time when chat was created
+    name : Optional[str]
+        First prompt in the chat
     """
 
     uuid: str
     creator_id: UserId
+    timestamp: Optional[str] = None
+    name: Optional[str] = None
