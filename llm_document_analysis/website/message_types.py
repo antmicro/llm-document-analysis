@@ -367,3 +367,4 @@ class ChatContent(BaseModel):
 
     history: list[SimpleHistoryEntry]
     documents: list[ResponseChatDocumentInfo]
+    components: list[str]

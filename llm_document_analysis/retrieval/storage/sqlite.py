@@ -390,7 +390,14 @@ class SqliteStorage(Storage):
     def get_components(self) -> Iterable[str]:
         return self._fetchall("SELECT name FROM components")
 
-    def get_document_components(self, hash: str) -> Iterable[str]:
+    @check_document(should_exist=True)
+    def get_document_components(self, doc_id: DocId) -> Iterable[str]:
+        return self._fetchall(
+            """SELECT name FROM components WHERE doc_id = ?;""",
+            doc_id,
+        )
+
+    def get_document_components_by_hash(self, hash: str) -> Iterable[str]:
         return self._fetchall(
             """SELECT components.name FROM components
                 JOIN documents ON components.doc_id = documents.id

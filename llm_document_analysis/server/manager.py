@@ -340,6 +340,24 @@ class SessionManager:
         """
         return self.session_mapping[id].get_component_datasheet(component)
 
+    def get_document_components(self, id: str, doc_id: DocId) -> list[str]:
+        """
+        Gets a list of components associated with the given document.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        list[str]
+            List of components
+        """
+        return self.session_mapping[id].get_document_components(doc_id)
+
     #########
     # Users #
     #########

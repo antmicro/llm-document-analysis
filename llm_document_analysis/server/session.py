@@ -585,6 +585,22 @@ class Session:
         """
         return self.db.get_component_datasheet(component)
 
+    def get_document_components(self, doc_id: DocId) -> list[str]:
+        """
+        Gets a list of components associated with the given document.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        list[str]
+            List of components
+        """
+        return self.db.get_document_components(doc_id)
+
     #########
     # Users #
     #########

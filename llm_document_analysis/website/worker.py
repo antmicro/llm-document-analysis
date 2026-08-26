@@ -1271,6 +1271,7 @@ def chat_content(
         Response with chat history and documents information
     """
     manager.new_chat(session_id, chat_id)
+
     document_infos = [
         ResponseChatDocumentInfo(
             doc_id=doc_info.document.id,
@@ -1280,11 +1281,30 @@ def chat_content(
         )
         for doc_info in manager.get_chat_document_entries(session_id, chat_id)
     ]
+    components = []
+    for document in document_infos:
+        try:
+            manager.add_to_chat(session_id, chat_id, document.doc_id)
+        except ChatDocumentAlreadyExistsError as error:
+            logger.warning(error)
+        try:
+            doc_components = manager.get_document_components(
+                session_id, document.doc_id
+            )
+            if doc_components:
+                components.append(doc_components[0])
+        except DocumentNotFoundError as error:
+            logger.warning(error)
+
     history_entries = [
         SimpleHistoryEntry(prompt=entry.prompt, response=entry.response)
         for entry in manager.get_chat_history(session_id, chat_id)
     ]
-    return ChatContent(history=history_entries, documents=document_infos)
+    return ChatContent(
+        history=history_entries,
+        documents=document_infos,
+        components=components,
+    )
 
 
 @worker_task(TaskType.TAG_OPTIONS)

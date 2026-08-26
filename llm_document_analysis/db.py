@@ -360,6 +360,22 @@ class Database(Configurable):
         """
         return list(self.storage.get_components())
 
+    def get_document_components(self, doc_id: DocId) -> list[str]:
+        """
+        Gets a list of components associated with the given document.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        list[str]
+            List of components
+        """
+        return list(self.storage.get_document_components(doc_id=doc_id))
+
     #########
     # Users #
     #########

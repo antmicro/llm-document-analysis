@@ -166,7 +166,7 @@ class SimpleRetriever(Retriever):
 
         for score, (id, paragraph) in paragraphs:
             doc_hash = storage.get_paragraph_document(id)
-            components = storage.get_document_components(doc_hash)
+            components = storage.get_document_components_by_hash(doc_hash)
             if components:
                 paragraph.sentences[0] = (
                     "## "
