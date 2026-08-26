@@ -251,7 +251,7 @@ class Chat:
                 history_entry = HistoryEntry(
                     response="",
                     reasoning="",
-                    prompt=prompt,
+                    prompt=query,
                     full_prompt=request,
                     context=str_context,
                     paragraphs=paragraphs,
