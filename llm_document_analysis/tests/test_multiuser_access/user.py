@@ -65,7 +65,10 @@ class User:
 
         # Connect to the server.
         self._send_request(
-            endpoint="new_session", method="get", store_response=False
+            endpoint="new_session",
+            method="post",
+            store_response=False,
+            json={"id": "placeholder"},
         )
         self.chat_id: ChatId = self._send_request(
             endpoint="new_chat", method="get", store_response=False
