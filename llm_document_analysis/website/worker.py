@@ -1061,18 +1061,6 @@ def add_user_docs(
             continue
         source_type = SourceTypes(file_item.file_type)
 
-        # Analyze an image
-        if file_item.file_type == "png" or (
-            file_item.file_type == "auto"
-            and str(file_item.path).endswith("png")
-        ):
-            message = manager.request_image(
-                id=session_id,
-                chat_id=chat_id,
-                path=str(file_item.path),
-            ).response
-            break
-
         # Add to database
         try:
             doc_id = manager.add_to_database(

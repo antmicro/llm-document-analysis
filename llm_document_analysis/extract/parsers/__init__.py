@@ -15,6 +15,7 @@ import importlib
 from .auto import AutoParser
 from .base import Parser
 from .html import HTMLParser
+from .image import ImageParser
 from .myst import MystParser
 from .raw import RawParser
 from .sphinx_text import SphinxTestParser
@@ -26,6 +27,7 @@ __all__ = [
     "MystParser",
     "RawParser",
     "SphinxTestParser",
+    "ImageParser",
 ]
 
 if importlib.util.find_spec("detectron2"):
