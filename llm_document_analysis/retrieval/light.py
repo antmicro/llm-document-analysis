@@ -461,7 +461,12 @@ class LightRAGRetriever(Configurable):
             only_need_prompt=False,
             source_documents=documents,
         )
-        result = await self.rag.aquery_data(question, param=param)
+        try:
+            result = await self.rag.aquery_data(question, param=param)
+        except Exception as e:
+            Logger.error("LightRAG exception:", e)
+            result = {}
+            result["data"] = {}
 
         entities = filter(
             await self.get_metadata(result["data"].get("entities", [])),
