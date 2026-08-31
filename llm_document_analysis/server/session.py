@@ -19,6 +19,7 @@ from llm_document_analysis.chat.history import (
 )
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.openai import OpenAIChat
+from llm_document_analysis.config import Config
 from llm_document_analysis.db import Database, DocumentInsertQueryDB
 from llm_document_analysis.retrieval.storage.entry import (
     ChatDocumentInformation,
@@ -59,6 +60,7 @@ class Session:
         db: Database,
         id: str,
         user_id: UserId,
+        config: Config | None = None,
     ):
         """
         Creates user session.
@@ -71,6 +73,8 @@ class Session:
             Session ID
         user_id : UserId
             Creator Id
+        config : Config | None
+            Configuration
         """
         self.chat_mapping: dict[str, Chat] = {}
         self.db = db
@@ -79,6 +83,8 @@ class Session:
 
         self.exception = None
         self.trace = None
+
+        self.config = config or Config({})
 
         try:
             self.db.add_user(user_id)
@@ -144,7 +150,12 @@ class Session:
             streaming=streaming,
         )
         new_chat.set_command_handler(
-            CommandHandler(self, new_chat.id, web_ui=web_ui)
+            CommandHandler(
+                self,
+                new_chat.id,
+                web_ui=web_ui,
+                **self.config.get(CommandHandler),
+            )
         )
 
         try:

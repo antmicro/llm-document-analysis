@@ -41,6 +41,7 @@ from llm_document_analysis.chat.commands.templates import (
     STATS_TEMPLATE,
 )
 from llm_document_analysis.chat.commands.utils import Indices, indices_option
+from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import (
     ParserException,
     RankedParagraph,
@@ -73,7 +74,7 @@ from typer import BadParameter, Typer
 COMMANDS = {}
 
 
-class CommandHandler:
+class CommandHandler(Configurable):
     """
     Class for handling system commands.
     """
@@ -84,6 +85,8 @@ class CommandHandler:
         chat_id: ChatId,
         prefix: str = "!",
         web_ui: bool = True,
+        whitelist: list[str] | None = None,
+        blacklist: list[str] | None = None,
     ):
         """
         Creates instance of the CommandHandler.
@@ -98,11 +101,23 @@ class CommandHandler:
             Prefix of a prompt to identify whether it is a command
         web_ui : bool
             Whether chat is in web UI or CLI mode
+        whitelist: list[str] | None
+            Command whitelist, if None all are allowed
+        blacklist: list[str] | None
+            Command blacklist, if None, None are prohibited
         """
         self.session = session
         self.chat_id = chat_id
         self.prefix = prefix
         self.web_ui = web_ui
+
+        self.whitelist = whitelist
+        self.blacklist = blacklist
+
+        Logger.info(f"Command whitelist: {self.whitelist or 'All allowed'}")
+        Logger.info(
+            f"Command blacklist: {self.blacklist or 'None prohibited'}"
+        )
 
         self.app = Typer(
             context_settings={"help_option_names": ["-h", "--help"]},
@@ -113,6 +128,9 @@ class CommandHandler:
         # Bind self to the registered commands
         for name, (func, typer_args, typer_kwargs) in COMMANDS.items():
             func = parse_docstring(func)
+
+            if not self.is_command_allowed(name):
+                continue
 
             # Copy function signature
             @wraps(func)
@@ -205,6 +223,22 @@ class CommandHandler:
 
         return prompt[len(self.prefix) :]
 
+    def is_command_allowed(self, command: str) -> bool:
+        # Typer renames functions snake_case to kebab-case, we want to match
+        # for both of them.
+        a, b = command, command.replace("_", "-")
+        if self.whitelist is not None:
+            for v in self.whitelist:
+                if a == v or b == v:
+                    break
+            else:
+                return False
+        if self.blacklist is not None:
+            for v in self.blacklist:
+                if a == v or b == v:
+                    return False
+        return True
+
     def handle(self, prompt: str) -> str:
         """
         Provided that the prompt contains a valid command,
@@ -227,6 +261,10 @@ class CommandHandler:
             return str(error)
 
         input_list = shlex.split(command)
+
+        if not self.is_command_allowed(input_list[0]):
+            return f"Command not recognised: {input_list[0]}"
+
         try:
             command = get_command(self.app)
             if "-h" in prompt or "--help" in prompt:
@@ -528,6 +566,7 @@ class CommandHandler:
                 info, pretty_exceptions_short=False, rich_markup_mode=None
             )
             for info in self.app.registered_commands
+            if self.is_command_allowed(info.name or "")
         ]
         return Template(HELP_TEMPLATE).render({"commands": commands})
 
@@ -863,3 +902,7 @@ class CommandHandler:
     @property
     def chat(self) -> "Chat":
         return self.session._ensure_chat(self.chat_id, "CommandHandler.chat")
+
+    @classmethod
+    def config_name(cls):
+        return "command_handler"

@@ -169,6 +169,7 @@ class SessionManager:
                 db=self.db,
                 id=id,
                 user_id=user_id,
+                config=self.config,
             )
 
     def save_exception(self, id: str, exception: str, trace: str):
