@@ -53,6 +53,27 @@ body {
   margin: 0 auto;
 }
 
+#report {
+    position: absolute;
+    border-radius: 1em;
+    border: 0.1em solid var(--gray-500);
+    margin-right: auto;
+    left: 0.5em;
+    top: 0.5em;
+
+    width: 2em;
+    height: 2em;
+
+    font-size: 0.8em;
+
+    color: var(--white);
+    background-color: var(--gray-600);
+}
+
+#report > img {
+    width: 80%;
+}
+
 #status {
   position: absolute;
   border-radius: 1em;

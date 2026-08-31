@@ -162,6 +162,8 @@ class TaskType(Enum):
     CHAT_CONTENT = auto()
     # Switch model
     SWITCH_MODEL = auto()
+    # Export chat history
+    EXPORT_CHAT_HISTORY = auto()
 
     #########################
     # Manage chat documents #
@@ -737,6 +739,33 @@ def save_feedback(
         Object creating logs
     """
     manager.save_chat_feedback(session_id, content[0], content[1])
+
+
+@worker_task(TaskType.EXPORT_CHAT_HISTORY)
+def export_chat_history(
+    session_id: str,
+    content: ChatId,
+    logger: logging.Logger,
+) -> Any:
+    """
+    Exports chat history.
+
+    Parameters
+    ----------
+    session_id : str
+        Session ID
+    content : ChatId
+        Chat ID
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    Any
+        Exported chat history
+    """
+    chat_id = content
+    return manager.export_chat_history(session_id, chat_id)
 
 
 def manage_chat_task(

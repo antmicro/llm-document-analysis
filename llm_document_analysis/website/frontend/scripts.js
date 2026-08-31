@@ -1868,3 +1868,25 @@ document.addEventListener("DOMContentLoaded", () => {
     ]);
   }
 });
+
+function download(filename, text) {
+  const element = document.createElement("a");
+  element.setAttribute("href", "data:text/plain;charset=utf-8," + encodeURIComponent(text));
+  element.setAttribute('download', filename);
+  element.style.display = 'none';
+  document.body.appendChild(element);
+  element.click();
+  document.body.removeChild(element);
+}
+
+async function exportChatHistory() {
+  const session = await Session.instance();
+  const history = await session.fetch("/session/export_chat_history", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ id: session.chatId }),
+  });
+  download("history.json", JSON.stringify(history));
+}

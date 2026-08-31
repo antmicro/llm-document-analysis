@@ -8,7 +8,7 @@ Module with session mapping.
 """
 
 import asyncio
-from typing import Iterable, Iterator, Optional, Union
+from typing import Any, Iterable, Iterator, Optional, Union
 
 from llama_cpp.llama_types import CreateCompletionStreamResponse
 
@@ -645,6 +645,24 @@ class SessionManager:
             msg = "Trying to get chat tags with uninitialized database"
             raise ValueError(msg)
         return self.session_mapping[id].get_chat_tags(chat_id)
+
+    def export_chat_history(self, id: str, chat_id: ChatId) -> Any:
+        """
+        Export chat history.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Any
+            Object containing chat history.
+        """
+        return self.session_mapping[id].export_chat_history(chat_id)
 
     def get_chat_history(
         self, id: str, chat_id: ChatId

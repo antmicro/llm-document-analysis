@@ -7,7 +7,7 @@
 Module with session management.
 """
 
-from typing import Iterable, Iterator, Optional, Union
+from typing import Any, Iterable, Iterator, Optional, Union
 
 from llama_cpp.llama_types import CreateCompletionStreamResponse
 
@@ -360,6 +360,44 @@ class Session:
         """
         self._ensure_chat_access(chat_id, self.get_user_tags.__qualname__)
         return self.db.get_chat_tags(chat_id)
+
+    def export_chat_history(self, chat_id: ChatId) -> Any:
+        """
+        Export chat history.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Any
+            Object containing chat history.
+        """
+        chat = self._ensure_chat(chat_id, self.process.__qualname__)
+
+        data = {}
+
+        data["model"] = chat.chat_model.model_path
+
+        history = self.get_history(chat_id)
+        data["history"] = [
+            {
+                "prompt": entry.prompt,
+                "response": entry.response,
+                "paragraphs": [
+                    {
+                        "source": paragraph.source,
+                        "headings": paragraph.headings,
+                    }
+                    for paragraph in entry.paragraphs or []
+                ],
+            }
+            for entry in history
+        ]
+
+        return data
 
     ############
     # Chatting #

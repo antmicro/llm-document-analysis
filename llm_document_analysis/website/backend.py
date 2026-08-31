@@ -1421,6 +1421,23 @@ class ServerWithWorker(FastAPI):
             TaskType.REMOVE_USER_DOCS, session_id, docs
         )
 
+    @server_endpoints.register_method(
+        "/export_chat_history",
+        SESSION_APP,
+        method="post",
+    )
+    async def export_chat_history(
+        self,
+        request: Request,
+        body: ChatDescription,
+    ):
+        session_id = request.cookies.get(SESSION_KEY)
+        return await self.add_request(
+            TaskType.EXPORT_CHAT_HISTORY,
+            session_id,
+            body.id,
+        )
+
     #########################
     # Manage chat documents #
     #########################
