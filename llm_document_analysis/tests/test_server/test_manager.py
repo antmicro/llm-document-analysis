@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 
+from llm_document_analysis.config import Config
 from llm_document_analysis.server.manager import SessionManager
 
 
@@ -26,6 +27,7 @@ class TestSessionManager:
         self.manager = SessionManager()
         self.manager.db = Mock()
         self.manager.chat_model = Mock()
+        self.manager.config = Config({})
         self.session_id = str(uuid4())
         self.user_id = str(uuid4())
 
