@@ -753,44 +753,6 @@ class CommandHandler(Configurable):
         )
 
     @register_command()
-    def direct(
-        self,
-        query: Optional[str] = None,
-        hold: Optional[bool] = False,
-    ) -> str:
-        """
-        Pass the raw input directly to the model.
-
-        Parameters
-        ----------
-        query: Optional[str]
-            Raw input passed to the model
-        hold: Optional[bool]
-            Toggle processing raw input for future queries
-
-        Returns
-        -------
-        str
-            Response of the command
-        """
-        if hold:
-            print(self.session.toggle_direct(self.chat_id))
-
-        if query:
-            return self.session.process(
-                chat_id=self.chat_id, prompt=query, raw=True
-            ).response
-
-        return "If you would like to ask a question, provide it with --query"
-
-    @register_command()
-    def get_template(self) -> str:
-        """
-        Prints the query template of the used model.
-        """
-        return f"```{self.chat.chat_model.get_template()}```"
-
-    @register_command()
     def stats(self) -> str:
         """
         Prints information about the processing time of the last query.

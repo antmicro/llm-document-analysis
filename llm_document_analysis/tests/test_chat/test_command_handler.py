@@ -400,35 +400,6 @@ class TestCommandHandler:
             result == "**Chat history is empty.**"
         ), "Expected the result to match the sample"
 
-    def test_direct_query(self):
-        """Test for command `!direct --query`."""
-        sample_entry = history_entry_samples()[1]
-        self.mock_session.process.return_value = sample_entry
-
-        result = self.commandHandler.direct(query=sample_entry.prompt)
-
-        assert (
-            result == sample_entry.response
-        ), "Expected the result to match the sample"
-
-    def test_direct_hold(self):
-        """Test for command `!direct --hold`."""
-        self.mock_session.toggle_direct = Mock()
-
-        result = self.commandHandler.direct(hold=True)
-
-        self.mock_session.toggle_direct.assert_called_once()
-
-        assert (
-            result
-            == "If you would like to ask a question, provide it with --query"
-        ), "Expected the result to match the sample"
-
-    def test_get_template(self):
-        """Test for command `!get_template`."""
-        self.commandHandler.get_template()
-        self.mock_session._ensure_chat.assert_called_once()
-
     def test_stats(self):
         """Test for command `!stats`."""
         self.mock_history.last.return_value = history_entry_samples()[0]
