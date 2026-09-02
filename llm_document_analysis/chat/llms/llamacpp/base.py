@@ -27,8 +27,8 @@ from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
 )
-from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
-    SummarizeHistory,
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.chat_completions import (  # noqa: E501
+    ChatCompletionsHandler,
 )
 from llm_document_analysis.config import Parameter
 
@@ -47,7 +47,7 @@ class LlamaCppModel(ChatModel):
         max_response_len: int,
         long_prompt_handler_type: Optional[
             Type[LongPromptHandler]
-        ] = SummarizeHistory,
+        ] = ChatCompletionsHandler,
         disable_logging: bool = False,
         model_config: Optional[Dict] = None,
         use_tqdm: bool = False,
@@ -155,15 +155,20 @@ class LlamaCppModel(ChatModel):
         temperature: Optional[int] = None,
         history: Optional[Union[Iterable[HistoryEntry], List[str]]] = None,
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
+        messages = self.long_prompt_handler._convert_history_to_messages(
+            history
+        )
+        messages.append({"role": "user", "content": prompt})
+
         if temperature:
             response = self.model.create_chat_completion(
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 stream=stream,
                 temperature=temperature,
             )
         else:
             response = self.model.create_chat_completion(
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 stream=stream,
             )
         if stream:
