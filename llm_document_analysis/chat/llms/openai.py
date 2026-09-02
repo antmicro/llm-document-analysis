@@ -71,6 +71,7 @@ class OpenAIChat(ChatModel, config.Configurable):
         self,
         prompt: str,
         stream: bool = False,
+        _retry: int = 0,
         **kwargs,
     ) -> Union[str, Stream]:
         messages = self.long_prompt_handler._convert_history_to_messages(
@@ -85,14 +86,17 @@ class OpenAIChat(ChatModel, config.Configurable):
                 stream=stream,
                 temperature=kwargs.get("temperature"),
             )
+        except BadRequestError:
+            response = self.long_prompt_handler.summarize_and_retry(
+                prompt=prompt,
+                messages=messages,
+                stream=stream,
+                _retry=_retry,
+                **kwargs,
+            )
         except APIConnectionError as e:
             Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
             return "ERROR: Failed to connect to the model"
-        except BadRequestError as e:
-            Logger.error(
-                f"OpenAI BAD REQUEST error {e.status_code}: {e.message}"
-            )
-            return "ERROR: The request could not be processed by the model"
         except Exception as e:
             Logger.error(f"OpenAI unexpected error: {e}")
             return "ERROR: An unexpected error occurred during LLM inference"

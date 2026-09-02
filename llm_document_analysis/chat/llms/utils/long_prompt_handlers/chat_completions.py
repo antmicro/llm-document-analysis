@@ -7,13 +7,15 @@
 Module with handler summarizing chat history for chat completions API.
 """
 
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional
 
+from llm_document_analysis.chat.history import HistoryEntry, HistoryIter
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
 )
-from llm_document_analysis.chat.llms.utils.prompts import SUMMARIZE
+from llm_document_analysis.chat.llms.utils.prompts import SUMMARIZE_MESSAGES
+from llm_document_analysis.utils.logger import Logger
 
 
 class ChatCompletionsHandler(LongPromptHandler):
@@ -24,7 +26,7 @@ class ChatCompletionsHandler(LongPromptHandler):
     def __init__(
         self,
         model: ChatModel,
-        summarize_prompt: str = SUMMARIZE,
+        summarize_prompt: str = SUMMARIZE_MESSAGES,
     ):
         super().__init__(model)
         self.summarize_prompt = summarize_prompt
@@ -48,14 +50,47 @@ class ChatCompletionsHandler(LongPromptHandler):
         historical_context: Optional[List[str]] = None,
         history: Optional[List[str]] = None,
         return_tokens: Optional[bool] = False,
-    ) -> Tuple[str, Optional[str]]:
-        return None
+    ) -> List[HistoryEntry]:
+        summarized_history = self.model._generate(
+            prompt=self.summarize_prompt, history=history
+        )
+        return [
+            HistoryEntry(
+                prompt=self.summarize_prompt, response=summarized_history
+            )
+        ]
 
     def _convert_history_to_messages(
         self, history: Optional[HistoryIter | list[dict]] = []
     ):
         messages = []
         for entry in history:
-            messages.append({"role": "user", "content": entry.prompt})
-            messages.append({"role": "assistant", "content": entry.response})
+            if isinstance(entry, dict):
+                messages.append(entry)
+            else:
+                messages.append({"role": "user", "content": entry.prompt})
+                messages.append(
+                    {"role": "assistant", "content": entry.response}
+                )
         return messages
+
+    def _summarize_and_retry(
+        self,
+        prompt: str,
+        messages: list[dict],
+        stream: bool = False,
+        _retry: int = 0,
+        max_retries: int = 3,
+        **kwargs,
+    ) -> Any:
+        if _retry >= max_retries:
+            Logger.error(
+                f"Context still too long after {max_retries} "
+                "summarization attempts"
+            )
+            return "ERROR: Context is too long to process"
+        Logger.warning("Chat context is too long, summarizing...")
+        kwargs["history"] = self._handle(prompt=prompt, history=messages[:-1])
+        return self.model._generate(
+            prompt, stream, _retry=_retry + 1, **kwargs
+        )

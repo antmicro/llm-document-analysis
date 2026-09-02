@@ -9,6 +9,11 @@ Module with defined prompts and templates.
 
 SUMMARIZE = "Summarize given text in less than 100 words."
 
+SUMMARIZE_MESSAGES = """
+You are given a list of messages between the user and the assistant.
+Provide a brief summary of the conversation.
+"""
+
 CONTEXT = (
     "Context information is below.\n------------\n",
     "------------\nThis is end of context. Using given context and not prior knowledge answer the question.",  # noqa: E501

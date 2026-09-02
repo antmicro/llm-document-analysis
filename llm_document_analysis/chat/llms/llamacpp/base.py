@@ -151,6 +151,7 @@ class LlamaCppModel(ChatModel):
         self,
         prompt: str,
         stream: bool = False,
+        _retry: int = 0,
         **kwargs,
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
         messages = self.long_prompt_handler._convert_history_to_messages(
@@ -158,16 +159,25 @@ class LlamaCppModel(ChatModel):
         )
         messages.append({"role": "user", "content": prompt})
 
-        if "temperature" in kwargs:
-            response = self.model.create_chat_completion(
+        try:
+            if "temperature" in kwargs:
+                response = self.model.create_chat_completion(
+                    messages=messages,
+                    stream=stream,
+                    temperature=kwargs.get("temperature"),
+                )
+            else:
+                response = self.model.create_chat_completion(
+                    messages=messages,
+                    stream=stream,
+                )
+        except ValueError:
+            response = self.long_prompt_handler.summarize_and_retry(
+                prompt=prompt,
                 messages=messages,
                 stream=stream,
-                temperature=kwargs.get("temperature"),
-            )
-        else:
-            response = self.model.create_chat_completion(
-                messages=messages,
-                stream=stream,
+                _retry=_retry,
+                **kwargs,
             )
         if stream:
             return response
