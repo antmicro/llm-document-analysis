@@ -10,6 +10,9 @@ Module with wrapper for Phi-2 model using vLLM.
 from typing import Dict, Optional, Type
 
 from llm_document_analysis.chat.llms.model_registry import register_model
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
+    LongPromptHandler,
+)
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
@@ -41,7 +44,7 @@ class Phi2VLLM(VLLMModel):
         max_len: int = 2048,
         max_response_len: int = 256,
         long_prompt_handler_type: Optional[
-            Type[VLLMModel.LongPromptHandler]
+            Type[LongPromptHandler]
         ] = SummarizeHistory,
         disable_logging: bool = False,
         model_config: Optional[Dict] = None,

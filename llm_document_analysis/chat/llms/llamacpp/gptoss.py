@@ -16,9 +16,11 @@ from typing import (
     Type,
 )
 
-from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.llamacpp.base import LlamaCppModel
 from llm_document_analysis.chat.llms.model_registry import register_model
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
+    LongPromptHandler,
+)
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
@@ -52,7 +54,7 @@ class GPTOSSLlamaCpp(LlamaCppModel):
         max_len: int = 32 * 1024,  # 32k
         max_response_len: int = 4096,
         long_prompt_handler_type: Optional[
-            Type[ChatModel.LongPromptHandler]
+            Type[LongPromptHandler]
         ] = SummarizeHistory,
         disable_logging: bool = False,
         model_config: Optional[Dict] = {},

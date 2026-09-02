@@ -22,7 +22,11 @@ from llama_cpp import Llama
 from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis import config
+from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
+    LongPromptHandler,
+)
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
@@ -42,7 +46,7 @@ class LlamaCppModel(ChatModel):
         max_len: int,
         max_response_len: int,
         long_prompt_handler_type: Optional[
-            Type[ChatModel.LongPromptHandler]
+            Type[LongPromptHandler]
         ] = SummarizeHistory,
         disable_logging: bool = False,
         model_config: Optional[Dict] = None,
@@ -64,7 +68,7 @@ class LlamaCppModel(ChatModel):
             Max number of token that model can process (including response)
         max_response_len : int
             Max number of token for response
-        long_prompt_handler_type : Optional[Type[ChatModel.LongPromptHandler]]
+        long_prompt_handler_type : Optional[Type[LongPromptHandler]]
             Type of long prompts handler
         disable_logging : bool
             Disable logging from third-party dependencies
@@ -149,6 +153,7 @@ class LlamaCppModel(ChatModel):
         prompt: str,
         stream: bool = False,
         temperature: Optional[int] = None,
+        history: Optional[Union[Iterable[HistoryEntry], List[str]]] = None,
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
         if temperature:
             response = self.model.create_chat_completion(

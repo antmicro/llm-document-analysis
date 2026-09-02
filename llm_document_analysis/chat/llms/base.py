@@ -29,6 +29,10 @@ from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.history import HistoryEntry
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
+    LongPromptHandler,
+    LongPromptHandlerError,
+)
 from llm_document_analysis.chat.llms.utils.prompt_formatter import (
     PromptFormatter,
 )
@@ -36,7 +40,6 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     EXTRACT_KEYWORDS,
     EXTRACT_KEYWORDS_EXAMPLES,
 )
-from llm_document_analysis.utils.logger import Logger
 
 
 class ChatModel(config.Configurable, ABC):
@@ -51,9 +54,7 @@ class ChatModel(config.Configurable, ABC):
         tokens: Dict[str, str],
         max_len: int,
         max_response_len: int,
-        long_prompt_handler_type: Optional[
-            Type[ChatModel.LongPromptHandler]
-        ] = None,
+        long_prompt_handler_type: Optional[Type[LongPromptHandler]] = None,
         tokenizer: Optional[Any] = None,
         disable_logging: bool = False,
     ):
@@ -72,7 +73,7 @@ class ChatModel(config.Configurable, ABC):
             Max number of token that model can process (including response)
         max_response_len : int
             Max number of token for response
-        long_prompt_handler_type : Optional[Type[ChatModel.LongPromptHandler]]
+        long_prompt_handler_type : Optional[Type[LongPromptHandler]]
             Type of long prompts handler
         tokenizer : Optional[Any]
             Tokenizer for given model, can be set later when model is prepared,
@@ -259,7 +260,10 @@ class ChatModel(config.Configurable, ABC):
         """
         if raw:
             return self._generate(
-                prompt, stream=stream, temperature=temperature
+                prompt,
+                stream=stream,
+                temperature=temperature,
+                history=history,
             ), None, None
         else:
             request, summary = self.create_request(
@@ -270,7 +274,10 @@ class ChatModel(config.Configurable, ABC):
                 ensure_max_length=ensure_max_length,
             )
             response = self._generate(
-                request, stream=stream, temperature=temperature
+                request,
+                stream=stream,
+                temperature=temperature,
+                history=history,
             )
             return response, summary, request
 
@@ -320,130 +327,6 @@ class ChatModel(config.Configurable, ABC):
 
         return template
 
-    class LongPromptHandler(ABC):
-        """
-        Abstract definition of handler for too long prompts.
-        """
-
-        def __init__(
-            self,
-            model: ChatModel,
-        ):
-            """
-            Creates handler for long prompts.
-
-            Parameters
-            ----------
-            model : ChatModel
-                LLM based model
-            """
-            self.model = model
-            self.prompt_formatter = self.model.prompt_formatter
-            self.tokenizer = self.model.tokenizer
-
-        @abstractmethod
-        def _handle(
-            self,
-            prompt: str,
-            instructions: Optional[str] = None,
-            context: Optional[List[str]] = None,
-            historical_context: Optional[List[str]] = None,
-            history: Optional[List[str]] = None,
-            return_tokens: Optional[bool] = False,
-        ) -> Tuple[Union[str, List[str]], Optional[str]]:
-            """
-            Tokenizes request and shortens the prompt if its length exceeds
-            the maximum value.
-
-            Parameters
-            ----------
-            prompt : str
-                Prompt
-            instructions : Optional[str]
-                Additional instructions for the model
-            context : Optional[List[str]]
-                Additional information which should be used to generate answer
-            historical_context : Optional[List[str]]
-                Additional information from previous questions
-            history : Optional[List[str]]
-                History of previous questions and answers
-            return_tokens : Optional[bool]
-                Whether response should be returned either in form of tokens or
-                text
-
-            Returns
-            -------
-            Tuple[Union[str, List[str]], Optional[str]]
-                Formatted request and, if the conversation was shortened,
-                summary
-            """
-            ...
-
-        def handle(
-            self,
-            prompt: str,
-            instructions: Optional[str] = None,
-            context: Optional[List[str]] = None,
-            historical_context: Optional[List[str]] = None,
-            history: Optional[List[str]] = None,
-            return_tokens: Optional[bool] = False,
-        ) -> Tuple[Union[str, List[int]], Optional[str]]:
-            """
-            Tokenizes request and shortens the prompt if its length exceeds
-            the maximum value.
-
-            Parameters
-            ----------
-            prompt : str
-                Prompt
-            instructions : Optional[str]
-                Additional instructions for the model
-            context : Optional[List[str]]
-                Additional information which should be used to generate answer
-            historical_context : Optional[List[str]]
-                Additional information from previous questions
-            history : Optional[List[str]]
-                History of previous questions and answers
-            return_tokens : Optional[bool]
-                Whether response should be returned either in form of tokens or
-                text
-
-            Returns
-            -------
-            Tuple[Union[str, List[int]], Optional[str]]
-                Formatted request and, if the conversation was shortened,
-                summary
-            """
-            structure = self.prompt_formatter.format(
-                prompt, history, historical_context, context, instructions
-            )
-            if self.tokenizer:
-                request_tokens = self.tokenizer.encode(structure)
-            else:
-                request_tokens = self.model.model.tokenize(
-                    bytes(structure, encoding="utf-8"),
-                    add_bos=False,
-                    special=True,
-                )
-
-            Logger.debug(f"Length of current request: {len(request_tokens)}")
-            if (
-                len(request_tokens)
-                < self.model.max_len - self.model.max_response_len
-            ):
-                if return_tokens:
-                    return request_tokens, None
-                return structure, None
-
-            return self._handle(
-                prompt,
-                instructions,
-                context,
-                historical_context,
-                history,
-                return_tokens,
-            )
-
     @classmethod
     def config_name(cls) -> str:
         return "llm"
@@ -451,12 +334,6 @@ class ChatModel(config.Configurable, ABC):
     @classmethod
     def _validate_param(cls, param: config.Parameter) -> bool:
         return param.name == "model_path"
-
-
-class LongPromptHandlerError(Exception):
-    """
-    Raised when error occurs in LongPromptHandler.
-    """
 
 
 class ModelNotPreparedError(Exception):

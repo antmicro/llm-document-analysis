@@ -10,6 +10,9 @@ Module with wrapper for CausalLM models.
 from typing import Dict, Optional, Type
 
 from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
+    LongPromptHandler,
+)
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
     SummarizeHistory,
 )
@@ -29,7 +32,7 @@ class CausalLMModel(ChatModel):
         max_len: int,
         max_response_len: int,
         long_prompt_handler_type: Optional[
-            Type[ChatModel.LongPromptHandler]
+            Type[LongPromptHandler]
         ] = SummarizeHistory,
         disable_logging: bool = False,
         model_config: Optional[Dict] = None,
@@ -53,7 +56,7 @@ class CausalLMModel(ChatModel):
             Max number of token that model can process (including response)
         max_response_len : int
             Max number of token for response
-        long_prompt_handler_type : Optional[Type[ChatModel.LongPromptHandler]]
+        long_prompt_handler_type : Optional[Type[LongPromptHandler]]
             Type of long prompts handler
         disable_logging : bool
             Disable logging from third-party dependencies
