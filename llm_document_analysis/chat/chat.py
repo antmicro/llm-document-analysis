@@ -94,6 +94,14 @@ class Chat:
         """
         self.command_handler = command_handler
 
+    def set_chat_history(self, db: Database):
+        """
+        Adds history entries from the database to chat history.
+        Used when restoring an existing chat.
+        """
+        entries = db.get_chat_history_entries(chat_id=self.id)
+        self.history = History(list(entries))
+
     def start(
         self,
         db: Database,

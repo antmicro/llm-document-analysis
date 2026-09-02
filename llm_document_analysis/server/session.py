@@ -151,6 +151,8 @@ class Session:
         except ChatAlreadyExistsError:
             Logger.warning("Chat already exists")
 
+        new_chat.set_chat_history(self.db)
+
         if new_chat.id not in self.chat_mapping:
             self.chat_mapping[new_chat.id] = new_chat
         return new_chat

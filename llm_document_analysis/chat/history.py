@@ -128,8 +128,8 @@ class History:
     Representation of chat history.
     """
 
-    def __init__(self):
-        self._history: List[HistoryEntry] = []
+    def __init__(self, entries: Optional[List[HistoryEntry]] = []):
+        self._history = entries
 
     def add_entry(self, history_entry: HistoryEntry):
         """
