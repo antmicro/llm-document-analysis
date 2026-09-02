@@ -9,17 +9,17 @@ Module with handler summarizing chat history.
 
 from typing import List, Optional, Tuple
 
-from llm_document_analysis.chat.llm.base import ChatModel
-from llm_document_analysis.chat.llm.utils.long_prompt_handlers.base import (
+from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
 )
 from llm_document_analysis.chat.llms.utils.prompts import SUMMARIZE
 from llm_document_analysis.utils.logger import Logger
 
 
-class SummarizeHistory(LongPromptHandler):
+class SinglePromptHandler(LongPromptHandler):
     """
-    Handler summarizing chat history and pervious context information
+    Handler summarizing chat history and previous context information
     when prompt is too long.
     """
 

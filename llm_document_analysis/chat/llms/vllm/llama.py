@@ -13,8 +13,8 @@ from llm_document_analysis.chat.llms.model_registry import register_model
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
 )
-from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
-    SummarizeHistory,
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.single_prompt import (  # noqa: E501
+    SinglePromptHandler,
 )
 from llm_document_analysis.chat.llms.utils.prompts import (
     CONTEXT,
@@ -49,7 +49,7 @@ class LlamaVLLM(VLLMModel):
         max_response_len: int = 2048,
         long_prompt_handler_type: Optional[
             Type[LongPromptHandler]
-        ] = SummarizeHistory,
+        ] = SinglePromptHandler,
         disable_logging: bool = False,
         model_config: Optional[Dict] = {},
         sampling_config: Optional[Dict] = None,

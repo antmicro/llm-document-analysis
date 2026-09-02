@@ -13,8 +13,8 @@ from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
 )
-from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa: E501
-    SummarizeHistory,
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.single_prompt import (  # noqa: E501
+    SinglePromptHandler,
 )
 from llm_document_analysis.utils.logger import Logger
 
@@ -33,7 +33,7 @@ class CausalLMModel(ChatModel):
         max_response_len: int,
         long_prompt_handler_type: Optional[
             Type[LongPromptHandler]
-        ] = SummarizeHistory,
+        ] = SinglePromptHandler,
         disable_logging: bool = False,
         model_config: Optional[Dict] = None,
         sampling_config: Optional[Dict] = None,
