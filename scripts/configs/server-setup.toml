@@ -77,3 +77,6 @@ name_or_path = "cross-encoder/ms-marco-MiniLM-L-12-v2"
 
 [retriever]
 location = "./datasheets-db"
+
+[command_handler]
+blacklist = ["ctx_document_add", "document_remove", "document_add", "document_refresh", "ctx_clean"]
