@@ -710,6 +710,31 @@ class ServerWithWorker(FastAPI):
             )
         return chat
 
+    @server_endpoints.register_method(
+        "/remove_chat", SESSION_APP, method="post"
+    )
+    async def remove_chat(
+        self, request: Request, body: ChatDescription
+    ) -> bool:
+        """
+        Endpoint removing a chat.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body : ChatDescription
+            Chat ID
+
+        Returns
+        -------
+        bool
+            Indication that chat was removed
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        await self.add_request(TaskType.REMOVE_CHAT, session_id, body.id)
+        return True
+
     @server_endpoints.register_method("/prompt", SESSION_APP, method="post")
     async def receive_prompt(
         self, request: Request, body: PromptItem

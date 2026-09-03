@@ -169,10 +169,12 @@ class Session:
         ChatNotFoundError
             Raised if a user is not a creator of a chat
         """
-        if not self.db.get_chat_entry(chat_id).creator_id != self.user_id:
+        if self.db.get_chat_entry(chat_id).creator_id != self.user_id:
             raise ChatNotFoundError("Remove chat")
 
-        self.chat_mapping.pop(chat_id)
+        if chat_id in self.chat_mapping:
+            self.chat_mapping.pop(chat_id)
+
         self.db.remove_chat(chat_id)
 
     def save_chat_feedback(self, chat_id: ChatId, feedback: Optional[bool]):
