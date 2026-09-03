@@ -113,7 +113,7 @@ class CausalLMModel(ChatModel):
         self,
         prompt: str,
         stream: bool = False,
-        temperature: Optional[int] = None,
+        **kwargs,
     ) -> str:
         if stream:
             Logger.warning(
@@ -125,7 +125,7 @@ class CausalLMModel(ChatModel):
             max_new_tokens=self.max_len,
             num_return_sequences=1,
             early_stopping=True,
-            temperature=temperature,
+            temperature=kwargs.get("temperature"),
         )
         return self.tokenizer.decode(output[0], skip_special_tokens=True)
 

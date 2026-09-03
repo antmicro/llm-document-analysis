@@ -22,7 +22,6 @@ from llama_cpp import Llama
 from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis import config
-from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
@@ -152,19 +151,18 @@ class LlamaCppModel(ChatModel):
         self,
         prompt: str,
         stream: bool = False,
-        temperature: Optional[int] = None,
-        history: Optional[Union[Iterable[HistoryEntry], List[str]]] = None,
+        **kwargs,
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
         messages = self.long_prompt_handler._convert_history_to_messages(
-            history
+            kwargs.get("history", [])
         )
         messages.append({"role": "user", "content": prompt})
 
-        if temperature:
+        if "temperature" in kwargs:
             response = self.model.create_chat_completion(
                 messages=messages,
                 stream=stream,
-                temperature=temperature,
+                temperature=kwargs.get("temperature"),
             )
         else:
             response = self.model.create_chat_completion(

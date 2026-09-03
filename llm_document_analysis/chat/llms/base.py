@@ -117,7 +117,7 @@ class ChatModel(config.Configurable, ABC):
         self,
         prompt: str,
         stream: bool = False,
-        temperature: Optional[int] = None,
+        **kwargs,
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
         """
         Generates answer to given prompt with additional information.
@@ -128,8 +128,8 @@ class ChatModel(config.Configurable, ABC):
            Prompt for the model
         stream : bool
             Yields the answer iteratively in chunks
-        temperature: Optional[int]
-            The temperature to use for sampling
+        **kwargs
+            Optional parameters: temperature and history
 
         Returns
         -------
@@ -258,12 +258,17 @@ class ChatModel(config.Configurable, ABC):
             Complete response with summarized history
             or generator for response streaming
         """
+        kwargs = {
+            k: v
+            for k, v in (("history", history), ("temperature", temperature))
+            if v
+        }
+
         if raw:
             return self._generate(
                 prompt,
                 stream=stream,
-                temperature=temperature,
-                history=history,
+                **kwargs,
             ), None, None
         else:
             request, summary = self.create_request(
@@ -276,8 +281,7 @@ class ChatModel(config.Configurable, ABC):
             response = self._generate(
                 request,
                 stream=stream,
-                temperature=temperature,
-                history=history,
+                **kwargs,
             )
             return response, summary, request
 

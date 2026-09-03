@@ -12,7 +12,6 @@ import tiktoken
 from openai import APIConnectionError, BadRequestError, OpenAI, Stream
 
 from llm_document_analysis import config
-from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.model_registry import register_model
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.chat_completions import (  # noqa: E501
@@ -72,11 +71,10 @@ class OpenAIChat(ChatModel, config.Configurable):
         self,
         prompt: str,
         stream: bool = False,
-        temperature: Optional[int] = None,
-        history: Optional[Union[Iterable[HistoryEntry], list[str]]] = None,
+        **kwargs,
     ) -> Union[str, Stream]:
         messages = self.long_prompt_handler._convert_history_to_messages(
-            history
+            kwargs.get("history", [])
         )
         messages.append({"role": "user", "content": prompt})
 
@@ -85,7 +83,7 @@ class OpenAIChat(ChatModel, config.Configurable):
                 model=self.model,
                 messages=messages,
                 stream=stream,
-                temperature=temperature,
+                temperature=kwargs.get("temperature"),
             )
         except APIConnectionError as e:
             Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")

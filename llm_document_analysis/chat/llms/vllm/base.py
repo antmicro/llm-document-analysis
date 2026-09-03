@@ -125,13 +125,13 @@ class VLLMModel(ChatModel):
         self,
         prompt: str,
         stream: bool = False,
-        temperature: Optional[int] = None,
+        **kwargs,
     ) -> str:
         if stream:
             Logger.warning("Streaming is not supported in vLLM inference")
         sampling_params = self.sampling_params
-        if temperature:
-            sampling_params["temperature"] = temperature
+        if "temperature" in kwargs:
+            sampling_params["temperature"] = kwargs.get("temperature")
         response = self.model.generate(
             prompt,
             sampling_params=sampling_params,
