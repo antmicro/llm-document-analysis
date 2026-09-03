@@ -4,7 +4,7 @@
 
 
 """
-Module for testing `SummarizeHistory`.
+Module for testing `SinglePromptHandler`.
 """
 
 import types
@@ -13,14 +13,14 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from llm_document_analysis.chat.llms.utils.long_prompt_handlers.summarize_history import (  # noqa E501
-    SummarizeHistory,
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.single_prompt import (  # noqa: E501
+    SinglePromptHandler,
 )
 
 
-class TestSummarizeHistory:
+class TestSinglePromptHandler:
     """
-    Class for testing `SummarizeHistory`.
+    Class for testing `SinglePromptHandler`.
     """
 
     def get_valid_samples(
@@ -104,8 +104,8 @@ class TestSummarizeHistory:
         chat_model.max_response_len = max_response_len
         chat_model.tokenizer = tokenizer
 
-        summarize_history = SummarizeHistory(chat_model, "")
-        return summarize_history._tokenize()
+        handler = SinglePromptHandler(chat_model, "")
+        return handler._tokenize()
 
     def setup_handle(
         self,
@@ -140,7 +140,7 @@ class TestSummarizeHistory:
         """Tests initialization when model has a tokenizer."""
         chat_model = Mock()
         chat_model.tokenizer = Mock()
-        _ = SummarizeHistory(chat_model)
+        _ = SinglePromptHandler(chat_model)
 
     def test_handle_short(self):
         """Tests `handle` method when length of tokens is valid."""
@@ -148,9 +148,9 @@ class TestSummarizeHistory:
         for sample in self.samples:
             self.chat_model.tokenizer.encode.return_value = sample
 
-            with patch.object(SummarizeHistory, "_handle") as mock__handle:
-                summarize_history = SummarizeHistory(self.chat_model)
-                structure, summarized = summarize_history.handle(None)
+            with patch.object(SinglePromptHandler, "_handle") as mock__handle:
+                handler = SinglePromptHandler(self.chat_model)
+                structure, summarized = handler.handle(None)
                 assert structure == "structure"
                 assert not summarized
                 mock__handle.assert_not_called()
@@ -162,12 +162,12 @@ class TestSummarizeHistory:
             self.chat_model.tokenizer.encode.return_value = sample
 
             with patch.object(
-                SummarizeHistory,
+                SinglePromptHandler,
                 "_handle",
                 return_value=("summarized_prompt", "summary"),
             ) as mock__handle:
-                summarize_history = SummarizeHistory(self.chat_model)
-                structure, summarized = summarize_history.handle(None)
+                handler = SinglePromptHandler(self.chat_model)
+                structure, summarized = handler.handle(None)
                 assert structure == "summarized_prompt"
                 assert summarized == "summary"
                 mock__handle.assert_called()
@@ -297,8 +297,8 @@ class TestSummarizeHistory:
             : int(len(input) * decay)
         ]
 
-        # Initialize SummarizeHistory
-        summarize_history = SummarizeHistory(chat_model, "")
+        # Initialize SinglePromptHandler
+        summarize_history = SinglePromptHandler(chat_model, "")
         summarize_history.max_len = max_len
         summarize_history.max_response_len = max_response_len
         summarize_history._tokenize = types.MethodType(
