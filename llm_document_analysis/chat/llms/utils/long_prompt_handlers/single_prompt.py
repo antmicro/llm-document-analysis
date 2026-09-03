@@ -7,14 +7,16 @@
 Module with handler summarizing chat history.
 """
 
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
-from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
 )
 from llm_document_analysis.chat.llms.utils.prompts import SUMMARIZE
 from llm_document_analysis.utils.logger import Logger
+
+if TYPE_CHECKING:
+    from llm_document_analysis.chat.llms.base import ChatModel
 
 
 class SinglePromptHandler(LongPromptHandler):
@@ -25,7 +27,7 @@ class SinglePromptHandler(LongPromptHandler):
 
     def __init__(
         self,
-        model: ChatModel,
+        model: "ChatModel",
         summarize_prompt: str = SUMMARIZE,
     ):
         super().__init__(model)

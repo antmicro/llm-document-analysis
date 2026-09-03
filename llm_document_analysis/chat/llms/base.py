@@ -33,6 +33,9 @@ from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
     LongPromptHandler,
     LongPromptHandlerError,
 )
+from llm_document_analysis.chat.llms.utils.long_prompt_handlers.single_prompt import (  # noqa: E501
+    SinglePromptHandler,
+)
 from llm_document_analysis.chat.llms.utils.prompt_formatter import (
     PromptFormatter,
 )
@@ -275,7 +278,9 @@ class ChatModel(config.Configurable, ABC):
                 prompt=prompt,
                 instructions=instructions,
                 context=context,
-                history=history,
+                history=history
+                if self.long_prompt_handler_type is SinglePromptHandler
+                else [],
                 ensure_max_length=ensure_max_length,
             )
             response = self._generate(
