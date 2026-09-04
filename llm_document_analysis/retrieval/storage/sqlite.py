@@ -507,6 +507,12 @@ class SqliteStorage(Storage):
             if chat_id not in timestamps:
                 timestamps[chat_id] = timestamp
                 prompts[chat_id] = prompt
+        timestamps = {
+            k: v
+            for k, v in sorted(
+                timestamps.items(), key=lambda item: item[1], reverse=True
+            )
+        }
         return [
             ChatEntry(
                 uuid=chat_id,
