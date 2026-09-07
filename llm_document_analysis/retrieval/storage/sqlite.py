@@ -432,6 +432,14 @@ class SqliteStorage(Storage):
             par_id,
         )
 
+    def get_document_content(self, hash: str) -> Iterable[str]:
+        return self._fetchall(
+            """SELECT content FROM paragraphs
+                JOIN sentences ON paragraphs.id = sentences.paragraph_id
+                WHERE doc_hash = ?;""",
+            hash,
+        )
+
     def get_paragraph_document(self, par_id: ParagraphId) -> str:
         return self._fetchone(
             "SELECT doc_hash FROM paragraphs WHERE id = ?;", par_id

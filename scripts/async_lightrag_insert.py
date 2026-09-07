@@ -61,6 +61,7 @@ async def async_lightrag_insert(
     for batch in batched_documents:
         formatted = []
         paths = []
+        ids = []
         for document in batch:
             content = document.read_bytes()
             hash = db._hash_document(content)
@@ -69,7 +70,7 @@ async def async_lightrag_insert(
             if not exists_hash:
                 try:
                     doc = db._parse(document, SourceTypes.PDF)
-                    db.storage.add_document(
+                    doc_id = db.storage.add_document(
                         query=DocumentInsertQueryDB(
                             path=str(document),
                             name=document.name,
@@ -95,6 +96,7 @@ async def async_lightrag_insert(
                         )
                     )
                     paths.append(doc.path)
+                    ids.append(doc_id)
                     count += 1
                 except Exception:
                     print(f"FAILED TO PROCESS {str(document)}")
@@ -102,8 +104,23 @@ async def async_lightrag_insert(
                     trace = traceback.format_exc()
                     print(trace)
                     traces += trace
+            else:
+                doc_id = db.storage.get_document_id(
+                    query=DocumentInsertQueryDB(
+                        path=str(document),
+                        name=document.name,
+                        source_type=SourceTypes.PDF,
+                        tag="",
+                        owner_id=LOCAL_ID,
+                    ).to_storage_query(hash)
+                )
+                content = list(db.storage.get_document_content(hash=hash))
+                formatted.append("\n".join(content))
+                paths.append(str(document))
+                ids.append(doc_id)
+                count += 1
 
-        await db.rag.rag.ainsert(formatted, file_paths=paths)
+        await db.rag.rag.ainsert(formatted, file_paths=paths, ids=ids)
         print(f"PROCESSED {count} DOCUMENTS")
 
     with open("failed.txt", "w") as f:
