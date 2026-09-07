@@ -151,7 +151,7 @@ class Database(Configurable):
                 paragraphs=doc.entries,
             )
             if self.lightrag:
-                self.rag.insert_file(doc)
+                self.rag.insert_file(doc, new_id)
             else:
                 uuids = self.storage.get_document_sentence_uuids_by_hash(
                     hash=hash
@@ -205,7 +205,7 @@ class Database(Configurable):
 
         if not exists_hash:
             if self.lightrag:
-                self.rag.remove_file(entry.path)
+                self.rag.remove_file(doc_id)
             else:
                 self.retriever.remove_embeddings(uuids)
             self.storage.remove_document_paragraphs(hash=entry.hash)
@@ -239,7 +239,7 @@ class Database(Configurable):
 
             if not exists_old or force:
                 if self.lightrag:
-                    self.rag.remove_file(path)
+                    self.rag.remove_file(doc_id)
                 else:
                     uuids = self.storage.get_document_sentence_uuids_by_hash(
                         hash=old_hash
@@ -253,7 +253,7 @@ class Database(Configurable):
                     hash=new_hash, paragraphs=doc.entries
                 )
                 if self.lightrag:
-                    self.rag.insert_file(doc)
+                    self.rag.insert_file(doc, doc_id)
                 else:
                     uuids = self.storage.get_document_sentence_uuids_by_hash(
                         hash=new_hash
@@ -849,8 +849,9 @@ class Database(Configurable):
         tuple[str, list[SourcedParagraph]]
             Prompt to pass to the model and a list of paragraphs
         """
-        names = self.storage.get_chat_context_document_names(chat_id=chat_id)
-        return self.rag.query(text, list(names), keywords)
+        ids = self.storage.get_chat_context_document_ids(chat_id=chat_id)
+        documents = [str(id) for id in list(ids)]
+        return self.rag.query(text, documents, keywords)
 
     def _hash_document(self, content: bytes) -> str:
         """

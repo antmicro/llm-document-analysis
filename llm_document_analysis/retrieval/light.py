@@ -19,6 +19,7 @@ from transformers import AutoModel, AutoTokenizer
 from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import Document, SourcedParagraph
 from llm_document_analysis.retrieval.filter import filter
+from llm_document_analysis.retrieval.storage.base import DocId
 from llm_document_analysis.utils.lightrag_prompts import (
     context_prompt,
     entity_extraction_examples,
@@ -265,7 +266,7 @@ class LightRAGRetriever(Configurable):
         )
         await self.rag.metadata.initialize()
 
-    def insert_file(self, doc: Document):
+    def insert_file(self, doc: Document, doc_id: DocId):
         """
         Indexes file and adds to graph storage.
 
@@ -273,28 +274,24 @@ class LightRAGRetriever(Configurable):
         ----------
         doc : Document
             Document to add
+        doc_id: DocId
+            ID of the document
         """
         formatted = "\n".join(
             list(chain(*[[s for s in par.sentences] for par in doc.entries]))
         )
-        self.rag.insert(formatted, file_paths=doc.path)
+        self.rag.insert(formatted, file_paths=doc.path, ids=str(doc_id))
 
-    def remove_file(self, doc_path: str):
+    def remove_file(self, doc_id: DocId):
         """
         Removes document entries from graph storage.
 
         Parameters
         ----------
-        doc_path : str
-            Document path
+        doc_id: DocId
+            ID of the document
         """
         from lightrag.utils import always_get_an_event_loop
-
-        doc_id = None
-        files = self.list_files()
-        for id, metadata in files.items():
-            if metadata.file_path == doc_path:
-                doc_id = id
 
         loop = always_get_an_event_loop()
         loop.run_until_complete(self.rag.adelete_by_doc_id(doc_id))
@@ -346,7 +343,7 @@ class LightRAGRetriever(Configurable):
         question : str
             Query text
         documents : list[str]
-            Names of documents in chat context
+            IDs of documents in chat context
         keywords : dict[str, list[str]]
             Keywords to use for filtering
 
@@ -441,7 +438,7 @@ class LightRAGRetriever(Configurable):
         question : str
             Query text
         documents : list[str]
-            Names of documents in chat context
+            IDs of documents in chat context
         keywords : dict[str, list[str]]
             Keywords to use for filtering
 

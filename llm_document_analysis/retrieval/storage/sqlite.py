@@ -750,16 +750,6 @@ class SqliteStorage(Storage):
             chat_id,
         )
 
-    def get_chat_context_document_names(
-        self, chat_id: ChatId
-    ) -> Iterable[str]:
-        return self._fetchall(
-            """SELECT name FROM chatDocuments
-                JOIN documents ON documents.id=chatDocuments.doc_id
-                WHERE chat_id=? AND context=1;""",
-            chat_id,
-        )
-
     def get_chat_context_document_ids(self, chat_id: ChatId) -> Iterable[str]:
         return self._fetchall(
             """SELECT doc_id FROM chatDocuments
