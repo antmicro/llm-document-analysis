@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from llm_document_analysis.extract.formats import Document, SourcedParagraph
+from llm_document_analysis.retrieval.storage.entry import ChatEntry
 from llm_document_analysis.server.session import Session
 
 
@@ -45,6 +46,10 @@ class TestSession:
         self.patcher = patch("llm_document_analysis.server.session.Chat")
         self.mock_chat = self.patcher.start().return_value
         self.user_id = str(uuid4())
+        self.mock_db.get_chat_entry.return_value = ChatEntry(
+            uuid=str(uuid4()), creator_id=self.user_id
+        )
+
         self.session = Session(self.mock_db, str(uuid4()), self.user_id)
 
     def teardown_method(self, method):
