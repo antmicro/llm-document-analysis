@@ -17,6 +17,7 @@ from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
 )
+from llm_document_analysis.chat.llms.openai import OpenAIChat
 from llm_document_analysis.config import Config
 from llm_document_analysis.db import Database
 from llm_document_analysis.extract.scraping import ensure_nltk_corpus
@@ -421,8 +422,15 @@ class SessionManager:
             msg = "Trying to create chat without uninitialized model"
             raise ValueError(msg)
 
+        if type(self.chat_model) is OpenAIChat:
+            llm = init_model_from_config(self.llm_model_name, self.config)
+            chat_model = llm
+            chat_model.prepare_model()
+        else:
+            chat_model = self.chat_model
+
         return self.session_mapping[id].new_chat(
-            chat_model=self.chat_model, id=chat_id
+            chat_model=chat_model, id=chat_id
         )
 
     def remove_chat(self, id: str, chat_id: ChatId):
