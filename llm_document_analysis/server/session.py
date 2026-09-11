@@ -18,6 +18,7 @@ from llm_document_analysis.chat.history import (
     HistoryEntry,
 )
 from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.chat.llms.openai import OpenAIChat
 from llm_document_analysis.db import Database, DocumentInsertQueryDB
 from llm_document_analysis.retrieval.storage.entry import (
     ChatDocumentInformation,
@@ -178,6 +179,29 @@ class Session:
             self.chat_mapping.pop(chat_id)
 
         self.db.remove_chat(chat_id)
+
+    def switch_model(self, chat_id: ChatId, model: str):
+        """
+        Switches the model used to generate responses.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        model : str
+            Name of the model
+
+        Raises
+        ------
+        ValueError
+            Raised when the model is not OpenAI API
+        """
+        if type(self.chat_mapping[chat_id].chat_model) is not OpenAIChat:
+            raise ValueError(
+                "Switching models is only possible in Open AI API"
+            )
+
+        self.chat_mapping[chat_id].chat_model.switch_model(model)
 
     def save_chat_feedback(self, chat_id: ChatId, feedback: Optional[bool]):
         """

@@ -141,11 +141,6 @@ class SessionManager:
                 "Trying to create new session with uninitialized database"
             )
 
-        # TODO (achmutov): Support chat switching
-        # When we have improved UI, we will have separate
-        # requests for creating and loading chats. For now, it is okay to load
-        # during "creation", especially when we don't have persisting
-        # chat history so far
         if not self.exists(id):
             self.session_mapping[id] = Session(
                 db=self.db,
@@ -442,6 +437,21 @@ class SessionManager:
             Chat ID
         """
         self.session_mapping[id].remove_chat(chat_id)
+
+    def switch_model(self, id: str, chat_id: ChatId, model: str):
+        """
+        Switches the model used to generate responses.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+        model : str
+            Name of the model
+        """
+        self.session_mapping[id].switch_model(chat_id, model)
 
     def save_chat_feedback(
         self, id: str, chat_id: ChatId, feedback: Optional[bool]

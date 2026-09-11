@@ -158,6 +158,8 @@ class TaskType(Enum):
     SAVE_FEEDBACK = auto()
     # Request information about a chat
     CHAT_CONTENT = auto()
+    # Switch model
+    SWITCH_MODEL = auto()
 
     #########################
     # Manage chat documents #
@@ -666,6 +668,28 @@ def check_capabilities(
         Capabilities of the currently loaded model
     """
     return manager.check_capabilities(session_id, chat_id)
+
+
+@worker_task(TaskType.SWITCH_MODEL)
+def switch_model(
+    session_id: str,
+    content: tuple[str, ChatId | None],
+    logger: logging.Logger,
+) -> None:
+    """
+    Switches the model used to generate responses.
+    Only available for OpenAI API LLMs.
+
+    Parameters
+    ----------
+    session_id : str
+        ID of the session
+    content : tuple[str, ChatId | None]
+        Name of the model and chat ID
+    logger : logging.Logger
+        Object creating logs
+    """
+    manager.switch_model(session_id, content[1], content[0])
 
 
 @worker_task(TaskType.SAVE_FEEDBACK)

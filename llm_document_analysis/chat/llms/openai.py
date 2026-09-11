@@ -114,6 +114,17 @@ class OpenAIChat(ChatModel, config.Configurable):
         self.prepare_handler()
         self.model_prepared = True
 
+    def switch_model(self, model: str):
+        """
+        Switches the model to another model available at the endpoint.
+
+        Parameters
+        ----------
+        model : str
+            Name of the model on the server side.
+        """
+        self.model = model
+
     @classmethod
     def config_name(cls) -> str:
         return "openai"

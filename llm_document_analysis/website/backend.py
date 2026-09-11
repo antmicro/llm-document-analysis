@@ -829,6 +829,34 @@ class ServerWithWorker(FastAPI):
         )
 
     @server_endpoints.register_method(
+        "/switch_model", SESSION_APP, method="post"
+    )
+    async def switch_model(self, request: Request, body: PromptItem) -> bool:
+        """
+        Switches the model used to generate responses.
+        Only available for OpenAI API LLMs.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        body: PromptItem
+            Object containing name of the model and chat ID.
+
+        Returns
+        -------
+        bool
+            Indication that model was switched
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        await self.add_request(
+            TaskType.SWITCH_MODEL,
+            session_id,
+            (body.prompt, body.chat_id),
+        )
+        return True
+
+    @server_endpoints.register_method(
         "/get_chat_list", SESSION_APP, method="post"
     )
     async def get_chat_list(
