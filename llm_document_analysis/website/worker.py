@@ -142,6 +142,8 @@ class TaskType(Enum):
     NEW_SESSION = auto()
     # Get list of chats
     CHAT_LIST = auto()
+    # Get list of models
+    MODEL_LIST = auto()
 
     ########
     # Chat #
@@ -690,6 +692,32 @@ def switch_model(
         Object creating logs
     """
     manager.switch_model(session_id, content[1], content[0])
+
+
+@worker_task(TaskType.MODEL_LIST)
+def get_models(
+    _session_id: None,
+    _content: None,
+    logger: logging.Logger,
+) -> list[str]:
+    """
+    Gets a list of available models.
+
+    Parameters
+    ----------
+    _session_id : None
+        ID of the session
+    _content : None
+        Placeholder to match required signature
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    list[str]
+        List of models
+    """
+    return manager.get_models()
 
 
 @worker_task(TaskType.SAVE_FEEDBACK)

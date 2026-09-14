@@ -103,6 +103,28 @@ class SessionManager:
             raise ValueError("Trying to use uninitialized database")
         return self.db.get_components()
 
+    def get_models(self) -> list[str]:
+        """
+        Gets a list of available models.
+
+        Returns
+        -------
+        list[str]
+            List of models
+
+        Raises
+        ------
+        ValueError
+            Raised when session ID is not in dictionary
+        """
+        if self.chat_model is None:
+            raise ValueError("Model has not been initialized")
+
+        if type(self.chat_model) is not OpenAIChat:
+            return []
+
+        return self.chat_model.get_models()
+
     def reload(self):
         """
         Reloads chat and retriever models.

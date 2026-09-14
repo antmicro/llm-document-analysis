@@ -1628,6 +1628,24 @@ class ServerWithWorker(FastAPI):
             TaskType.TAG_OPTIONS, session_id, body.id
         )
 
+    @server_endpoints.register_method("/models", DEFAULT_APP)
+    async def get_models(self, request: Request) -> JSONResponse:
+        """
+        Gets a list of available models.
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+
+        Returns
+        -------
+        JSONResponse
+            Response with a list of models.
+        """
+        models = await self.add_request(TaskType.MODEL_LIST, None, None)
+        return JSONResponse(models)
+
     @server_endpoints.register_method("/document_exists", DEFAULT_APP)
     async def document_exists(
         self, request: Request, tag: str

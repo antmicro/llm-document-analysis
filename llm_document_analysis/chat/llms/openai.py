@@ -125,6 +125,18 @@ class OpenAIChat(ChatModel, config.Configurable):
         """
         self.model = model
 
+    def get_models(self) -> list[str]:
+        """
+        Gets a list of models available at the endpoint.
+
+        Returns
+        -------
+        list[str]
+            List of model names
+        """
+        models = self.client.models.list().data
+        return [model.id for model in models]
+
     @classmethod
     def config_name(cls) -> str:
         return "openai"
