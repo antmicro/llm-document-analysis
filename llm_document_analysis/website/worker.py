@@ -6,6 +6,7 @@
 """
 Module with worker process and mechanisms for server-worker communication.
 """
+import json
 import logging
 import pickle
 import sys
@@ -592,31 +593,33 @@ def stream_response(
         for chunk in response:
             text = None
             if isinstance(chunk, dict):
-                # llama.cpp streaming format
-                if "content" in chunk["choices"][0]["delta"]:
-                    text = chunk["choices"][0]["delta"]["content"]
+                if "choices" in chunk:
+                    # llama.cpp streaming format
+                    if "content" in chunk["choices"][0]["delta"]:
+                        text = chunk["choices"][0]["delta"]["content"]
+                else:
+                    # list of paragraphs
+                    _stream_item(session_id, "sources", chunk)
+                    break
             else:
                 # OpenAI API streaming format
-                if not chunk.choices[0]:
-                    _stream_item(session_id, "error")
-                    break
-                if chunk.choices[0].finish_reason == "stop":
-                    break
+                if not chunk.choices:
+                    continue
                 text = chunk.choices[0].delta.content
             if text:
-                _stream_item(session_id, text)
+                _stream_item(session_id, "text", text)
     else:
-        _stream_item(session_id, response.format_str())
+        _stream_item(session_id, "text", response.format_str())
 
-    _stream_item(session_id, "stop")
+    _stream_item(session_id, "stop", None)
 
 
-def _stream_item(session_id: str, content: str):
+def _stream_item(session_id: str, msg_type: str, payload):
     try:
         write_conn.send(
             {
                 "session_id": session_id,
-                "content": content,
+                "content": json.dumps({"type": msg_type, "data": payload}),
             }
         )
     except (BrokenPipeError, OSError):

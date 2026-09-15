@@ -8,6 +8,7 @@ FastAPI-based web application with endpoints definitions.
 """
 import asyncio
 import io
+import json
 import logging
 import os
 import queue
@@ -798,9 +799,10 @@ class ServerWithWorker(FastAPI):
             self.session_stream_queues[session_id] = queue
         while True:
             item = await queue.get()
-            if item["content"] == "stop":
+            content = item["content"]
+            if content == "stop" or json.loads(content).get("type") == "stop":
                 break
-            yield item["content"]
+            yield content + "\n"
 
     @server_endpoints.register_method(
         "/capabilities", SESSION_APP, method="post"
