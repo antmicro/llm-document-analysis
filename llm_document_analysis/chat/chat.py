@@ -383,6 +383,33 @@ class Chat:
                 history_entry.response = response_text
                 db.update_history_entry(entry_id, response_text)
 
+        if history_entry.paragraphs:
+            references = {}
+            for paragraph in history_entry.paragraphs:
+                reference = {
+                    "headings": paragraph.headings,
+                    "page": paragraph.page,
+                    "bbox": paragraph.bbox.model_dump()
+                    if paragraph.bbox
+                    else {},
+                }
+
+                if paragraph.doc_id in references:
+                    references[paragraph.doc_id]["references"].append(
+                        reference
+                    )
+                else:
+                    references[paragraph.doc_id] = {
+                        "references": [reference],
+                        "components": db.get_document_components(
+                            paragraph.doc_id
+                        ),
+                    }
+
+            yield references
+        else:
+            yield {}
+
     def process_image(
         self,
         db: Database,
