@@ -175,3 +175,4 @@ napoleon_google_docstring = False
 napoleon_use_rtype = False
 autosummary_generate = True
 mermaid_d3_zoom = True
+mermaid_fullscreen = False
