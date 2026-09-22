@@ -29,7 +29,7 @@ model_path = "./SmolLM-135M-Instruct"
 model_path = "./Mistral-Small-3.1-24B-Base-2503.Q6_K.gguf"
 
 [llm.transformers.smollm]
-model_path = "./SmolLM-135M-Instruct"
+model_path = "HuggingFaceTB/SmolLM-135M-Instruct"
 
 [llm.llamacpp.mistralsmall]
 model_path = ["bartowski/mistralai_Mistral-Small-3.1-24B-Instruct-2503-GGUF", "mistralai_Mistral-Small-3.1-24B-Instruct-2503-Q4_K_L.gguf"]

@@ -7,7 +7,7 @@ verbosity = "INFO"
 [llm]
 
 [llm.transformers.smollm]
-model_path = "./SmolLM-135M-Instruct"
+model_path = "HuggingFaceTB/SmolLM-135M-Instruct"
 
 [llm.llamacpp.mistral]
 model_path = ["TheBloke/Mistral-7B-Instruct-v0.1-GGUF", "mistral-7b-instruct-v0.1.Q4_K_M.gguf"]
