@@ -499,7 +499,7 @@ class Session:
                 name=name,
                 source_type=source_type,
                 tag=tag,
-                owner_id=self.id,
+                owner_id=self.user_id,
             )
         )
 
@@ -535,7 +535,7 @@ class Session:
                 name=name,
                 source_type=source_type,
                 tag=tag,
-                owner_id=self.id,
+                owner_id=self.user_id,
             )
         )
 
