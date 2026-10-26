@@ -7,6 +7,8 @@
 Module containing chatting mechanism.
 """
 
+from __future__ import annotations
+
 import re
 import readline  # noqa
 import time

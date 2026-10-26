@@ -7,8 +7,11 @@
 Module with wrapper for llama-cpp-python models.
 """
 
+from __future__ import annotations
+
 import asyncio
 from typing import (
+    TYPE_CHECKING,
     AsyncIterator,
     Callable,
     Dict,
@@ -19,8 +22,8 @@ from typing import (
     Union,
 )
 
-from llama_cpp import Llama
-from llama_cpp.llama_types import CreateCompletionStreamResponse
+if TYPE_CHECKING:
+    from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -97,6 +100,8 @@ class LlamaCppModel(ChatModel):
         self.lock = asyncio.Lock()
 
     def prepare_model(self):
+        from llama_cpp import Llama
+
         if len(self.model_path) > 1:
             # load model from huggingface
             self.model = Llama.from_pretrained(

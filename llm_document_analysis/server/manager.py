@@ -7,6 +7,8 @@
 Module with session mapping.
 """
 
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, Any, AsyncIterator, Iterable, Optional, Union
 
 from llm_document_analysis.chat.chat import Chat
