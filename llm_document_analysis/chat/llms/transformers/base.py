@@ -97,15 +97,22 @@ class CausalLMModel(ChatModel):
         self.lock = asyncio.Lock()
 
     def prepare_model(self):
+        import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         # TODO: Add quantization config
         quantization_config = None
 
-        self.model = AutoModelForCausalLM.from_pretrained(
-            self.model_path,
-            quantization_config=quantization_config,
+        kwargs = {
+            "device_map": "auto" if torch.cuda.is_available() else "cpu",
+            "dtype": "auto",
             **self.model_config,
+        }
+        if quantization_config is not None:
+            kwargs["quantization_config"] = quantization_config
+
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.model_path, **kwargs
         )
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_path)
         self.prepare_handler()
@@ -130,7 +137,9 @@ class CausalLMModel(ChatModel):
                 "Streaming is not supported in transformers inference"
             )
 
-        input = self.tokenizer(prompt, return_tensors="pt")
+        input = self.tokenizer(prompt, return_tensors="pt").to(
+            self.model.device
+        )
         output = self.model.generate(
             **input,
             max_new_tokens=self.max_len,
