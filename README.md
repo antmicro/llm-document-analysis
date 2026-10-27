@@ -8,26 +8,26 @@ This project provides a set of tools for analyzing documents of various types (t
 
 To install LLM document analysis we recommend using `uv`, which can be installed using `pip` or `pipx`:
 
-```bash
+```bash test-skip
 pip install uv
 ```
 
 Create a virtual environment:
 
-```bash
+```bash test-skip
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
 You can then install the project with required dependencies:
 
-```bash
+```bash test-skip
 uv pip install -e .
 ```
 
 To run the web UI for the project, install additional dependencies for the server with:
 
-```bash
+```bash test-skip
 uv pip install -e ".[website]"
 ```
 
@@ -51,7 +51,7 @@ Currently, the following source types are supported:
 
 Contents of parsed documents can be viewed with the `llm-analysis show_document` command:
 
-```
+```bash test-skip
 llm-analysis show_document 'path/to/document'
 ```
 
@@ -69,7 +69,7 @@ Select one of the supported models with the `--llm-model-name` parameter.
 
 Check available options with:
 
-```
+```bash test-skip
 llm-analysis chat --help
 ```
 
@@ -80,7 +80,7 @@ LLM document analysis provides a server that allows multiple users to interface 
 
 To use the web UI, first install additional packages:
 
-```bash
+```bash test-skip
 uv pip install -e '.[website]'
 ```
 
@@ -88,7 +88,7 @@ Then, create a JWT token for the session.
 For development purposes, it can be an arbitrary string defined in the `JWT_SECRET` environment variable.
 In deployment, it can be created e.g. with:
 
-```bash
+```bash test-skip
 python3 -c "import secrets; print(secrets.token_hex(32))"
 ```
 
@@ -103,7 +103,7 @@ By default the server runs on `http://0.0.0.0:7777`
 Use `--help` to see more options.
 For development, the following command will restart the server each time the changes are introduced:
 
-```
+```bash test-skip
 JWT_SECRET="<jwt-secret-string>" llm-analysis server --llm-model-name llama-llamacpp --config ./scripts/configs/llm-analysis-cpu.toml --reload
 ```
 
@@ -129,12 +129,12 @@ model_path = ["ggml-org/gemma-4-26B-A4B-it-GGUF", "gemma-4-26B-A4B-it-Q8_0.gguf"
 
 To run tests (during development), first install necessary dependencies with:
 
-```
+```bash test-skip
 uv pip install -e ".[website,test]"
 ```
 
 For a quick test run, choose:
 
-```bash
+```bash test-skip
 python3 -m pytest llm_document_analysis -m "not stress_test"
 ```
