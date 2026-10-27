@@ -408,8 +408,18 @@ class TestSqliteStorage:
         "paragraph, hash",
         chain(
             *[
-                [(p, str(uuid.uuid4())) for p in doc.entries]
-                for doc in document_samples()
+                [
+                    (
+                        p,
+                        str(
+                            uuid.uuid5(
+                                uuid.NAMESPACE_DNS, f"docs{d}-paragraph{i}"
+                            )
+                        ),
+                    )
+                    for i, p in enumerate(doc.entries)
+                ]
+                for d, doc in enumerate(document_samples())
             ]
         ),
     )
