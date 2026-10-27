@@ -54,9 +54,9 @@ def default_values() -> dict[str, str | Path]:
 
 
 @pytest.fixture
-def toml_configuration_file():
+def toml_configuration_file(tmp_path):
     """Fixture providing a TOML configuration file with default values."""
-    filepath = Path("here.toml")
+    filepath = tmp_path / "here.toml"
     content = Config.from_recommended().generate_toml()
     filepath.write_text(content)
     assert os.path.exists(
@@ -171,6 +171,7 @@ def set_options_in_toml(file_path: str, entries: dict[str, Any]):
         toml.dump(config, f)
 
 
+@pytest.mark.xdist_group(name="server")
 @pytest.mark.parametrize(
     "subcommand,logger_verbosity,model_path,model_name,host,port,https,server_resources",
     [
