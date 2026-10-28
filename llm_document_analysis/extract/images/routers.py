@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module containing image routers.
+"""
+
+from abc import ABC, abstractmethod
+
+from llm_document_analysis.config import Configurable
+from llm_document_analysis.extract.images.types import Classification
+
+
+class ImageRouter(Configurable, ABC):
+    """Chooses which extractor to use for a classification."""
+
+    @abstractmethod
+    def route(self, classification: Classification) -> str:
+        ...
