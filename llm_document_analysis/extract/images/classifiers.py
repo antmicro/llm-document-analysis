@@ -22,3 +22,21 @@ class ImageClassifier(Configurable, ABC):
     @abstractmethod
     def classify(self, image: ImageInput) -> Classification:
         ...
+
+
+class StaticClassifier(ImageClassifier):
+    """Assigns the same label to every image."""
+
+    def __init__(self, label: str = "generic") -> None:
+        """
+        Sets the label returned for every image.
+
+        Parameters
+        ----------
+        label : str
+            Label assigned to every image
+        """
+        self.label = label
+
+    def classify(self, image: ImageInput) -> Classification:
+        return Classification(label=self.label, score=1.0)

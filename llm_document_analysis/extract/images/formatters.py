@@ -21,3 +21,10 @@ class ImageFormatter(Configurable, ABC):
     @abstractmethod
     def format(self, extraction: Extraction) -> Iterator[ParserResult]:
         ...
+
+
+class PlainFormatter(ImageFormatter):
+    """Forwards the extracted text."""
+
+    def format(self, extraction: Extraction) -> Iterator[ParserResult]:
+        yield ParserResult(raw=extraction.text, headings=[])

@@ -19,3 +19,10 @@ class ImageRouter(Configurable, ABC):
     @abstractmethod
     def route(self, classification: Classification) -> str:
         ...
+
+
+class PassthroughRouter(ImageRouter):
+    """Routes to the extractor matching the predicted label."""
+
+    def route(self, classification: Classification) -> str:
+        return classification.label
