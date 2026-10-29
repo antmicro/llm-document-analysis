@@ -9,6 +9,7 @@ Module containing image extractors.
 
 import base64
 from abc import ABC, abstractmethod
+from typing import Optional
 
 from openai import OpenAI
 
@@ -34,6 +35,7 @@ class PromptExtractor(ImageExtractor):
         prompt: str,
         temperature: float = 0.2,
         max_tokens: int = 8000,
+        api_key: Optional[str] = None,
     ) -> None:
         """
         Sets up the client of the VLM server.
@@ -50,8 +52,12 @@ class PromptExtractor(ImageExtractor):
             Sampling temperature
         max_tokens : int
             Maximum number of tokens in the response
+        api_key : Optional[str]
+            Key for the API, if the server requires one
         """
-        self.client = OpenAI(base_url=model_url, api_key="placeholder")
+        self.client = OpenAI(
+            base_url=model_url, api_key=api_key or "placeholder"
+        )
         self.model_name = model_name
         self.prompt = prompt
         self.temperature = temperature
