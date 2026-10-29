@@ -7,7 +7,7 @@
 Module with handler summarizing chat history for chat completions API.
 """
 
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
 
 from llm_document_analysis.chat.history import HistoryEntry, HistoryIter
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -50,15 +50,22 @@ class ChatCompletionsHandler(LongPromptHandler):
         historical_context: Optional[List[str]] = None,
         history: Optional[List[str]] = None,
         return_tokens: Optional[bool] = False,
-    ) -> List[HistoryEntry]:
-        summarized_history = self.model._generate(
-            prompt=self.summarize_prompt, history=history
-        )
-        return [
-            HistoryEntry(
-                prompt=self.summarize_prompt, response=summarized_history
+    ) -> Tuple[str, List[HistoryEntry]]:
+        summary = []
+        if history:
+            summarized_history = self.model._generate(
+                prompt=self.summarize_prompt, history=history
             )
-        ]
+            summary = [
+                HistoryEntry(
+                    prompt=self.summarize_prompt, response=summarized_history
+                )
+            ]
+
+        request = self.model.prompt_formatter.format(
+            prompt, summary, historical_context, context, instructions
+        )
+        return request, summary
 
     def _convert_history_to_messages(
         self, history: Optional[HistoryIter | list[dict]] = []
@@ -90,7 +97,9 @@ class ChatCompletionsHandler(LongPromptHandler):
             )
             return "ERROR: Context is too long to process"
         Logger.warning("Chat context is too long, summarizing...")
-        kwargs["history"] = self._handle(prompt=prompt, history=messages[:-1])
+        _, kwargs["history"] = self._handle(
+            prompt=prompt, history=messages[:-1]
+        )
         return self.model._generate(
             prompt, stream, _retry=_retry + 1, **kwargs
         )
