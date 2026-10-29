@@ -7,10 +7,42 @@
 Module containing the image-to-text pipeline.
 """
 
-from .types import Classification, Extraction, ImageInput
+from llm_document_analysis.extract.images.base import ImagePipelineStage
+from llm_document_analysis.extract.images.classifiers import (
+    ImageClassifier,
+    StaticClassifier,
+)
+from llm_document_analysis.extract.images.extractors import (
+    ImageExtractor,
+    PromptExtractor,
+)
+from llm_document_analysis.extract.images.formatters import (
+    ImageFormatter,
+    PlainFormatter,
+)
+from llm_document_analysis.extract.images.pipeline import ImagePipeline
+from llm_document_analysis.extract.images.routers import (
+    ImageRouter,
+    PassthroughRouter,
+)
+from llm_document_analysis.extract.images.types import (
+    Classification,
+    Extraction,
+    ImageInput,
+)
 
 __all__ = [
     "Classification",
     "Extraction",
+    "ImageClassifier",
+    "ImageExtractor",
+    "ImageFormatter",
     "ImageInput",
+    "ImagePipeline",
+    "ImagePipelineStage",
+    "ImageRouter",
+    "PassthroughRouter",
+    "PlainFormatter",
+    "PromptExtractor",
+    "StaticClassifier",
 ]

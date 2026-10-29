@@ -11,12 +11,14 @@ from typing import Iterator, Optional
 
 from llm_document_analysis.config import Config
 from llm_document_analysis.extract.formats import Extension, ParserResult
-from llm_document_analysis.extract.images.classifiers import ImageClassifier
-from llm_document_analysis.extract.images.extractors import ImageExtractor
-from llm_document_analysis.extract.images.formatters import ImageFormatter
-from llm_document_analysis.extract.images.pipeline import ImagePipeline
-from llm_document_analysis.extract.images.routers import ImageRouter
-from llm_document_analysis.extract.images.types import ImageInput
+from llm_document_analysis.extract.images import (
+    ImageClassifier,
+    ImageExtractor,
+    ImageFormatter,
+    ImageInput,
+    ImagePipeline,
+    ImageRouter,
+)
 from llm_document_analysis.extract.parsers.base import Parser
 
 

@@ -28,7 +28,7 @@ from llm_document_analysis.cli import (
 from llm_document_analysis.config import Config, Configurable, Recommended
 from llm_document_analysis.db import Database, DocumentInsertQueryDB
 from llm_document_analysis.extract.formats import ParserException
-from llm_document_analysis.extract.images.base import ImagePipelineStage
+from llm_document_analysis.extract.images import ImagePipelineStage
 from llm_document_analysis.extract.parsers import Parser
 from llm_document_analysis.extract.scraping import (
     download_files,
