@@ -4,6 +4,7 @@
 
 
 """Module containing a base class for parsers."""
+import inspect
 import io
 import os
 from abc import ABC, abstractmethod
@@ -65,7 +66,9 @@ class Parser(Configurable, ABC):
         yield from self._scrap(content)
 
     @classmethod
-    def get(cls, source_type: str, config: Config = None) -> "Parser":
+    def get(
+        cls, source_type: str, config: Optional[Config] = None
+    ) -> "Parser":
         parser_cls = cls._get(source_type)
         if source_type == cls.AUTO:
             config_order = (
@@ -82,14 +85,25 @@ class Parser(Configurable, ABC):
                     for ext in extensions
                 },
                 "parsers_kwargs": {
-                    t: config.get(parser_cls)
+                    t: cls._get_kwargs(parser_cls, config)
                     for t, parser_cls in cls._types.items()
                     if t != cls.AUTO
                 },
             }
         else:
-            parser_kwargs = config.get(parser_cls) if config else {}
+            parser_kwargs = cls._get_kwargs(parser_cls, config)
         return parser_cls(**parser_kwargs)
+
+    @staticmethod
+    def _get_kwargs(
+        parser_cls: type["Parser"], config: Optional[Config]
+    ) -> dict:
+        if config is None:
+            return {}
+        kwargs = config.get(parser_cls)
+        if "config" in inspect.signature(parser_cls).parameters:
+            kwargs = kwargs | {"config": config}
+        return kwargs
 
     @classmethod
     def _get(cls, source_type: str):
