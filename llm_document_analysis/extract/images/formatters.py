@@ -10,13 +10,19 @@ Module containing image extraction formatters.
 from abc import ABC, abstractmethod
 from typing import Iterator
 
-from llm_document_analysis.config import Configurable
 from llm_document_analysis.extract.formats import ParserResult
+from llm_document_analysis.extract.images.base import ImagePipelineStage
 from llm_document_analysis.extract.images.types import Extraction
 
 
-class ImageFormatter(Configurable, ABC):
+class ImageFormatter(ImagePipelineStage, ABC):
     """Turns an extraction into parser results."""
+
+    @classmethod
+    def config_name(cls) -> str:
+        if cls.__name__ == "ImageFormatter":
+            return "formatter"
+        return cls.__name__.lower()
 
     @abstractmethod
     def format(self, extraction: Extraction) -> Iterator[ParserResult]:

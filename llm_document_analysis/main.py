@@ -28,6 +28,7 @@ from llm_document_analysis.cli import (
 from llm_document_analysis.config import Config, Configurable, Recommended
 from llm_document_analysis.db import Database, DocumentInsertQueryDB
 from llm_document_analysis.extract.formats import ParserException
+from llm_document_analysis.extract.images.base import ImagePipelineStage
 from llm_document_analysis.extract.parsers import Parser
 from llm_document_analysis.extract.scraping import (
     download_files,
@@ -58,7 +59,15 @@ from llm_document_analysis.website.website import (
 
 
 @CLICommand(
-    [Parser, Encoder, Retriever, Database, LightRAGRetriever, type(Logger)]
+    [
+        Parser,
+        ImagePipelineStage,
+        Encoder,
+        Retriever,
+        Database,
+        LightRAGRetriever,
+        type(Logger),
+    ]
 )
 def scrap(
     sources: List[str],
@@ -157,7 +166,15 @@ def scrap(
 
 
 @CLICommand(
-    [Parser, Encoder, Retriever, Database, LightRAGRetriever, type(Logger)]
+    [
+        Parser,
+        ImagePipelineStage,
+        Encoder,
+        Retriever,
+        Database,
+        LightRAGRetriever,
+        type(Logger),
+    ]
 )
 def create_components_database(
     path: Path = Path("components.json"),
@@ -240,7 +257,15 @@ def create_components_database(
 
 
 @CLICommand(
-    [Parser, Encoder, Retriever, Database, LightRAGRetriever, type(Logger)]
+    [
+        Parser,
+        ImagePipelineStage,
+        Encoder,
+        Retriever,
+        Database,
+        LightRAGRetriever,
+        type(Logger),
+    ]
 )
 def refresh(
     sources: Optional[List[str]] = None,

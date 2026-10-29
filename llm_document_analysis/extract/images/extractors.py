@@ -13,12 +13,18 @@ from typing import Optional
 
 from openai import OpenAI
 
-from llm_document_analysis.config import Configurable
+from llm_document_analysis.extract.images.base import ImagePipelineStage
 from llm_document_analysis.extract.images.types import Extraction, ImageInput
 
 
-class ImageExtractor(Configurable, ABC):
+class ImageExtractor(ImagePipelineStage, ABC):
     """Extract information the image contains into text."""
+
+    @classmethod
+    def config_name(cls) -> str:
+        if cls.__name__ == "ImageExtractor":
+            return "extractor"
+        return cls.__name__.lower()
 
     @abstractmethod
     def extract(self, image: ImageInput, label: str) -> Extraction:

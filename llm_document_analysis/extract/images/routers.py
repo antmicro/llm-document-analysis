@@ -9,12 +9,18 @@ Module containing image routers.
 
 from abc import ABC, abstractmethod
 
-from llm_document_analysis.config import Configurable
+from llm_document_analysis.extract.images.base import ImagePipelineStage
 from llm_document_analysis.extract.images.types import Classification
 
 
-class ImageRouter(Configurable, ABC):
+class ImageRouter(ImagePipelineStage, ABC):
     """Chooses which extractor to use for a classification."""
+
+    @classmethod
+    def config_name(cls) -> str:
+        if cls.__name__ == "ImageRouter":
+            return "router"
+        return cls.__name__.lower()
 
     @abstractmethod
     def route(self, classification: Classification) -> str:

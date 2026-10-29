@@ -9,15 +9,21 @@ Module containing image classifiers.
 
 from abc import ABC, abstractmethod
 
-from llm_document_analysis.config import Configurable
+from llm_document_analysis.extract.images.base import ImagePipelineStage
 from llm_document_analysis.extract.images.types import (
     Classification,
     ImageInput,
 )
 
 
-class ImageClassifier(Configurable, ABC):
+class ImageClassifier(ImagePipelineStage, ABC):
     """Assigns a class label to an image."""
+
+    @classmethod
+    def config_name(cls) -> str:
+        if cls.__name__ == "ImageClassifier":
+            return "classifier"
+        return cls.__name__.lower()
 
     @abstractmethod
     def classify(self, image: ImageInput) -> Classification:
