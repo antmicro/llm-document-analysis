@@ -280,7 +280,7 @@ class Configurable:
 
     @classmethod
     def _validate_param_not_config(cls, param: Parameter) -> bool:
-        return param.arg_type is not Config
+        return param.arg_type not in (Config, Optional[Config])
 
     @classmethod
     def _validate_param(cls, param: Parameter) -> bool:

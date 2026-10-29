@@ -1,68 +1,70 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
 """Module containing the image parser."""
 
-import base64
 import io
-from typing import Iterator
+from pathlib import Path
+from typing import Iterator, Optional
 
-from openai import OpenAI
-
+from llm_document_analysis.config import Config
 from llm_document_analysis.extract.formats import Extension, ParserResult
+from llm_document_analysis.extract.images.classifiers import ImageClassifier
+from llm_document_analysis.extract.images.extractors import ImageExtractor
+from llm_document_analysis.extract.images.formatters import ImageFormatter
+from llm_document_analysis.extract.images.pipeline import ImagePipeline
+from llm_document_analysis.extract.images.routers import ImageRouter
+from llm_document_analysis.extract.images.types import ImageInput
 from llm_document_analysis.extract.parsers.base import Parser
 
 
 class ImageParser(
     Parser,
     source_type="image",
-    extensions=[Extension(text="png"), Extension(text="jpg")],
+    extensions=[
+        Extension(text="png"),
+        Extension(text="jpg"),
+        Extension(text="jpeg"),
+    ],
 ):
-    """OpenAI API image parser."""
+    """Parser converting images into text."""
 
     def __init__(
         self,
-        model_url: str,
-        model_name: str,
-        prompt: str,
-        temperature: float = 0.2,
-        max_tokens: int = 8000,
+        classifier: str = "StaticClassifier",
+        router: str = "PassthroughRouter",
+        extractor: str = "PromptExtractor",
+        formatter: str = "PlainFormatter",
+        config: Optional[Config] = None,
     ) -> None:
-        self.client = OpenAI(base_url=model_url, api_key="placeholder")
-        self.model_name = model_name
-        self.prompt = prompt
-        self.temperature = temperature
-        self.max_tokens = max_tokens
+        """
+        Builds the image pipeline from the chosen stages.
 
-    def _prepare_content(self, raw: io.BufferedReader) -> str:
-        return base64.b64encode(raw.read()).decode("utf-8")
-
-    def _scrap(self, content: str) -> Iterator[ParserResult]:
-        response = self.client.chat.completions.create(
-            model=self.model_name,
-            messages=[
-                {
-                    "role": "system",
-                    "content": self.prompt,
-                },
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": f"{self.prompt}",
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:image/png;base64,{content}"
-                            },
-                        },
-                    ],
-                },
-            ],
-            temperature=self.temperature,
-            max_tokens=self.max_tokens,
+        Parameters
+        ----------
+        classifier : str
+            Name of the image classifier
+        router : str
+            Name of the image router
+        extractor : str
+            Name of the image extractor
+        formatter : str
+            Name of the image formatter
+        config : Optional[Config]
+            Configuration with parameters of the stages
+        """
+        self.pipeline = ImagePipeline(
+            classifier=ImageClassifier.from_name(classifier, config),
+            router=ImageRouter.from_name(router, config),
+            extractor=ImageExtractor.from_name(extractor, config),
+            formatter=ImageFormatter.from_name(formatter, config),
         )
-        messages = []
-        for choice in response.choices:
-            messages.append(choice.message.content or "")
-        output_text = " ".join(messages)
-        yield ParserResult(raw=output_text, headings=[])
+
+    def _prepare_content(self, raw: io.BufferedReader) -> ImageInput:
+        image_format = Path(raw.name).suffix.removeprefix(".").lower()
+        return ImageInput(data=raw.read(), format=image_format)
+
+    def _scrap(self, content: ImageInput) -> Iterator[ParserResult]:
+        yield from self.pipeline.run(content)
