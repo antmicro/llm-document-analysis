@@ -187,7 +187,12 @@ def parse_file(
             continue
 
         paragraphs.append(
-            Paragraph(headings=res.headings, sentences=[res.raw])
+            Paragraph(
+                headings=res.headings,
+                sentences=[res.raw],
+                page=res.page,
+                bbox=res.bbox,
+            )
         )
 
     if not paragraphs:

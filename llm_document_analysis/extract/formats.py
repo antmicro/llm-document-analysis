@@ -76,11 +76,23 @@ class StoredDocument(Document):
     in_context: bool = False
 
 
+class BBox(BaseModel):
+    """Bounding box of a text region within a single page."""
+
+    left: float
+    top: float
+    right: float
+    bottom: float
+    origin: str = "BOTTOMLEFT"
+
+
 class Paragraph(BaseModel):
     """Collection of sentences and headings belonging to a single paragraph."""
 
     headings: "Sequence[str]"
     sentences: "Sequence[str]"
+    page: Optional[int] = None
+    bbox: Optional["BBox"] = None
 
     def format(self):
         return " ".join(self.sentences)
@@ -91,6 +103,8 @@ class Paragraph(BaseModel):
             sentences=self.sentences,
             source=path,
             filename=filename,
+            page=self.page,
+            bbox=self.bbox,
         )
 
     def __eq__(self, o):
@@ -128,6 +142,8 @@ class RankedParagraph(SourcedParagraph):
             filename=paragraph.filename,
             headings=paragraph.headings,
             sentences=paragraph.sentences,
+            page=paragraph.page,
+            bbox=paragraph.bbox,
             query_score=query_score,
             response_score=response_score,
         )
@@ -138,6 +154,8 @@ class RankedParagraph(SourcedParagraph):
             "sentences": self.sentences,
             "source": self.source,
             "filename": self.filename,
+            "page": self.page,
+            "bbox": self.bbox.model_dump() if self.bbox else None,
             "query_score": float(self.query_score),
             "response_score": float(self.response_score),
         }
@@ -161,10 +179,18 @@ class ParserResult(BaseModel):
         List with headers of section, subsections and paragraph
     raw : str
         Text with paragraph content
+    page : Optional[int]
+        Page on which the first part of the paragraph starts.
+        Only set by parsers that track page layout (e.g. PDF).
+    bbox : Optional[BBox]
+        Bounding box of the first part of the paragraph on its page.
+        Only set by parsers that track page layout (e.g. PDF).
     """
 
     headings: Sequence[str]
     raw: str
+    page: Optional[int] = None
+    bbox: Optional["BBox"] = None
 
 
 class ParserException(Exception):
