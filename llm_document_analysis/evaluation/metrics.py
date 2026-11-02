@@ -73,3 +73,40 @@ Assess which answer is better according to the following measure:
 
 Output:
 """  # noqa: E501
+
+
+GRADES = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
+
+
+grading_prompt = """---Role---
+
+You are a helpful assistant responsible for grading an answer to a question against the expected response.
+
+---Goal---
+Check whether the verifiable facts and figures stated in the expected response appear in the answer and are correct.
+The answer can be more verbose and provide additional details not included in the expected response.
+
+Grade the answer as one of:
+- correct: it states all facts of the expected response and contradicts none of them.
+- partial: it states some facts of the expected response, misses others and contradicts none of them.
+- incorrect: it contradicts any fact of the expected response, states none of them or does not answer.
+
+Format your response as a JSON object with the following structure:
+{{
+"reasoning": "<a short explanation of the grade>",
+"grade": "<correct, partial or incorrect>"
+}}
+
+---Question---
+{question}
+
+---Expected response---
+{expected_response}
+
+---Answer---
+{answer}
+
+Grade the answer as correct, partial or incorrect.
+
+Output:
+"""  # noqa: E501
