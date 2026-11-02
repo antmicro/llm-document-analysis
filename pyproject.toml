@@ -104,6 +104,7 @@ build-backend = "setuptools.build_meta"
 
 [project.scripts]
 llm-analysis = "llm_document_analysis.main:app"
+llm-analysis-evaluate = "llm_document_analysis.evaluation.evaluate:app"
 
 [tool.setuptools.packages.find]
 include = [
