@@ -60,6 +60,23 @@ def load_dataset(dataset: str) -> list[dict[str, str]]:
     return dataset["prompts"]
 
 
+def get_source_names(entry: dict) -> list[str]:
+    """
+    Lists names of the documents the dataset entry is based on.
+
+    Parameters
+    ----------
+    entry : dict
+        Dataset entry
+
+    Returns
+    -------
+    list[str]
+        File names of the source documents
+    """
+    return [Path(s["document"]["path"]).name for s in entry["sources"]]
+
+
 def set_context(db: Database, names: list[str]):
     """
     Prepares database for LLM inference.
@@ -135,9 +152,7 @@ def run_inference(
     for dataset in datasets:
         entries[dataset] = load_dataset(dataset)
         for entry in entries[dataset]:
-            names.extend(
-                [source["document"]["path"] for source in entry["sources"]]
-            )
+            names.extend(get_source_names(entry))
     set_context(db, names)
 
     test_cases = []
@@ -145,9 +160,7 @@ def run_inference(
         if only_context:
             names = []
             for entry in entries[dataset]:
-                names.extend(
-                    [source["document"]["path"] for source in entry["sources"]]
-                )
+                names.extend(get_source_names(entry))
             set_context(db, names)
 
         for entry in entries[dataset]:
@@ -189,9 +202,7 @@ def run_inference(
                 "retrieval_context": [
                     p.model_dump(mode="json") for p in paragraphs
                 ],
-                "expected_sources": [
-                    source["document"]["path"] for source in entry["sources"]
-                ],
+                "expected_sources": get_source_names(entry),
                 "retrieval_time": retrieval_time,
                 "llm_time": llm_time,
                 "total_time": total_time,
