@@ -11,6 +11,7 @@ import asyncio
 import json
 import subprocess
 import time
+from enum import Enum
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -41,6 +42,14 @@ from llm_document_analysis.evaluation.metrics import (
 )
 from llm_document_analysis.extract.formats import SourcedParagraph
 from llm_document_analysis.utils.global_types import ModelNames
+
+
+class ContextSource(str, Enum):
+    """
+    Sources of the context given to the model answering the question.
+    """
+
+    retrieval = "retrieval"
 
 
 def load_dataset(dataset: str) -> list[dict[str, str]]:
@@ -106,6 +115,7 @@ def get_context(
     db: Database,
     model: ChatModel,
     question: str,
+    context_source: ContextSource,
 ) -> tuple[str, list[SourcedParagraph], bool]:
     """
     Prepares the prompt and the context for answering the question.
@@ -118,6 +128,8 @@ def get_context(
         Model answering the question
     question : str
         Question from the dataset
+    context_source : ContextSource
+        Context given to the model
 
     Returns
     -------
@@ -139,6 +151,7 @@ def answer_question(
     db: Database,
     model: ChatModel,
     entry: dict,
+    context_source: ContextSource,
 ) -> dict:
     """
     Answers the question from the dataset entry.
@@ -151,6 +164,8 @@ def answer_question(
         Model answering the question
     entry : dict
         Dataset entry
+    context_source : ContextSource
+        Context given to the model
 
     Returns
     -------
@@ -158,7 +173,9 @@ def answer_question(
         Test case with the answer, the context and the timings
     """
     start_time = time.time()
-    prompt, paragraphs, raw = get_context(db, model, entry["question"])
+    prompt, paragraphs, raw = get_context(
+        db, model, entry["question"], context_source
+    )
     retrieval_time = time.time() - start_time
 
     llm_start_time = time.time()
@@ -192,6 +209,7 @@ def run_inference(
     dataset: str = "all",
     test_file: Path = Path("test.json"),
     only_context: bool = False,
+    context_source: ContextSource = ContextSource.retrieval,
     config: Annotated[
         Config, config_option_skip_non_existing
     ] = "llm-analysis.toml",
@@ -210,6 +228,8 @@ def run_inference(
         Path to the file with test cases
     only_context : bool
         Only include files from the dataset in the context
+    context_source : ContextSource
+        Context given to the model
     config : Annotated[Config, config_option_skip_non_existing]
         Configuration.
 
@@ -245,7 +265,9 @@ def run_inference(
         if only_context:
             set_context(db, entries[dataset])
         for entry in entries[dataset]:
-            test_cases.append(answer_question(db, model, entry))
+            test_cases.append(
+                answer_question(db, model, entry, context_source)
+            )
 
     with open(test_file, "w", encoding="utf-8") as f:
         json.dump(test_cases, f, indent=4)
