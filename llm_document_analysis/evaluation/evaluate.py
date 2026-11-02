@@ -11,6 +11,7 @@ import asyncio
 import json
 import subprocess
 import time
+from collections import Counter
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -38,8 +39,10 @@ from llm_document_analysis.cli import (
 from llm_document_analysis.config import Config, Recommended
 from llm_document_analysis.db import Database
 from llm_document_analysis.evaluation.metrics import (
+    GRADES,
     ComparisonMetric,
     comparison_prompt,
+    grading_prompt,
 )
 from llm_document_analysis.extract.formats import Document, SourcedParagraph
 from llm_document_analysis.extract.images import ImageInput, PromptExtractor
@@ -747,6 +750,89 @@ def comparison(
         "metric": metric,
     }
 
+    with open(result_file, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=4)
+
+
+@CLICommand([])
+def grade(
+    judge_model_name: Annotated[
+        ModelNames, Recommended(ModelNames.MISTRAL)
+    ] = None,
+    test_file: Path = Path("test.json"),
+    result_file: Path = Path("grades.json"),
+    config: Annotated[
+        Config, config_option_skip_non_existing
+    ] = "llm-analysis.toml",
+):
+    """
+    Uses LLM-as-a-judge to grade each answer against ground truth.
+
+    Parameters
+    ----------
+    judge_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+        Name of the model used for evaluation
+    test_file : Path
+        Path to the file with test cases
+    result_file : Path
+        Path to the file where grades will be saved
+    config : Annotated[Config, config_option_skip_non_existing]
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when required option was not specified
+    """
+    if not judge_model_name:
+        raise typer.BadParameter("--judge-model-name is required")
+
+    judge = init_model_from_config(judge_model_name.value, config)
+    judge.prepare_model()
+
+    with open(test_file, "rt", encoding="utf-8") as f:
+        test_cases = json.load(f)
+
+    results = []
+    for case in test_cases:
+        answer = case["actual_output"].split("</think>")[-1]
+        query = grading_prompt.format(
+            question=case["input"],
+            expected_response=case["expected_output"],
+            answer=answer,
+        )
+        response, _, _ = judge.generate(
+            query,
+            context=[],
+            history=None,
+            raw=True,
+            temperature=0,
+        )
+        verdict = json_repair.loads(response)
+        if not isinstance(verdict, dict):
+            verdict = {}
+        results.append(
+            {
+                "input": case["input"],
+                "expected_output": case["expected_output"],
+                "actual_output": answer,
+                "expected_sources": case["expected_sources"],
+                "grade": verdict.get("grade"),
+                "reasoning": verdict.get("reasoning"),
+            }
+        )
+
+    counts = Counter(result["grade"] for result in results)
+    score = sum(GRADES.get(result["grade"], 0) for result in results)
+    score /= len(results)
+    print(f"{test_file.stem}: score {score:.2f}, {dict(counts)}")
+
+    result = {
+        "test_file": str(test_file),
+        "score": score,
+        "counts": counts,
+        "results": results,
+    }
     with open(result_file, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=4)
 
