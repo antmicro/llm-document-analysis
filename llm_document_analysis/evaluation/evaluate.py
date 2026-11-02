@@ -12,6 +12,7 @@ import json
 import subprocess
 import time
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -41,6 +42,7 @@ from llm_document_analysis.evaluation.metrics import (
     comparison_prompt,
 )
 from llm_document_analysis.extract.formats import Document, SourcedParagraph
+from llm_document_analysis.extract.images import ImageInput, PromptExtractor
 from llm_document_analysis.utils.global_types import ModelNames
 
 
@@ -52,6 +54,7 @@ class ContextSource(str, Enum):
     retrieval = "retrieval"
     extraction = "extraction"
     none = "none"
+    image = "image"
 
 
 def load_dataset(dataset: str) -> list[dict[str, str]]:
@@ -188,8 +191,8 @@ def get_context(
 def answer_question(
     db: Database,
     model: ChatModel,
-    entry: dict,
     context_source: ContextSource,
+    entry: dict,
 ) -> dict:
     """
     Answers the question from the dataset entry.
@@ -200,10 +203,10 @@ def answer_question(
         Database with dataset documents
     model : ChatModel
         Model answering the question
-    entry : dict
-        Dataset entry
     context_source : ContextSource
         Context given to the model
+    entry : dict
+        Dataset entry
 
     Returns
     -------
@@ -234,6 +237,59 @@ def answer_question(
         "retrieval_time": retrieval_time,
         "llm_time": llm_time,
         "total_time": time.time() - start_time,
+    }
+
+
+def answer_from_image(db: Database, config: Config, entry: dict) -> dict:
+    """
+    Answers the question by sending its source image to the VLM.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    config : Config
+        Configuration
+    entry : dict
+        Dataset entry
+
+    Returns
+    -------
+    dict
+        Test case with the answer and the timings
+
+    Raises
+    ------
+    ValueError
+        Raised when the question has other than one source image
+    """
+    sources = get_source_names(entry)
+    if len(sources) != 1:
+        raise ValueError(
+            f"'{entry['question']}' needs exactly one source image"
+        )
+    path = Path(get_document(db, sources[0]).path)
+    extractor = PromptExtractor(
+        **config.get(PromptExtractor) | {"prompt": entry["question"]}
+    )
+    image = ImageInput(
+        data=path.read_bytes(),
+        format=path.suffix.removeprefix(".").lower(),
+    )
+
+    start_time = time.time()
+    response = extractor.extract(image, label="").text
+    llm_time = time.time() - start_time
+
+    return {
+        "input": entry["question"],
+        "actual_output": response,
+        "expected_output": entry["answer"],
+        "retrieval_context": [],
+        "expected_sources": sources,
+        "retrieval_time": 0,
+        "llm_time": llm_time,
+        "total_time": llm_time,
     }
 
 
@@ -274,15 +330,18 @@ def run_inference(
     typer.BadParameter
         Raised when required option was not specified
     """
-    if llm_model_name is None:
-        raise typer.BadParameter("--llm-model-name is required")
-
     db = Database(**config.get(Database), config=config)
     if db.lightrag:
         asyncio.run(db.initialize_lightrag())
 
-    model = init_model_from_config(llm_model_name.value, config)
-    model.prepare_model()
+    if context_source == ContextSource.image:
+        answer = partial(answer_from_image, db, config)
+    else:
+        if llm_model_name is None:
+            raise typer.BadParameter("--llm-model-name is required")
+        model = init_model_from_config(llm_model_name.value, config)
+        model.prepare_model()
+        answer = partial(answer_question, db, model, context_source)
 
     datasets = (
         [f.stem for f in Path("dataset").iterdir() if f.is_dir()]
@@ -301,9 +360,7 @@ def run_inference(
         if only_context:
             set_context(db, entries[dataset])
         for entry in entries[dataset]:
-            test_cases.append(
-                answer_question(db, model, entry, context_source)
-            )
+            test_cases.append(answer(entry))
 
     with open(test_file, "w", encoding="utf-8") as f:
         json.dump(test_cases, f, indent=4)
