@@ -7,6 +7,7 @@
 Module containing SQLite based document storage.
 """
 
+import json
 import sqlite3
 import uuid
 from datetime import datetime
@@ -18,6 +19,7 @@ from typing import (
 
 from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.extract.formats import (
+    BBox,
     Document,
     Paragraph,
     SourcedParagraph,
@@ -308,8 +310,13 @@ class SqliteStorage(Storage):
                 uuids = [str(uuid.uuid4()) for _ in par.sentences]
                 latest = self._get_sentence_number()
                 nums = [latest + i for i, _ in enumerate(par.sentences)]
+                bbox_json = (
+                    json.dumps(par.bbox.model_dump()) if par.bbox else None
+                )
                 par_id = self.conn.execute(
-                    """INSERT INTO paragraphs(doc_hash) VALUES (?);""", (hash,)
+                    """INSERT INTO paragraphs(doc_hash, page, bbox)
+                        VALUES (?, ?, ?);""",
+                    (hash, par.page, bbox_json),
                 ).lastrowid
 
                 self.conn.executemany(
@@ -1085,7 +1092,19 @@ class SqliteStorage(Storage):
                 paragraph_id,
             )
 
-        return Paragraph(headings=headings, sentences=sentences)
+            page, bbox_json = self._fetchone(
+                "SELECT page, bbox FROM paragraphs WHERE id=?;",
+                paragraph_id,
+            )
+
+        bbox = BBox(**json.loads(bbox_json)) if bbox_json else None
+
+        return Paragraph(
+            headings=headings,
+            sentences=sentences,
+            page=page,
+            bbox=bbox,
+        )
 
     def _fetchall(self, query: str, *args) -> Any:
         """
@@ -1230,7 +1249,9 @@ class SqliteStorage(Storage):
             """CREATE TABLE IF NOT EXISTS
                 paragraphs(
                     id INTEGER PRIMARY KEY,
-                    doc_hash TEXT
+                    doc_hash TEXT,
+                    page INTEGER,
+                    bbox TEXT
                 );""",
             """CREATE TABLE IF NOT EXISTS
                 sentences(
