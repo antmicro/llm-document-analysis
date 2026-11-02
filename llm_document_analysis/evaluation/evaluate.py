@@ -40,7 +40,7 @@ from llm_document_analysis.evaluation.metrics import (
     ComparisonMetric,
     comparison_prompt,
 )
-from llm_document_analysis.extract.formats import SourcedParagraph
+from llm_document_analysis.extract.formats import Document, SourcedParagraph
 from llm_document_analysis.utils.global_types import ModelNames
 
 
@@ -50,6 +50,7 @@ class ContextSource(str, Enum):
     """
 
     retrieval = "retrieval"
+    extraction = "extraction"
     none = "none"
 
 
@@ -112,10 +113,37 @@ def set_context(db: Database, entries: list[dict]):
         db.add_chat_context_document(LOCAL_ID, id)
 
 
+def get_document(db: Database, name: str) -> Document:
+    """
+    Loads the stored content of the document.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    name : str
+        Name of the document
+
+    Returns
+    -------
+    Document
+        Paragraphs the document was parsed into
+
+    Raises
+    ------
+    ValueError
+        Raised when the document is not in the database
+    """
+    doc_id = db.storage.get_document_id_by_name(name)
+    if doc_id is None:
+        raise ValueError(f"Document '{name}' is not in the database")
+    return db.get_chat_document(LOCAL_ID, doc_id)
+
+
 def get_context(
     db: Database,
     model: ChatModel,
-    question: str,
+    entry: dict,
     context_source: ContextSource,
 ) -> tuple[str, list[SourcedParagraph], bool]:
     """
@@ -127,8 +155,8 @@ def get_context(
         Database with dataset documents
     model : ChatModel
         Model answering the question
-    question : str
-        Question from the dataset
+    entry : dict
+        Dataset entry
     context_source : ContextSource
         Context given to the model
 
@@ -138,8 +166,14 @@ def get_context(
         Prompt, paragraphs used as the context and whether the prompt
         is complete
     """
+    question = entry["question"]
     if context_source == ContextSource.none:
         return question, [], True
+    if context_source == ContextSource.extraction:
+        paragraphs = []
+        for name in get_source_names(entry):
+            paragraphs.extend(get_document(db, name).entries)
+        return question, paragraphs, False
 
     keywords = model.extract_keywords(question) if db.filtering else {}
     if db.lightrag:
@@ -177,9 +211,7 @@ def answer_question(
         Test case with the answer, the context and the timings
     """
     start_time = time.time()
-    prompt, paragraphs, raw = get_context(
-        db, model, entry["question"], context_source
-    )
+    prompt, paragraphs, raw = get_context(db, model, entry, context_source)
     retrieval_time = time.time() - start_time
 
     llm_start_time = time.time()
