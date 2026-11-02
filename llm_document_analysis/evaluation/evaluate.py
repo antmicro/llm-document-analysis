@@ -23,6 +23,7 @@ from matplotlib.pyplot import close, subplots
 from pandas import DataFrame
 from seaborn import barplot, heatmap, light_palette
 
+from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
 )
@@ -38,6 +39,7 @@ from llm_document_analysis.evaluation.metrics import (
     ComparisonMetric,
     comparison_prompt,
 )
+from llm_document_analysis.extract.formats import SourcedParagraph
 from llm_document_analysis.utils.global_types import ModelNames
 
 
@@ -77,7 +79,7 @@ def get_source_names(entry: dict) -> list[str]:
     return [Path(s["document"]["path"]).name for s in entry["sources"]]
 
 
-def set_context(db: Database, names: list[str]):
+def set_context(db: Database, entries: list[dict]):
     """
     Prepares database for LLM inference.
     Removes all documents from context and adds only allowed documents.
@@ -86,15 +88,100 @@ def set_context(db: Database, names: list[str]):
     ----------
     db : Database
         Database with dataset documents
-    names : list[str]
-        Names of documents to include in the context
+    entries : list[dict]
+        Dataset entries whose source documents are included in the context
     """
     all_ids = list(db.storage.get_chat_context_document_ids(LOCAL_ID))
     for id in all_ids:
         db.remove_chat_context_document(LOCAL_ID, id)
-    for name in set(names):
+    names = set()
+    for entry in entries:
+        names.update(get_source_names(entry))
+    for name in names:
         id = db.storage.get_document_id_by_name(name)
         db.add_chat_context_document(LOCAL_ID, id)
+
+
+def get_context(
+    db: Database,
+    model: ChatModel,
+    question: str,
+) -> tuple[str, list[SourcedParagraph], bool]:
+    """
+    Prepares the prompt and the context for answering the question.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    model : ChatModel
+        Model answering the question
+    question : str
+        Question from the dataset
+
+    Returns
+    -------
+    tuple[str, list[SourcedParagraph], bool]
+        Prompt, paragraphs used as the context and whether the prompt
+        is complete
+    """
+    keywords = model.extract_keywords(question) if db.filtering else {}
+    if db.lightrag:
+        prompt, paragraphs = asyncio.run(
+            db.graph_query(question, LOCAL_ID, keywords)
+        )
+        return prompt, paragraphs, True
+    paragraphs, _, _ = db.query(question, 5, LOCAL_ID, keywords=keywords)
+    return question, list(paragraphs), False
+
+
+def answer_question(
+    db: Database,
+    model: ChatModel,
+    entry: dict,
+) -> dict:
+    """
+    Answers the question from the dataset entry.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    model : ChatModel
+        Model answering the question
+    entry : dict
+        Dataset entry
+
+    Returns
+    -------
+    dict
+        Test case with the answer, the context and the timings
+    """
+    start_time = time.time()
+    prompt, paragraphs, raw = get_context(db, model, entry["question"])
+    retrieval_time = time.time() - start_time
+
+    llm_start_time = time.time()
+    response, _, _ = asyncio.run(
+        model.generate(
+            prompt,
+            context=[] if raw else [p.format() for p in paragraphs],
+            history=None,
+            raw=raw,
+        )
+    )
+    llm_time = time.time() - llm_start_time
+
+    return {
+        "input": entry["question"],
+        "actual_output": response,
+        "expected_output": entry["answer"],
+        "retrieval_context": [p.model_dump(mode="json") for p in paragraphs],
+        "expected_sources": get_source_names(entry),
+        "retrieval_time": retrieval_time,
+        "llm_time": llm_time,
+        "total_time": time.time() - start_time,
+    }
 
 
 @CLICommand([Database])
@@ -147,67 +234,18 @@ def run_inference(
         else [dataset]
     )
 
-    entries = {}
-    names = []
+    entries = {dataset: load_dataset(dataset) for dataset in datasets}
+    all_entries = []
     for dataset in datasets:
-        entries[dataset] = load_dataset(dataset)
-        for entry in entries[dataset]:
-            names.extend(get_source_names(entry))
-    set_context(db, names)
+        all_entries.extend(entries[dataset])
+    set_context(db, all_entries)
 
     test_cases = []
     for dataset in datasets:
         if only_context:
-            names = []
-            for entry in entries[dataset]:
-                names.extend(get_source_names(entry))
-            set_context(db, names)
-
+            set_context(db, entries[dataset])
         for entry in entries[dataset]:
-            start_time = time.time()
-            context = []
-            keywords = (
-                model.extract_keywords(entry["question"])
-                if db.filtering
-                else {}
-            )
-            if db.lightrag:
-                prompt, paragraphs = asyncio.run(
-                    db.graph_query(entry["question"], LOCAL_ID, keywords)
-                )
-            else:
-                paragraphs, _, _ = db.query(
-                    entry["question"], 5, LOCAL_ID, keywords=keywords
-                )
-                context = [p.format() for p in paragraphs]
-                prompt = entry["question"]
-            retrieval_time = time.time() - start_time
-
-            llm_start_time = time.time()
-            response, _, _ = asyncio.run(
-                model.generate(
-                    prompt,
-                    context=context,
-                    history=None,
-                    raw=db.lightrag,
-                )
-            )
-            llm_time = time.time() - llm_start_time
-            total_time = time.time() - start_time
-
-            test_case = {
-                "input": entry["question"],
-                "actual_output": response,
-                "expected_output": entry["answer"],
-                "retrieval_context": [
-                    p.model_dump(mode="json") for p in paragraphs
-                ],
-                "expected_sources": get_source_names(entry),
-                "retrieval_time": retrieval_time,
-                "llm_time": llm_time,
-                "total_time": total_time,
-            }
-            test_cases.append(test_case)
+            test_cases.append(answer_question(db, model, entry))
 
     with open(test_file, "w", encoding="utf-8") as f:
         json.dump(test_cases, f, indent=4)
