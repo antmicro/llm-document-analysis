@@ -50,6 +50,7 @@ class ContextSource(str, Enum):
     """
 
     retrieval = "retrieval"
+    none = "none"
 
 
 def load_dataset(dataset: str) -> list[dict[str, str]]:
@@ -137,6 +138,9 @@ def get_context(
         Prompt, paragraphs used as the context and whether the prompt
         is complete
     """
+    if context_source == ContextSource.none:
+        return question, [], True
+
     keywords = model.extract_keywords(question) if db.filtering else {}
     if db.lightrag:
         prompt, paragraphs = asyncio.run(
