@@ -6,10 +6,12 @@
 """Module with OpenAIChat class connecting to OpenAI-compliant server."""
 
 
-from typing import Callable, Iterable, Optional, Union
+from typing import Callable, Iterable, Iterator, Optional, Union
 
 import tiktoken
 from openai import APIConnectionError, BadRequestError, OpenAI, Stream
+from openai.types.chat import ChatCompletionChunk
+from openai.types.chat.chat_completion_chunk import Choice, ChoiceDelta
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -19,6 +21,9 @@ from llm_document_analysis.chat.llms.utils.long_prompt_handlers.chat_completions
 )
 from llm_document_analysis.chat.llms.utils.prompts import MISTRAL_CHAT_TEMPLATE
 from llm_document_analysis.utils.logger import Logger
+
+CONNECTION_ERROR = "ERROR: Failed to connect to the model"
+UNEXPECTED_ERROR = "ERROR: An unexpected error occurred during LLM inference"
 
 
 @register_model("openai")
@@ -73,7 +78,7 @@ class OpenAIChat(ChatModel, config.Configurable):
         stream: bool = False,
         _retry: int = 0,
         **kwargs,
-    ) -> Union[str, Stream]:
+    ) -> Union[str, Iterator[ChatCompletionChunk]]:
         messages = self.long_prompt_handler._convert_history_to_messages(
             kwargs.get("history", [])
         )
@@ -96,14 +101,67 @@ class OpenAIChat(ChatModel, config.Configurable):
             )
         except APIConnectionError as e:
             Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
-            return "ERROR: Failed to connect to the model"
+            return CONNECTION_ERROR
         except Exception as e:
             Logger.error(f"OpenAI unexpected error: {e}")
-            return "ERROR: An unexpected error occurred during LLM inference"
+            return UNEXPECTED_ERROR
 
         if stream:
-            return response
+            return self._safe_stream(response)
         return response.choices[0].message.content
+
+    def _safe_stream(self, stream: Stream) -> Iterator[ChatCompletionChunk]:
+        """
+        Iterates over a response stream, converting errors raised during
+        iteration into a chunk containing an error message.
+
+        Parameters
+        ----------
+        stream : Stream
+            Stream of response chunks
+
+        Yields
+        ------
+        ChatCompletionChunk
+            Response chunk or chunk containing an error message
+        """
+        try:
+            yield from stream
+        except APIConnectionError as e:
+            Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
+            yield self._error_chunk(CONNECTION_ERROR)
+        except Exception as e:
+            Logger.error(f"OpenAI unexpected error: {e}")
+            yield self._error_chunk(UNEXPECTED_ERROR)
+
+    @staticmethod
+    def _error_chunk(message: str) -> ChatCompletionChunk:
+        """
+        Creates a stream chunk containing an error message.
+
+        Parameters
+        ----------
+        message : str
+            Error message to be included in the chunk
+
+        Returns
+        -------
+        ChatCompletionChunk
+            Chunk with the error message as its content
+        """
+        return ChatCompletionChunk(
+            id="error",
+            choices=[
+                Choice(
+                    delta=ChoiceDelta(content=message),
+                    finish_reason="stop",
+                    index=0,
+                )
+            ],
+            created=0,
+            model="",
+            object="chat.completion.chunk",
+        )
 
     def prepare_model(self):
         """Prepare the session."""
@@ -134,7 +192,11 @@ class OpenAIChat(ChatModel, config.Configurable):
         list[str]
             List of model names
         """
-        models = self.client.models.list().data
+        try:
+            models = self.client.models.list().data
+        except APIConnectionError as e:
+            Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
+            return []
         return [model.id for model in models]
 
     @classmethod

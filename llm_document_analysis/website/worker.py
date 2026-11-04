@@ -7,6 +7,7 @@
 Module with worker process and mechanisms for server-worker communication.
 """
 import logging
+import pickle
 import sys
 from asyncio import Future, get_event_loop
 from datetime import datetime
@@ -1590,6 +1591,28 @@ def reload(_session_id: None, _content: None, logger: logging.Logger):
     logger.warn("Model is reloaded.")
 
 
+def picklable_exception(ex: Exception) -> Exception:
+    """
+    Returns an exception that can be safely sent to the server process.
+
+    Parameters
+    ----------
+    ex : Exception
+        Exception to verify
+
+    Returns
+    -------
+    Exception
+        The original exception if it is picklable, otherwise a plain
+        exception with its class name and message
+    """
+    try:
+        pickle.loads(pickle.dumps(ex))
+    except Exception:
+        return Exception(f"{type(ex).__name__}: {ex}")
+    return ex
+
+
 def clear_queue(ex: Exception) -> None:
     """
     Clears the input queue and for each result sets indicated exception.
@@ -1599,6 +1622,7 @@ def clear_queue(ex: Exception) -> None:
     ex : Exception
         Exception to be broadcasted
     """
+    ex = picklable_exception(ex)
     SHARED_DICT["current_uuid"] = None
     while True:
         try:
@@ -1660,6 +1684,7 @@ def worker_main(
             )
             logger.debug(f"Results {result}")
         except Exception as ex:
+            ex = picklable_exception(ex)
             if exception_handler := ExceptionHandler.dispatch(ex):
                 ex = RecoverableException(ex)
                 exception_handler.worker_handle(ex, logger)
