@@ -8,10 +8,53 @@
 
 from unittest.mock import patch
 
-from openai.types.chat import ChatCompletion, ChatCompletionMessage
+from openai import APIConnectionError
+from openai.types.chat import (
+    ChatCompletion,
+    ChatCompletionChunk,
+    ChatCompletionMessage,
+)
 from openai.types.chat.chat_completion import Choice, CompletionUsage
+from openai.types.chat.chat_completion_chunk import (
+    Choice as ChunkChoice,
+)
+from openai.types.chat.chat_completion_chunk import (
+    ChoiceDelta,
+)
 
-from llm_document_analysis.chat.llms.openai import OpenAIChat
+from llm_document_analysis.chat.llms.openai import (
+    CONNECTION_ERROR,
+    OpenAIChat,
+)
+
+
+def _llm() -> OpenAIChat:
+    """Creates a prepared OpenAIChat instance."""
+    llm = OpenAIChat(
+        model="test",
+        server="localhost",
+        api_key="test",
+        port=1234,
+    )
+    llm.prepare_model()
+    return llm
+
+
+def _chunk(content: str) -> ChatCompletionChunk:
+    """Creates a mocked streaming chunk."""
+    return ChatCompletionChunk(
+        id="mock",
+        choices=[
+            ChunkChoice(
+                delta=ChoiceDelta(content=content),
+                finish_reason="stop",
+                index=0,
+            )
+        ],
+        created=1786469655,
+        model="llama3.2:1b",
+        object="chat.completion.chunk",
+    )
 
 
 def test_chatting_with_mock_server():
@@ -50,3 +93,55 @@ def test_chatting_with_mock_server():
         llm.prepare_model()
         response, _, _ = llm.generate("A random question.")
         assert response == "This is a mocked response."
+
+
+def test_connection_error_returns_error_message():
+    """Test that a connection error returns an error message."""
+    with patch(
+        "openai.resources.chat.completions.Completions.create"
+    ) as mock_create:
+        mock_create.side_effect = APIConnectionError(request=None)
+
+        llm = _llm()
+        response, _, _ = llm.generate("A random question.")
+        assert response == CONNECTION_ERROR
+
+
+def test_streaming_connection_error_returns_error_message():
+    """Test that a connection error in a streaming request returns an error message."""  # noqa: E501
+    with patch(
+        "openai.resources.chat.completions.Completions.create"
+    ) as mock_create:
+        mock_create.side_effect = APIConnectionError(request=None)
+
+        llm = _llm()
+        response, _, _ = llm.generate("A random question.", stream=True)
+        assert response == CONNECTION_ERROR
+
+
+def test_streaming_survives_mid_stream_connection_error():
+    """Test that a connection error during streaming yields an error chunk."""  # noqa: E501
+
+    def failing_stream():
+        yield _chunk("partial ")
+        raise APIConnectionError(request=None)
+
+    with patch(
+        "openai.resources.chat.completions.Completions.create"
+    ) as mock_create:
+        mock_create.return_value = failing_stream()
+
+        llm = _llm()
+        response, _, _ = llm.generate("A random question.", stream=True)
+        chunks = [chunk.choices[0].delta.content for chunk in response]
+
+    assert chunks == ["partial ", CONNECTION_ERROR]
+
+
+def test_get_models_with_unreachable_server():
+    """Test that get_models returns an empty list on connection error."""
+    with patch("openai.resources.models.Models.list") as mock_list:
+        mock_list.side_effect = APIConnectionError(request=None)
+
+        llm = _llm()
+        assert llm.get_models() == []
