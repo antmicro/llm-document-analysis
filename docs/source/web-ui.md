@@ -88,8 +88,6 @@ Communication between the server and the worker is done through Python Queues (p
 The whole structure can be represented by the diagram:
 
 ```{md-mermaid}
-:caption: Server with worker schema
-:alt: Server with worker schema
 C4Context
   Person_Ext(user, User, "Chat user")
   Deployment_Node(s, "Server", "Uvicorn") {
