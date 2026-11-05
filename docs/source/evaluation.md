@@ -1,6 +1,6 @@
 # Evaluation of image extraction
 
-Image extraction pipeline is evaluated using LLM-as-a-judge method, where produced answers are graded by LLM based on provided, ground truth answer.
+The image extraction pipeline is evaluated using the LLM-as-a-judge method, where produced answers are graded by an LLM based on a provided ground truth answer.
 Each answer is collected under one of four conditions, which differ only in what the model sees.
 Besides the system prompt and the test question, the model also gets:
 
@@ -27,8 +27,8 @@ prompts:
 
 ## Running
 
-To run the pipeline, prepare `toml` configuration file.
-Here is an example config, the uses local OpenAI-compatible server serving a vision model on port 8000:
+To run the pipeline, prepare a `toml` configuration file.
+Here is a sample config which uses a local OpenAI-compatible server serving a vision model on port 8000:
 
 ```toml
 [database]
