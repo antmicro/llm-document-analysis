@@ -293,11 +293,12 @@ class SqliteStorage(Storage):
             ).lastrowid
 
     @check_document(should_exist=True)
-    def add_component(self, name: str, doc_id: DocId):
+    def add_component(self, name: str, doc_id: DocId, url: str):
         with self.conn:
             return self.conn.execute(
-                """INSERT INTO components(name, doc_id) VALUES (?, ?);""",
-                (name, doc_id),
+                """INSERT INTO components(name, doc_id, url)
+                    VALUES (?, ?, ?);""",
+                (name, doc_id, url),
             ).lastrowid
 
     @check_hash(should_exist=True)
@@ -1206,6 +1207,7 @@ class SqliteStorage(Storage):
                     id INTEGER PRIMARY KEY,
                     name TEXT,
                     doc_id INTEGER,
+                    url TEXT,
                     FOREIGN KEY(doc_id) REFERENCES documents(id)
                 );""",
             """CREATE TABLE IF NOT EXISTS

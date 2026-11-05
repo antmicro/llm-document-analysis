@@ -273,7 +273,7 @@ class Database(Configurable):
         """
         self.storage.share_document(doc_id=doc_id, user_id=user_id)
 
-    def add_component(self, name: str, doc_id: DocId):
+    def add_component(self, name: str, doc_id: DocId, url: str):
         """
         Adds component associated with the document to the database.
 
@@ -283,8 +283,10 @@ class Database(Configurable):
             Name of the component
         doc_id : DocId
             Document ID
+        url : str
+            Original URL of the document
         """
-        self.storage.add_component(name=name, doc_id=doc_id)
+        self.storage.add_component(name=name, doc_id=doc_id, url=url)
 
     def add_payload(self, doc_id: DocId, payload: dict[str, list[str]]):
         """
