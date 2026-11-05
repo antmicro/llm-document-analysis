@@ -351,14 +351,14 @@ class Database(Configurable):
         """
         return self.storage.get_component_datasheet(component=component)
 
-    def get_components(self) -> list[str]:
+    def get_components(self) -> list[tuple[str, str]]:
         """
         Gets a list of components with datasheets in the database.
 
         Returns
         -------
-        list[str]
-            List of components in the database
+        list[tuple[str, str]]
+            List of component names and datasheet URLs
         """
         return list(self.storage.get_components())
 

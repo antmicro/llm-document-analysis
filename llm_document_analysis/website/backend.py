@@ -622,7 +622,7 @@ class ServerWithWorker(FastAPI):
 
         def callback(task):
             self.sessions.set_default_status(ClientStatusCode.CONNECTED)
-            self.components = task.result().options
+            self.components = task.result().components
             self._add_updates_to_queue(
                 self.sessions.broadcast(
                     predicate=lambda x: x.status == ClientStatusCode.PREPARING
@@ -1699,7 +1699,7 @@ class ServerWithWorker(FastAPI):
         JSONResponse
             Response with a list of components.
         """
-        return JSONResponse(self.components)
+        return JSONResponse([c.model_dump() for c in self.components])
 
     @server_endpoints.register_method("/request_file/{path:path}", DEFAULT_APP)
     async def show_file(self, path: str) -> FileResponse:

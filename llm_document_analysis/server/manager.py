@@ -84,15 +84,15 @@ class SessionManager:
         self.chat_model = llm
         self.chat_model.prepare_model()
 
-    def get_components(self) -> list[str]:
+    def get_components(self) -> list[tuple[str, str]]:
         """
         Gets a list of components in the database.
         Called after initial setup.
 
         Returns
         -------
-        list[str]
-            List of components in the database
+        list[tuple[str, str]]
+            List of component names and datasheet URLs
 
         Raises
         ------

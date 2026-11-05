@@ -395,8 +395,8 @@ class SqliteStorage(Storage):
             component,
         )
 
-    def get_components(self) -> Iterable[str]:
-        return self._fetchall("SELECT name FROM components")
+    def get_components(self) -> Iterable[tuple[str, str]]:
+        return self._fetchall("SELECT name, url FROM components")
 
     @check_document(should_exist=True)
     def get_document_components(self, doc_id: DocId) -> Iterable[str]:

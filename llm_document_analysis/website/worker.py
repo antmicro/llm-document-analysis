@@ -58,6 +58,8 @@ from llm_document_analysis.website.message_types import (
     ChatDescription,
     ChatList,
     ClientStatusCode,
+    Component,
+    ComponentOptions,
     FileAction,
     FileActionCode,
     ManageChatDocs,
@@ -1499,7 +1501,7 @@ def setup(
     _session_id: None,
     llm_parameters: tuple[str, Config],
     logger: logging.Logger,
-) -> ResponseOptions:
+) -> ComponentOptions:
     """
     Sets up session management.
 
@@ -1514,7 +1516,7 @@ def setup(
 
     Returns
     -------
-    ResponseOptions
+    ComponentOptions
         Response with the result of the setup
     """
     from rich.console import Console
@@ -1546,10 +1548,13 @@ def setup(
 
     logger.info("Model is prepared.")
 
-    return ResponseOptions(
+    return ComponentOptions(
         type=SystemMessageType.INFO,
         message="Loaded model and database",
-        options=manager.get_components(),
+        components=[
+            Component(name=name, url=url)
+            for name, url in manager.get_components()
+        ],
     )
 
 

@@ -360,6 +360,23 @@ class SimpleHistoryEntry(BaseModel):
     response: Optional[str]
 
 
+class Component(BaseModel):
+    """
+    The format for describing a component.
+    """
+
+    name: str
+    url: str
+
+
+class ComponentOptions(ResponseItem):
+    """
+    The format of the response that returns a list of available components.
+    """
+
+    components: list[Component]
+
+
 class ChatContent(BaseModel):
     """
     The format for retrieving detailed chat information.
