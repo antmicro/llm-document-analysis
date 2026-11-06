@@ -10,6 +10,7 @@ Module evaluating model responses with LLM-as-a-judge and humans.
 import asyncio
 import json
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Annotated
@@ -17,6 +18,7 @@ from typing import Annotated
 import json_repair
 import typer
 
+from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.chat.llms.model_registry import (
     init_model_from_config,
 )
@@ -26,12 +28,87 @@ from llm_document_analysis.cli import (
 )
 from llm_document_analysis.config import Config, Recommended
 from llm_document_analysis.evaluation.metrics import (
+    COMPARISON_METRICS,
     GRADES,
     ComparisonMetric,
     comparison_prompt,
     grading_prompt,
 )
 from llm_document_analysis.utils.global_types import ModelNames
+
+
+def strip_reasoning(response: str) -> str:
+    """
+    Removes the reasoning of the model from its response.
+
+    Parameters
+    ----------
+    response : str
+        Response of the model
+
+    Returns
+    -------
+    str
+        Response without the reasoning
+    """
+    return response.split("</think>")[-1]
+
+
+def load_judge(judge_model_name: ModelNames, config: Config) -> ChatModel:
+    """
+    Loads the model used for evaluation.
+
+    Parameters
+    ----------
+    judge_model_name : ModelNames
+        Name of the model used for evaluation
+    config : Config
+        Configuration
+
+    Returns
+    -------
+    ChatModel
+        Prepared model
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when the model name was not specified
+    """
+    if not judge_model_name:
+        raise typer.BadParameter("--judge-model-name is required")
+    judge = init_model_from_config(judge_model_name.value, config)
+    judge.prepare_model()
+    return judge
+
+
+def ask_judge(judge: ChatModel, query: str) -> dict:
+    """
+    Sends the query to the judge and parses its JSON verdict.
+
+    Parameters
+    ----------
+    judge : ChatModel
+        Model used for evaluation
+    query : str
+        Prompt for the judge
+
+    Returns
+    -------
+    dict
+        Verdict of the judge, empty if it could not be parsed
+    """
+    response, _, _ = asyncio.run(
+        judge.generate(
+            query,
+            context=[],
+            history=None,
+            raw=True,
+            temperature=0,
+        )
+    )
+    verdict = json_repair.loads(response)
+    return verdict if isinstance(verdict, dict) else {}
 
 
 @CLICommand([])
@@ -69,57 +146,33 @@ def comparison(
     ValueError
         Raised when trying to compare responses to different answers
     """
-    if not judge_model_name:
-        raise typer.BadParameter("--judge-model-name is required")
-    if not test_files or len(test_files) != 2:
+    if len(test_files) != 2:
         raise typer.BadParameter("two --test-files arguments are required")
-
-    judge = init_model_from_config(judge_model_name.value, config)
-    judge.prepare_model()
+    judge = load_judge(judge_model_name, config)
 
     data = []
-    models = []
     for test_file in test_files:
         with open(test_file, "rt", encoding="utf-8") as f:
-            test_cases = json.load(f)
-
-        for i, case in enumerate(test_cases):
-            if "</think>" in case["actual_output"]:
-                response = case["actual_output"].split("</think>")[-1]
-                case.update({"actual_output": response})
-                test_cases[i] = case
-
-        data.append(test_cases)
-        models.append(test_file.stem)
+            data.append(json.load(f))
 
     results = []
-    for case1, case2 in zip(data[0], data[1]):
+    for case1, case2 in zip(data[0], data[1], strict=True):
         if case1["input"] != case2["input"]:
             raise ValueError("input must be the same for test cases")
         if case1["expected_output"] != case2["expected_output"]:
             raise ValueError("expected answer must be the same for test cases")
 
         query = comparison_prompt.format(
-            metric=metric,
+            metric=COMPARISON_METRICS[metric],
             question=case1["input"],
             expected_response=case1["expected_output"],
-            answer1=case1["actual_output"],
-            answer2=case2["actual_output"],
+            answer1=strip_reasoning(case1["actual_output"]),
+            answer2=strip_reasoning(case2["actual_output"]),
         )
-
-        response, _, _ = asyncio.run(
-            judge.generate(
-                query,
-                context=[],
-                history=None,
-                raw=True,
-                temperature=0,
-            )
-        )
-        results.append(json_repair.loads(response))
+        results.append(ask_judge(judge, query))
 
     result = {
-        "models": models,
+        "models": [test_file.stem for test_file in test_files],
         "results": results,
         "metric": metric,
     }
@@ -152,39 +205,21 @@ def grade(
         Path to the file where grades will be saved
     config : Annotated[Config, config_option_skip_non_existing]
         Configuration.
-
-    Raises
-    ------
-    typer.BadParameter
-        Raised when required option was not specified
     """
-    if not judge_model_name:
-        raise typer.BadParameter("--judge-model-name is required")
-
-    judge = init_model_from_config(judge_model_name.value, config)
-    judge.prepare_model()
+    judge = load_judge(judge_model_name, config)
 
     with open(test_file, "rt", encoding="utf-8") as f:
         test_cases = json.load(f)
 
     results = []
     for case in test_cases:
-        answer = case["actual_output"].split("</think>")[-1]
+        answer = strip_reasoning(case["actual_output"])
         query = grading_prompt.format(
             question=case["input"],
             expected_response=case["expected_output"],
             answer=answer,
         )
-        response, _, _ = judge.generate(
-            query,
-            context=[],
-            history=None,
-            raw=True,
-            temperature=0,
-        )
-        verdict = json_repair.loads(response)
-        if not isinstance(verdict, dict):
-            verdict = {}
+        verdict = ask_judge(judge, query)
         results.append(
             {
                 "input": case["input"],
@@ -211,6 +246,54 @@ def grade(
         json.dump(result, f, indent=4)
 
 
+def run_comparison(
+    judge: str,
+    test_file_1: Path,
+    test_file_2: Path,
+    metric: ComparisonMetric,
+    result_file: Path,
+    config: Path,
+):
+    """
+    Runs the comparison command in a separate process.
+
+    Parameters
+    ----------
+    judge : str
+        Name of the model used for evaluation
+    test_file_1 : Path
+        Path to the file with the first test cases
+    test_file_2 : Path
+        Path to the file with the second test cases
+    metric : ComparisonMetric
+        Metric used to evaluate responses
+    result_file : Path
+        Path to the file where results will be saved
+    config : Path
+        Configuration.
+    """
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "llm_document_analysis.evaluation.evaluate",
+            "comparison",
+            "--judge-model-name",
+            judge,
+            "--test-files",
+            str(test_file_1),
+            "--test-files",
+            str(test_file_2),
+            "--metric",
+            metric.value,
+            "--result-file",
+            str(result_file),
+            "--config",
+            str(config),
+        ]
+    )
+
+
 @CLICommand([])
 def compare_all(
     test_dir: Path,
@@ -233,27 +316,18 @@ def compare_all(
         Configuration.
     """
     result_dir.mkdir(exist_ok=True, parents=True)
+    test_files = sorted(f for f in test_dir.iterdir() if f.suffix == ".json")
     for metric in ComparisonMetric:
-        metric = metric.name
-        for model1 in test_dir.iterdir():
-            for model2 in test_dir.iterdir():
+        for model1 in test_files:
+            for model2 in test_files:
                 if model1 == model2:
                     continue
-                if model1.suffix != ".json" or model2.suffix != ".json":
-                    continue
                 for judge in judge_model_name:
-                    result_file = Path(
-                        result_dir
-                        / f"{model1.stem}_{model2.stem}_{metric}_{judge}.json"
+                    name = f"{model1.stem}_{model2.stem}_{metric.value}"
+                    result_file = result_dir / f"{name}_{judge}.json"
+                    run_comparison(
+                        judge, model1, model2, metric, result_file, config
                     )
-                    command = (
-                        f"python3 -m llm_document_analysis.evaluation.evaluate"
-                        f" comparison --judge-model-name {judge}"
-                        f" --test-files {model1} --test-files {model2}"
-                        f" --metric {metric} --result-file {result_file}"
-                        f" --config {config}"
-                    )
-                    subprocess.run(command, shell=True)
 
 
 @CLICommand([])
@@ -266,7 +340,7 @@ def compare_equivalent(
 ):
     """
     Instead of comparing all models in one directory, takes two directories
-    as parameters and compares models with the same between them.
+    as parameters and compares models with the same name between them.
 
     Parameters
     ----------
@@ -282,35 +356,28 @@ def compare_equivalent(
         Configuration.
     """
     result_dir.mkdir(exist_ok=True, parents=True)
+    test_files = sorted(f for f in test_dir_1.iterdir() if f.suffix == ".json")
     for metric in ComparisonMetric:
-        metric = metric.name
-        for model1 in test_dir_1.iterdir():
-            if model1.suffix != ".json":
-                continue
+        for model1 in test_files:
             model2 = test_dir_2 / model1.name
             for judge in judge_model_name:
-                result_file = Path(
-                    result_dir / f"{model1.stem}_{metric}_{judge}_1.json"
+                name = f"{model1.stem}_{metric.value}_{judge}"
+                run_comparison(
+                    judge,
+                    model1,
+                    model2,
+                    metric,
+                    result_dir / f"{name}_1.json",
+                    config,
                 )
-                command = (
-                    f"python3 -m llm_document_analysis.evaluation.evaluate"
-                    f" comparison --judge-model-name {judge}"
-                    f" --test-files {model1} --test-files {model2}"
-                    f" --metric {metric} --result-file {result_file}"
-                    f" --config {config}"
+                run_comparison(
+                    judge,
+                    model2,
+                    model1,
+                    metric,
+                    result_dir / f"{name}_2.json",
+                    config,
                 )
-                subprocess.run(command, shell=True)
-                result_file = Path(
-                    result_dir / f"{model1.stem}_{metric}_{judge}_2.json"
-                )
-                command = (
-                    f"python3 -m llm_document_analysis.evaluation.evaluate"
-                    f" comparison --judge-model-name {judge}"
-                    f" --test-files {model2} --test-files {model1}"
-                    f" --metric {metric} --result-file {result_file}"
-                    f" --config {config}"
-                )
-                subprocess.run(command, shell=True)
 
 
 @CLICommand([])
@@ -336,8 +403,7 @@ def human_eval(test_file: Path = Path("test.json")):
         print(test_case["expected_output"])
         print("ACTUAL")
         print(test_case["actual_output"])
-        eval = input("CORRECT? y/n: ")
-        if eval == "y":
+        if input("CORRECT? y/n: ") == "y":
             correct += 1
         else:
             incorrect += 1

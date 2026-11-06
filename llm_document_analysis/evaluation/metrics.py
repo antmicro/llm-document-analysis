@@ -15,11 +15,11 @@ class ComparisonMetric(str, Enum):
     Available comparison metrics.
     """
 
-    comprehensiveness = ("comprehensiveness",)
-    diversity = ("diversity",)
-    directness = ("directness",)
-    empowerment = ("empowerment",)
-    correctness = ("correctness",)
+    comprehensiveness = "comprehensiveness"
+    diversity = "diversity"
+    directness = "directness"
+    empowerment = "empowerment"
+    correctness = "correctness"
 
 
 COMPARISON_METRICS = {
