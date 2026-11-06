@@ -14,9 +14,10 @@ import yaml
 from llm_document_analysis.cli import LOCAL_ID
 from llm_document_analysis.db import Database
 from llm_document_analysis.extract.formats import Document
+from llm_document_analysis.retrieval.storage.entry import DocId
 
 
-def load_dataset(dataset: str) -> list[dict[str, str]]:
+def load_dataset(dataset: str) -> list[dict]:
     """
     Loads the dataset from YAML file.
 
@@ -27,12 +28,11 @@ def load_dataset(dataset: str) -> list[dict[str, str]]:
 
     Returns
     -------
-    list[dict[str, str]]
+    list[dict]
         Dataset entries
     """
     with open(f"dataset/{dataset}/prompts.yml", "rt", encoding="utf-8") as f:
-        dataset = yaml.safe_load(f)
-    return dataset["prompts"]
+        return yaml.safe_load(f)["prompts"]
 
 
 def get_source_names(entry: dict) -> list[str]:
@@ -65,14 +65,40 @@ def set_context(db: Database, entries: list[dict]):
         Dataset entries whose source documents are included in the context
     """
     all_ids = list(db.storage.get_chat_context_document_ids(LOCAL_ID))
-    for id in all_ids:
-        db.remove_chat_context_document(LOCAL_ID, id)
+    for doc_id in all_ids:
+        db.remove_chat_context_document(LOCAL_ID, doc_id)
     names = set()
     for entry in entries:
         names.update(get_source_names(entry))
     for name in names:
-        id = db.storage.get_document_id_by_name(name)
-        db.add_chat_context_document(LOCAL_ID, id)
+        db.add_chat_context_document(LOCAL_ID, get_document_id(db, name))
+
+
+def get_document_id(db: Database, name: str) -> DocId:
+    """
+    Finds the ID of the document.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    name : str
+        Name of the document
+
+    Returns
+    -------
+    DocId
+        ID of the document
+
+    Raises
+    ------
+    ValueError
+        Raised when the document is not in the database
+    """
+    doc_id = db.storage.get_document_id_by_name(name)
+    if doc_id is None:
+        raise ValueError(f"Document '{name}' is not in the database")
+    return doc_id
 
 
 def get_document(db: Database, name: str) -> Document:
@@ -90,13 +116,5 @@ def get_document(db: Database, name: str) -> Document:
     -------
     Document
         Paragraphs the document was parsed into
-
-    Raises
-    ------
-    ValueError
-        Raised when the document is not in the database
     """
-    doc_id = db.storage.get_document_id_by_name(name)
-    if doc_id is None:
-        raise ValueError(f"Document '{name}' is not in the database")
-    return db.get_chat_document(LOCAL_ID, doc_id)
+    return db.get_chat_document(LOCAL_ID, get_document_id(db, name))
