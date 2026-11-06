@@ -305,14 +305,15 @@ def create_app(module_name: str) -> Callable:
     return _app(command)
 
 
-def create_group_and_app(module_name: str):
-    """Creates group and app for specific module."""
+def create_group_and_app(*module_names: str):
+    """Creates group and app for specific modules."""
 
     def group():
         """Create Typer group from CLI commands."""
         return typer.core.TyperGroup(
             commands={
                 cmd.name: cmd.get_command()
+                for module_name in module_names
                 for cmd in CLICommand._registered_commands[module_name]
             }
         )

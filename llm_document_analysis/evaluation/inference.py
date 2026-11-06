@@ -1,0 +1,273 @@
+# Copyright (c) 2026 Antmicro <www.antmicro.com>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+"""
+Module collecting model responses to the dataset questions.
+"""
+
+import asyncio
+import json
+import time
+from enum import Enum
+from functools import partial
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.chat.llms.model_registry import (
+    init_model_from_config,
+)
+from llm_document_analysis.cli import (
+    LOCAL_ID,
+    CLICommand,
+    config_option_skip_non_existing,
+)
+from llm_document_analysis.config import Config, Recommended
+from llm_document_analysis.db import Database
+from llm_document_analysis.evaluation.dataset import (
+    get_document,
+    get_source_names,
+    load_dataset,
+    set_context,
+)
+from llm_document_analysis.extract.formats import SourcedParagraph
+from llm_document_analysis.extract.images import ImageInput, PromptExtractor
+from llm_document_analysis.utils.global_types import ModelNames
+
+
+class ContextSource(str, Enum):
+    """
+    Sources of the context given to the model answering the question.
+    """
+
+    retrieval = "retrieval"
+    extraction = "extraction"
+    none = "none"
+    image = "image"
+
+
+def get_context(
+    db: Database,
+    model: ChatModel,
+    entry: dict,
+    context_source: ContextSource,
+) -> tuple[str, list[SourcedParagraph], bool]:
+    """
+    Prepares the prompt and the context for answering the question.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    model : ChatModel
+        Model answering the question
+    entry : dict
+        Dataset entry
+    context_source : ContextSource
+        Context given to the model
+
+    Returns
+    -------
+    tuple[str, list[SourcedParagraph], bool]
+        Prompt, paragraphs used as the context and whether the prompt
+        is complete
+    """
+    question = entry["question"]
+    if context_source == ContextSource.none:
+        return question, [], True
+    if context_source == ContextSource.extraction:
+        paragraphs = []
+        for name in get_source_names(entry):
+            paragraphs.extend(get_document(db, name).entries)
+        return question, paragraphs, False
+
+    keywords = model.extract_keywords(question) if db.filtering else {}
+    if db.lightrag:
+        prompt, paragraphs = asyncio.run(
+            db.graph_query(question, LOCAL_ID, keywords)
+        )
+        return prompt, paragraphs, True
+    paragraphs, _, _ = db.query(question, 5, LOCAL_ID, keywords=keywords)
+    return question, list(paragraphs), False
+
+
+def answer_question(
+    db: Database,
+    model: ChatModel,
+    context_source: ContextSource,
+    entry: dict,
+) -> dict:
+    """
+    Answers the question from the dataset entry.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    model : ChatModel
+        Model answering the question
+    context_source : ContextSource
+        Context given to the model
+    entry : dict
+        Dataset entry
+
+    Returns
+    -------
+    dict
+        Test case with the answer, the context and the timings
+    """
+    start_time = time.time()
+    prompt, paragraphs, raw = get_context(db, model, entry, context_source)
+    retrieval_time = time.time() - start_time
+
+    llm_start_time = time.time()
+    response, _, _ = asyncio.run(
+        model.generate(
+            prompt,
+            context=[] if raw else [p.format() for p in paragraphs],
+            history=None,
+            raw=raw,
+        )
+    )
+    llm_time = time.time() - llm_start_time
+
+    return {
+        "input": entry["question"],
+        "actual_output": response,
+        "expected_output": entry["answer"],
+        "retrieval_context": [p.model_dump(mode="json") for p in paragraphs],
+        "expected_sources": get_source_names(entry),
+        "retrieval_time": retrieval_time,
+        "llm_time": llm_time,
+        "total_time": time.time() - start_time,
+    }
+
+
+def answer_from_image(db: Database, config: Config, entry: dict) -> dict:
+    """
+    Answers the question by sending its source image to the VLM.
+
+    Parameters
+    ----------
+    db : Database
+        Database with dataset documents
+    config : Config
+        Configuration
+    entry : dict
+        Dataset entry
+
+    Returns
+    -------
+    dict
+        Test case with the answer and the timings
+
+    Raises
+    ------
+    ValueError
+        Raised when the question has other than one source image
+    """
+    sources = get_source_names(entry)
+    if len(sources) != 1:
+        raise ValueError(
+            f"'{entry['question']}' needs exactly one source image"
+        )
+    path = Path(get_document(db, sources[0]).path)
+    extractor = PromptExtractor(
+        **config.get(PromptExtractor) | {"prompt": entry["question"]}
+    )
+    image = ImageInput(
+        data=path.read_bytes(),
+        format=path.suffix.removeprefix(".").lower(),
+    )
+
+    start_time = time.time()
+    response = extractor.extract(image, label="").text
+    llm_time = time.time() - start_time
+
+    return {
+        "input": entry["question"],
+        "actual_output": response,
+        "expected_output": entry["answer"],
+        "retrieval_context": [],
+        "expected_sources": sources,
+        "retrieval_time": 0,
+        "llm_time": llm_time,
+        "total_time": llm_time,
+    }
+
+
+@CLICommand([Database])
+def run_inference(
+    llm_model_name: Annotated[
+        ModelNames, Recommended(ModelNames.MISTRAL)
+    ] = None,
+    dataset: str = "all",
+    test_file: Path = Path("test.json"),
+    only_context: bool = False,
+    context_source: ContextSource = ContextSource.retrieval,
+    config: Annotated[
+        Config, config_option_skip_non_existing
+    ] = "llm-analysis.toml",
+):
+    """
+    Collects LLM responses to prompts from the dataset.
+    Saves prepared test cases in YAML format.
+
+    Parameters
+    ----------
+    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+        Name of the model used for generation
+    dataset : str
+        Name of the dataset
+    test_file : Path
+        Path to the file with test cases
+    only_context : bool
+        Only include files from the dataset in the context
+    context_source : ContextSource
+        Context given to the model
+    config : Annotated[Config, config_option_skip_non_existing]
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when required option was not specified
+    """
+    db = Database(**config.get(Database), config=config)
+    if db.lightrag:
+        asyncio.run(db.initialize_lightrag())
+
+    if context_source == ContextSource.image:
+        answer = partial(answer_from_image, db, config)
+    else:
+        if llm_model_name is None:
+            raise typer.BadParameter("--llm-model-name is required")
+        model = init_model_from_config(llm_model_name.value, config)
+        model.prepare_model()
+        answer = partial(answer_question, db, model, context_source)
+
+    datasets = (
+        [f.stem for f in Path("dataset").iterdir() if f.is_dir()]
+        if dataset == "all"
+        else [dataset]
+    )
+
+    entries = {dataset: load_dataset(dataset) for dataset in datasets}
+    all_entries = []
+    for dataset in datasets:
+        all_entries.extend(entries[dataset])
+    set_context(db, all_entries)
+
+    test_cases = []
+    for dataset in datasets:
+        if only_context:
+            set_context(db, entries[dataset])
+        for entry in entries[dataset]:
+            test_cases.append(answer(entry))
+
+    with open(test_file, "w", encoding="utf-8") as f:
+        json.dump(test_cases, f, indent=4)
