@@ -31,6 +31,7 @@ from llm_document_analysis.db import Database
 from llm_document_analysis.evaluation.dataset import (
     get_document,
     get_source_names,
+    list_datasets,
     load_dataset,
     set_context,
 )
@@ -80,9 +81,12 @@ def get_context(
     if context_source == ContextSource.none:
         return question, [], True
     if context_source == ContextSource.extraction:
-        paragraphs = []
+        paragraphs: list[SourcedParagraph] = []
         for name in get_source_names(entry):
-            paragraphs.extend(get_document(db, name).entries)
+            document = get_document(db, name)
+            paragraphs.extend(
+                p.add_source(document.path, name) for p in document.entries
+            )
         return question, paragraphs, False
 
     keywords = model.extract_keywords(question) if db.filtering else {}
@@ -91,8 +95,48 @@ def get_context(
             db.graph_query(question, LOCAL_ID, keywords)
         )
         return prompt, paragraphs, True
-    paragraphs, _, _ = db.query(question, 5, LOCAL_ID, keywords=keywords)
-    return question, list(paragraphs), False
+    retrieved, _, _ = db.query(question, 5, LOCAL_ID, keywords=keywords)
+    return question, list(retrieved), False
+
+
+def make_test_case(
+    entry: dict,
+    response: str,
+    paragraphs: list[SourcedParagraph],
+    retrieval_time: float,
+    llm_time: float,
+) -> dict:
+    """
+    Creates the test case from the answer to the dataset entry.
+
+    Parameters
+    ----------
+    entry : dict
+        Dataset entry
+    response : str
+        Answer of the model
+    paragraphs : list[SourcedParagraph]
+        Paragraphs used as the context
+    retrieval_time : float
+        Time of preparing the context
+    llm_time : float
+        Time of generating the answer
+
+    Returns
+    -------
+    dict
+        Test case with the answer, the context and the timings
+    """
+    return {
+        "input": entry["question"],
+        "actual_output": response,
+        "expected_output": entry["answer"],
+        "retrieval_context": [p.model_dump(mode="json") for p in paragraphs],
+        "expected_sources": get_source_names(entry),
+        "retrieval_time": retrieval_time,
+        "llm_time": llm_time,
+        "total_time": retrieval_time + llm_time,
+    }
 
 
 def answer_question(
@@ -135,16 +179,9 @@ def answer_question(
     )
     llm_time = time.time() - llm_start_time
 
-    return {
-        "input": entry["question"],
-        "actual_output": response,
-        "expected_output": entry["answer"],
-        "retrieval_context": [p.model_dump(mode="json") for p in paragraphs],
-        "expected_sources": get_source_names(entry),
-        "retrieval_time": retrieval_time,
-        "llm_time": llm_time,
-        "total_time": time.time() - start_time,
-    }
+    return make_test_case(
+        entry, response, paragraphs, retrieval_time, llm_time
+    )
 
 
 def answer_from_image(db: Database, config: Config, entry: dict) -> dict:
@@ -188,16 +225,7 @@ def answer_from_image(db: Database, config: Config, entry: dict) -> dict:
     response = extractor.extract(image, label="").text
     llm_time = time.time() - start_time
 
-    return {
-        "input": entry["question"],
-        "actual_output": response,
-        "expected_output": entry["answer"],
-        "retrieval_context": [],
-        "expected_sources": sources,
-        "retrieval_time": 0,
-        "llm_time": llm_time,
-        "total_time": llm_time,
-    }
+    return make_test_case(entry, response, [], 0, llm_time)
 
 
 @CLICommand([Database])
@@ -215,7 +243,7 @@ def run_inference(
 ):
     """
     Collects LLM responses to prompts from the dataset.
-    Saves prepared test cases in YAML format.
+    Saves prepared test cases in JSON format.
 
     Parameters
     ----------
@@ -250,23 +278,15 @@ def run_inference(
         model.prepare_model()
         answer = partial(answer_question, db, model, context_source)
 
-    datasets = (
-        [f.stem for f in Path("dataset").iterdir() if f.is_dir()]
-        if dataset == "all"
-        else [dataset]
-    )
-
-    entries = {dataset: load_dataset(dataset) for dataset in datasets}
-    all_entries = []
-    for dataset in datasets:
-        all_entries.extend(entries[dataset])
-    set_context(db, all_entries)
+    datasets = list_datasets() if dataset == "all" else [dataset]
+    entries = {name: load_dataset(name) for name in datasets}
+    set_context(db, [e for name in datasets for e in entries[name]])
 
     test_cases = []
-    for dataset in datasets:
+    for name in datasets:
         if only_context:
-            set_context(db, entries[dataset])
-        for entry in entries[dataset]:
+            set_context(db, entries[name])
+        for entry in entries[name]:
             test_cases.append(answer(entry))
 
     with open(test_file, "w", encoding="utf-8") as f:

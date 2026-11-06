@@ -16,6 +16,20 @@ from llm_document_analysis.db import Database
 from llm_document_analysis.extract.formats import Document
 from llm_document_analysis.retrieval.storage.entry import DocId
 
+DATASET_DIR = Path("dataset")
+
+
+def list_datasets() -> list[str]:
+    """
+    Lists names of the available datasets.
+
+    Returns
+    -------
+    list[str]
+        Sorted names of the dataset directories
+    """
+    return sorted(d.name for d in DATASET_DIR.iterdir() if d.is_dir())
+
 
 def load_dataset(dataset: str) -> list[dict]:
     """
@@ -31,7 +45,8 @@ def load_dataset(dataset: str) -> list[dict]:
     list[dict]
         Dataset entries
     """
-    with open(f"dataset/{dataset}/prompts.yml", "rt", encoding="utf-8") as f:
+    path = DATASET_DIR / dataset / "prompts.yml"
+    with open(path, "rt", encoding="utf-8") as f:
         return yaml.safe_load(f)["prompts"]
 
 
