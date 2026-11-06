@@ -97,7 +97,13 @@ class Paragraph(BaseModel):
     def format(self):
         return " ".join(self.sentences)
 
-    def add_source(self, path: str, filename: str) -> "SourcedParagraph":
+    def add_source(
+        self,
+        path: str,
+        filename: str,
+        doc_id: int,
+        par_id: Optional[int] = None,
+    ) -> "SourcedParagraph":
         return SourcedParagraph(
             headings=self.headings,
             sentences=self.sentences,
@@ -105,6 +111,8 @@ class Paragraph(BaseModel):
             filename=filename,
             page=self.page,
             bbox=self.bbox,
+            doc_id=doc_id,
+            par_id=par_id,
         )
 
     def __eq__(self, o):
@@ -119,6 +127,8 @@ class SourcedParagraph(Paragraph):
 
     source: str
     filename: str
+    doc_id: int
+    par_id: Optional[int] = None
 
 
 class RankedParagraph(SourcedParagraph):
@@ -140,6 +150,8 @@ class RankedParagraph(SourcedParagraph):
         return cls(
             source=paragraph.source,
             filename=paragraph.filename,
+            doc_id=paragraph.doc_id,
+            par_id=paragraph.par_id,
             headings=paragraph.headings,
             sentences=paragraph.sentences,
             page=paragraph.page,
