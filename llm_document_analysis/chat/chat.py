@@ -233,6 +233,7 @@ class Chat:
             context_prompt, paragraphs = db.graph_query(
                 prompt, self.id, keywords
             )
+            paragraph_ids = [p.par_id for p in paragraphs]
             if context_prompt:
                 prompt = context_prompt
         elif not raw:
@@ -265,17 +266,8 @@ class Chat:
                     paragraphs=paragraphs,
                 )
                 self.history.add_entry(history_entry)
-                entry_id = db.add_history_entry(
-                    chat_id=self.id,
-                    user_id=user_id,
-                    history_entry=history_entry,
-                    summary="",
-                    paragraph_ids=paragraph_ids,
-                    query_scores=[],
-                    response_scores=[],
-                )
                 return self._update_history_on_stream_end(
-                    response, history_entry, db, entry_id
+                    response, history_entry, db, user_id, paragraph_ids
                 )
 
             # Otherwise process the stream
@@ -343,7 +335,8 @@ class Chat:
         stream: Union[Stream, Iterator[CreateCompletionStreamResponse]],
         history_entry: HistoryEntry,
         db: Database,
-        entry_id: int,
+        user_id: UserId,
+        paragraph_ids: list[int],
     ) -> Iterator[CreateCompletionStreamResponse]:
         """
         Wraps a response stream, accumulating the full response text.
@@ -359,8 +352,10 @@ class Chat:
             History entry with empty response to be updated
         db : Database
             Database used for saving the full response
-        entry_id : int
-            ID of the history entry in the database
+        user_id : UserId
+            ID of the user providing the prompt
+        paragraph_ids: list[int]
+            Paragraphs based on which the response was generated
 
         Yields
         ------
@@ -381,13 +376,40 @@ class Chat:
         finally:
             if response_text:
                 history_entry.response = response_text
-                db.update_history_entry(entry_id, response_text)
 
         if history_entry.paragraphs:
+            query_scores = db.retriever.rank.rank_paragraphs(
+                history_entry.paragraphs, history_entry.prompt
+            )
+            response_scores = db.retriever.rank.rank_paragraphs(
+                history_entry.paragraphs, response_text
+            )
+            ranked_paragraphs = [
+                RankedParagraph.from_sourced(
+                    paragraph=p, query_score=q, response_score=r
+                )
+                for p, q, r in zip(
+                    history_entry.paragraphs, query_scores, response_scores
+                )
+            ]
+            db.add_history_entry(
+                chat_id=self.id,
+                user_id=user_id,
+                history_entry=history_entry,
+                summary="",
+                paragraph_ids=paragraph_ids,
+                query_scores=query_scores,
+                response_scores=response_scores,
+            )
+
             references = {}
-            for paragraph in history_entry.paragraphs:
+            for paragraph in sorted(
+                ranked_paragraphs, key=lambda p: p.query_score, reverse=True
+            ):
                 reference = {
                     "headings": paragraph.headings,
+                    "query_score": paragraph.query_score,
+                    "response_score": paragraph.response_score,
                     "page": paragraph.page,
                     "bbox": paragraph.bbox.model_dump()
                     if paragraph.bbox
@@ -408,6 +430,15 @@ class Chat:
 
             yield references
         else:
+            db.add_history_entry(
+                chat_id=self.id,
+                user_id=user_id,
+                history_entry=history_entry,
+                summary="",
+                paragraph_ids=[],
+                query_scores=[],
+                response_scores=[],
+            )
             yield {}
 
     def process_image(
