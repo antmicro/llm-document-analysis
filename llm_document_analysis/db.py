@@ -628,6 +628,8 @@ class Database(Configurable):
         history_entry: HistoryEntry,
         summary: str,
         paragraph_ids: list[int],
+        query_scores: list[float],
+        response_scores: list[float],
     ) -> int:
         """
         Save a chat history entry to the database.
@@ -644,6 +646,10 @@ class Database(Configurable):
             Summarized chat history added as prompt context
         paragraph_ids: list[int]
             Paragraphs based on which the response was generated
+        query_scores : list[float]
+            Query relevance of each paragraph
+        response_scores : list[float]
+            Response relevance of each paragraph
 
         Returns
         -------
@@ -658,9 +664,14 @@ class Database(Configurable):
             summary=summary,
         )
 
-        for par_id in paragraph_ids:
+        for par_id, q_score, r_score in zip(
+            paragraph_ids, query_scores, response_scores
+        ):
             self.storage.add_paragraph_entry(
-                history_entry_id=entry_id, paragraph_id=par_id
+                history_entry_id=entry_id,
+                paragraph_id=par_id,
+                query_score=q_score,
+                response_score=r_score,
             )
 
         return entry_id

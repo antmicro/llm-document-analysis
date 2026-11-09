@@ -714,14 +714,27 @@ class SqliteStorage(Storage):
                 (response, entry_id),
             )
 
-    def add_paragraph_entry(self, history_entry_id: int, paragraph_id: int):
+    def add_paragraph_entry(
+        self,
+        history_entry_id: int,
+        paragraph_id: int,
+        query_score: float,
+        response_score: float,
+    ):
         with self.conn:
             self.conn.execute(
                 """INSERT INTO paragraphEntries(
                     history_entry_id,
-                    paragraph_id
-                ) VALUES(?, ?);""",
-                (history_entry_id, paragraph_id),
+                    paragraph_id,
+                    query_score,
+                    response_score
+                ) VALUES(?, ?, ?, ?);""",
+                (
+                    history_entry_id,
+                    paragraph_id,
+                    float(query_score),
+                    float(response_score),
+                ),
             )
 
     def get_chat_document(self, chat_id: ChatId, doc_id: DocId) -> Document:
@@ -1246,6 +1259,8 @@ class SqliteStorage(Storage):
                     id INTEGER PRIMARY KEY,
                     history_entry_id INTEGER,
                     paragraph_id INTEGER,
+                    query_score REAL,
+                    response_score REAL,
                     FOREIGN KEY(history_entry_id) REFERENCES historyEntries(id) ON DELETE SET NULL,
                     FOREIGN KEY(paragraph_id) REFERENCES paragraphs(id) ON DELETE SET NULL
                 );""",  # noqa: E501

@@ -266,7 +266,13 @@ class Chat:
                 )
                 self.history.add_entry(history_entry)
                 entry_id = db.add_history_entry(
-                    self.id, user_id, history_entry, "", paragraph_ids
+                    chat_id=self.id,
+                    user_id=user_id,
+                    history_entry=history_entry,
+                    summary="",
+                    paragraph_ids=paragraph_ids,
+                    query_scores=[],
+                    response_scores=[],
                 )
                 return self._update_history_on_stream_end(
                     response, history_entry, db, entry_id
@@ -318,7 +324,13 @@ class Chat:
         )
         self.history.add_entry(history_entry)
         db.add_history_entry(
-            self.id, user_id, history_entry, summary, paragraph_ids
+            chat_id=self.id,
+            user_id=user_id,
+            history_entry=history_entry,
+            summary=summary,
+            paragraph_ids=paragraph_ids,
+            query_scores=query_scores,
+            response_scores=response_scores,
         )
 
         if use_console_status and not stream:
@@ -411,7 +423,15 @@ class Chat:
             prompt=prompt,
         )
         self.history.add_entry(history_entry)
-        db.add_history_entry(self.id, user_id, history_entry, "", [])
+        db.add_history_entry(
+            chat_id=self.id,
+            user_id=user_id,
+            history_entry=history_entry,
+            summary="",
+            paragraph_ids=[],
+            query_scores=[],
+            response_scores=[],
+        )
         return history_entry
 
     def iter_question(

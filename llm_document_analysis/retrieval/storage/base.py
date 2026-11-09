@@ -499,7 +499,13 @@ class Storage(ABC):
         ...
 
     @abstractmethod
-    def add_paragraph_entry(self, history_entry_id: int, paragraph_id: int):
+    def add_paragraph_entry(
+        self,
+        history_entry_id: int,
+        paragraph_id: int,
+        query_score: float,
+        response_score: float,
+    ):
         """
         Associate a paragraph with a history entry.
 
@@ -509,6 +515,10 @@ class Storage(ABC):
             ID of the history entry
         paragraph_id : int
             ID of the paragraph
+        query_score : float
+            How relevant the paragraph is to the query
+        response_score : float
+            How relevant the paragraph is to the response
         """
         ...
 
