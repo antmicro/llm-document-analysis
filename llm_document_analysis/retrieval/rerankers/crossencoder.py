@@ -8,8 +8,9 @@ Module containing CrossEncoder based reranker.
 """
 
 import gc
-from typing import Sequence
+from typing import Iterable, Sequence
 
+from llm_document_analysis.extract.formats import SourcedParagraph
 from llm_document_analysis.retrieval.rerankers.base import Reranker
 
 
@@ -51,6 +52,17 @@ class CrossEncoderReranker(Reranker):
             return self.model.predict(pairs)
         else:
             return np.array([])
+
+    def rank_paragraphs(
+        self, paragraphs: Iterable[SourcedParagraph], text: str
+    ) -> Sequence[float]:
+        import numpy as np
+
+        scores = self.score([(text, p.format()) for p in paragraphs])
+        if scores.tolist():
+            # Calculate softmax
+            scores = np.exp(scores) / np.sum(np.exp(scores))
+        return [float(score) for score in scores]
 
     @classmethod
     def config_name(cls) -> str:

@@ -289,11 +289,11 @@ class Chat:
 
         llm_processing_time = time.time() - inference_time
 
-        response_scores = db.retriever.score_response(
+        response_scores = db.retriever.rank.rank_paragraphs(
             paragraphs, response_text
         )
         if db.lightrag:
-            query_scores = db.retriever.score_response(paragraphs, query)
+            query_scores = db.retriever.rank.rank_paragraphs(paragraphs, query)
         ranked_paragraphs = [
             RankedParagraph.from_sourced(p, q, r)
             for p, q, r in zip(paragraphs, query_scores, response_scores)

@@ -43,7 +43,9 @@ class TestSession:
             ],
             np.array([0.8]),
         )
-        self.mock_db.score_response.return_value = np.array([0.8])
+        self.mock_db.retriever.rank.rank_paragraphs.return_value = np.array(
+            [0.8]
+        )
         self.patcher = patch("llm_document_analysis.server.session.Chat")
         self.mock_chat = self.patcher.start().return_value
         self.user_id = str(uuid4())

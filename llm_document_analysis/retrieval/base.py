@@ -111,25 +111,3 @@ class Retriever(Configurable, ABC):
             UUIDs of sentences
         """
         ...
-
-    @abstractmethod
-    def score_response(
-        self, paragraphs: Iterable[SourcedParagraph], text: str
-    ) -> Sequence[float]:
-        """
-        Ranks paragraphs relevance for a given text and applies
-        softmax on the results.
-
-        Parameters
-        ----------
-        paragraphs : Iterable[SourcedParagraph]
-            Paragraphs to score
-        text : str
-            Text for scoring
-
-        Returns
-        -------
-        Sequence[float]
-            Paragraph scores
-        """
-        ...

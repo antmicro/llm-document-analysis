@@ -120,8 +120,6 @@ class SimpleRetriever(Retriever):
         after: int = 3,
         keywords: dict[str, list[str]] = {},
     ) -> tuple[Iterable[SourcedParagraph], Sequence[float], Sequence[int]]:
-        import numpy as np
-
         dense, sparse = self.enc.encode(text)
 
         requests = [
@@ -149,13 +147,7 @@ class SimpleRetriever(Retriever):
             )
 
         # Order paragraphs based on scores
-        scores = self.rank.score(
-            [(text, paragraph.format()) for _, paragraph in paragraphs]
-        )
-        if scores.tolist():
-            # Calculate softmax
-            scores = np.exp(scores) / np.sum(np.exp(scores))
-
+        scores = self.rank.rank_paragraphs([p[1] for p in paragraphs], text)
         paragraphs = [
             x for x in sorted(zip(scores, paragraphs), key=lambda x: -x[0])
         ][:limit]
@@ -180,17 +172,6 @@ class SimpleRetriever(Retriever):
             paragraph_ids.append(id)
 
         return paragraph_contents, paragraph_scores, paragraph_ids
-
-    def score_response(
-        self, paragraphs: Iterable[SourcedParagraph], text: str
-    ) -> Sequence[float]:
-        import numpy as np
-
-        scores = self.rank.score([(text, p.format()) for p in paragraphs])
-        if scores.tolist():
-            # Calculate softmax
-            scores = np.exp(scores) / np.sum(np.exp(scores))
-        return scores
 
     def remove_embeddings(self, uuids: Iterable[str]):
         entries = [Entry(uuid=id) for id in uuids]

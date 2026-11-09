@@ -114,7 +114,9 @@ class Database(Configurable):
         self.add_chat(LOCAL_ID, LOCAL_ID, exist_ok=True)
 
     async def initialize_lightrag(self):
-        self.rag = LightRAGRetriever(**self.config.get(LightRAGRetriever))
+        self.rag = LightRAGRetriever(
+            **self.config.get(LightRAGRetriever), config=self.config
+        )
         await self.rag.initialize_rag()
 
     #############
