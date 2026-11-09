@@ -8,16 +8,112 @@ Module visualizing evaluation results.
 """
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import tiktoken
 from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from matplotlib.pyplot import close, subplots
 from pandas import DataFrame
 from seaborn import barplot, heatmap, light_palette
 
 from llm_document_analysis.cli import CLICommand
+
+
+def load_order(order: Optional[Path]) -> Optional[list[str]]:
+    """
+    Loads the order of the models on the plots.
+
+    Parameters
+    ----------
+    order : Optional[Path]
+        Path to the JSON file listing models in correct order
+
+    Returns
+    -------
+    Optional[list[str]]
+        Names of the models, None if the order was not specified
+    """
+    if order is None:
+        return None
+    with open(order) as f:
+        return json.load(f)
+
+
+def load_json_files(directory: Path) -> Iterator[tuple[Path, Any]]:
+    """
+    Loads JSON files from the directory.
+
+    Parameters
+    ----------
+    directory : Path
+        Path to the directory with JSON files
+
+    Yields
+    ------
+    tuple[Path, Any]
+        Path to the file and its content
+    """
+    for path in directory.iterdir():
+        if path.suffix != ".json":
+            continue
+        with open(path, "rt", encoding="utf-8") as f:
+            yield path, json.load(f)
+
+
+def save_figure(fig: Figure, path: Path):
+    """
+    Saves the figure to the file and closes it.
+
+    Parameters
+    ----------
+    fig : Figure
+        Figure to save
+    path : Path
+        Path to the file where the figure will be saved
+    """
+    fig.tight_layout()
+    fig.savefig(path)
+    close(fig)
+
+
+def save_barplot(
+    rows: list[dict],
+    y: str,
+    hue: str,
+    title: str,
+    plot_file: Path,
+    order: Optional[list[str]],
+    ylim: Optional[tuple[float, float]] = None,
+):
+    """
+    Draws a bar plot of values for each model and saves it.
+
+    Parameters
+    ----------
+    rows : list[dict]
+        Plotted values, each with the model, the value and its category
+    y : str
+        Name of the value
+    hue : str
+        Name of the category
+    title : str
+        Title for the plot
+    plot_file : Path
+        Path to the file where the plot will be saved
+    order : Optional[list[str]]
+        Names of the models in correct order
+    ylim : Optional[tuple[float, float]]
+        Range of the values axis
+    """
+    fig, ax = subplots(figsize=(10, 8))
+    barplot(DataFrame(rows), x="model", y=y, hue=hue, order=order, ax=ax)
+    ax.set_title(title)
+    if ylim:
+        ax.set_ylim(*ylim)
+    save_figure(fig, plot_file)
 
 
 @CLICommand([])
@@ -41,24 +137,11 @@ def retrieval(
     order : Optional[Path]
         Path to the JSON file listing models in correct order
     """
-    if order:
-        with open(order) as f:
-            order_list = json.load(f)
-    else:
-        order_list = None
-
     results = {}
-    plot_results = DataFrame(
-        columns=["prompt", "model", "score", "metric"],
-        dtype=int,
-    )
+    rows = []
     encoding = tiktoken.get_encoding("cl100k_base")
 
-    for test_file in test_dir.iterdir():
-        if test_file.suffix != ".json":
-            continue
-        with open(test_file, "rt", encoding="utf-8") as f:
-            test_cases = json.load(f)
+    for test_file, test_cases in load_json_files(test_dir):
         results[test_file.stem] = []
         for case in test_cases:
             if tokenize:
@@ -71,17 +154,9 @@ def retrieval(
                 actual = set(encoding.encode("\n".join(sentences)))
                 prompt_recall = len(prompt & actual) / len(prompt)
                 expected_recall = len(expected & actual) / len(expected)
-                plot_results.loc[len(plot_results)] = {
-                    "prompt": case["input"],
-                    "model": test_file.stem,
-                    "score": prompt_recall,
-                    "metric": "prompt",
-                }
-                plot_results.loc[len(plot_results)] = {
-                    "prompt": case["input"],
-                    "model": test_file.stem,
-                    "score": expected_recall,
-                    "metric": "expected response",
+                scores = {
+                    "prompt": prompt_recall,
+                    "expected response": expected_recall,
                 }
             else:
                 expected = set(case["expected_sources"])
@@ -95,40 +170,28 @@ def retrieval(
                     if precision + recall > 0
                     else 0
                 )
-                plot_results.loc[len(plot_results)] = {
-                    "prompt": case["input"],
-                    "model": test_file.stem,
-                    "score": precision,
-                    "metric": "precision",
-                }
-                plot_results.loc[len(plot_results)] = {
-                    "prompt": case["input"],
-                    "model": test_file.stem,
-                    "score": recall,
-                    "metric": "recall",
-                }
-                plot_results.loc[len(plot_results)] = {
-                    "prompt": case["input"],
-                    "model": test_file.stem,
-                    "score": f1,
-                    "metric": "f1",
-                }
+                scores = {"precision": precision, "recall": recall, "f1": f1}
+            for metric, score in scores.items():
+                rows.append(
+                    {
+                        "prompt": case["input"],
+                        "model": test_file.stem,
+                        "score": score,
+                        "metric": metric,
+                    }
+                )
 
-    fig, ax = subplots(figsize=(10, 8))
-    barplot(
-        data=plot_results,
-        x="model",
-        y="score",
-        hue="metric",
-        order=order_list,
-    )
     name = "token" if tokenize else "document"
     metric = " recall" if tokenize else ""
-    ax.set_title(f"Retrieval quality: {name}-level{metric}")
-    ax.set_ylim(0, 1)
-    fig.tight_layout()
-    fig.savefig(plot_file)
-    close(fig)
+    save_barplot(
+        rows,
+        "score",
+        "metric",
+        f"Retrieval quality: {name}-level{metric}",
+        plot_file,
+        load_order(order),
+        ylim=(0, 1),
+    )
 
 
 @CLICommand([])
@@ -149,53 +212,32 @@ def time_plots(
     order : Optional[Path]
         Path to the JSON file listing models in correct order
     """
-    if order:
-        with open(order) as f:
-            order_list = json.load(f)
-    else:
-        order_list = None
-
-    plot_results = DataFrame(
-        columns=["prompt", "model", "time [s]", "metric"],
-        dtype=int,
-    )
-    for test_file in test_dir.iterdir():
-        if test_file.suffix != ".json":
-            continue
-        with open(test_file, "rt", encoding="utf-8") as f:
-            test_cases = json.load(f)
+    times = {
+        "retrieval time": "retrieval_time",
+        "LLM time": "llm_time",
+        "total time": "total_time",
+    }
+    rows = []
+    for test_file, test_cases in load_json_files(test_dir):
         for case in test_cases:
-            plot_results.loc[len(plot_results)] = {
-                "prompt": case["input"],
-                "model": test_file.stem,
-                "time [s]": case["retrieval_time"],
-                "metric": "retrieval time",
-            }
-            plot_results.loc[len(plot_results)] = {
-                "prompt": case["input"],
-                "model": test_file.stem,
-                "time [s]": case["llm_time"],
-                "metric": "LLM time",
-            }
-            plot_results.loc[len(plot_results)] = {
-                "prompt": case["input"],
-                "model": test_file.stem,
-                "time [s]": case["total_time"],
-                "metric": "total time",
-            }
+            for metric, key in times.items():
+                rows.append(
+                    {
+                        "prompt": case["input"],
+                        "model": test_file.stem,
+                        "time [s]": case[key],
+                        "metric": metric,
+                    }
+                )
 
-    fig, ax = subplots(figsize=(10, 8))
-    barplot(
-        data=plot_results,
-        x="model",
-        y="time [s]",
-        hue="metric",
-        order=order_list,
+    save_barplot(
+        rows,
+        "time [s]",
+        "metric",
+        "Inference time",
+        plot_file,
+        load_order(order),
     )
-    ax.set_title("Inference time")
-    fig.tight_layout()
-    fig.savefig(plot_file)
-    close(fig)
 
 
 @CLICommand([])
@@ -223,92 +265,62 @@ def time_comparison(
     order : Optional[Path]
         Path to the JSON file listing models in correct order
     """
-    if order:
-        with open(order) as f:
-            order_list = json.load(f)
-    else:
-        order_list = None
-
     encoding = tiktoken.get_encoding("cl100k_base")
 
-    time_results = DataFrame(
-        columns=["prompt", "model", "time [s]", "version"],
-        dtype=int,
-    )
-    token_results = DataFrame(
-        columns=["prompt", "model", "token count", "version"],
-        dtype=int,
-    )
-    for test_file in test_dir_1.iterdir():
-        if test_file.suffix != ".json":
-            continue
+    time_rows = []
+    token_rows = []
+    for test_file, test_cases_1 in load_json_files(test_dir_1):
         test_file_2 = test_dir_2 / test_file.name
-        with open(test_file, "rt", encoding="utf-8") as f:
-            test_cases_1 = json.load(f)
         with open(test_file_2, "rt", encoding="utf-8") as f:
             test_cases_2 = json.load(f)
         for case1, case2 in zip(test_cases_1, test_cases_2):
-            time_results.loc[len(time_results)] = {
-                "prompt": case1["input"],
-                "model": test_file.stem,
-                "time [s]": case1["llm_time"],
-                "version": "reasoning off",
+            times = {
+                "reasoning off": case1["llm_time"],
+                "reasoning on": case2["llm_time"],
             }
-            time_results.loc[len(time_results)] = {
-                "prompt": case1["input"],
-                "model": test_file.stem,
-                "time [s]": case2["llm_time"],
-                "version": "reasoning on",
-            }
-            token_results.loc[len(token_results)] = {
-                "prompt": case1["input"],
-                "model": test_file.stem,
-                "token count": len(encoding.encode(case1["actual_output"])),
-                "version": "response: reasoning off",
-            }
+            for version, llm_time in times.items():
+                time_rows.append(
+                    {
+                        "prompt": case1["input"],
+                        "model": test_file.stem,
+                        "time [s]": llm_time,
+                        "version": version,
+                    }
+                )
+            texts = {"response: reasoning off": case1["actual_output"]}
             if "</think>" in case2["actual_output"]:
                 reasoning, response = case2["actual_output"].split("</think>")
+                texts["response: reasoning on"] = response
+                texts["reasoning"] = reasoning
             else:
                 print("no token!")
-                continue
-            token_results.loc[len(token_results)] = {
-                "prompt": case1["input"],
-                "model": test_file.stem,
-                "token count": len(encoding.encode(response)),
-                "version": "response: reasoning on",
-            }
-            token_results.loc[len(token_results)] = {
-                "prompt": case1["input"],
-                "model": test_file.stem,
-                "token count": len(encoding.encode(reasoning)),
-                "version": "reasoning",
-            }
+            for version, text in texts.items():
+                token_rows.append(
+                    {
+                        "prompt": case1["input"],
+                        "model": test_file.stem,
+                        "token count": len(encoding.encode(text)),
+                        "version": version,
+                    }
+                )
 
-    fig, ax = subplots(figsize=(10, 8))
-    barplot(
-        data=time_results,
-        x="model",
-        y="time [s]",
-        hue="version",
-        order=order_list,
+    order_list = load_order(order)
+    save_barplot(
+        time_rows,
+        "time [s]",
+        "version",
+        "LLM inference time",
+        time_plot_file,
+        order_list,
     )
-    ax.set_title("LLM inference time")
-    fig.tight_layout()
-    fig.savefig(time_plot_file)
-    close(fig)
-
-    fig, ax = subplots(figsize=(10, 8))
-    barplot(
-        data=token_results,
-        x="model",
-        y="token count",
-        hue="version",
-        order=order_list,
+    save_barplot(
+        token_rows,
+        "token count",
+        "version",
+        "Token usage",
+        token_plot_file,
+        order_list,
     )
-    ax.set_title("Token usage")
-    fig.tight_layout()
-    fig.savefig(token_plot_file)
-    close(fig)
 
 
 @CLICommand([])
@@ -338,20 +350,11 @@ def visualize(
     order : Optional[Path]
         Path to the JSON file listing models in correct order
     """
-    if order:
-        with open(order) as f:
-            order_list = json.load(f)
-    else:
-        order_list = None
-
+    order_list = load_order(order)
     all_results = {}
     all_models = []
 
-    for file in result_dir.iterdir():
-        if file.suffix != ".json":
-            continue
-        with open(file, "rt", encoding="utf-8") as f:
-            data = json.load(f)
+    for file, data in load_json_files(result_dir):
         if set(data) != {"models", "results", "metric"}:
             print(f" File {file} is invalid, skipping")
             continue
@@ -420,9 +423,7 @@ def visualize(
                     order_list, order_list
                 ]
             draw_heatmap(percentage_matrix, "Win percentage: correctness", ax)
-            fig.tight_layout()
-            fig.savefig(Path(plot_dir / "correctness.png"))
-            close(fig)
+            save_figure(fig, plot_dir / "correctness.png")
         else:
             percentage_results[metric] = percentage_matrix
 
@@ -452,9 +453,7 @@ def visualize(
             matrix = matrix.loc[order_list, order_list]
         draw_heatmap(matrix, metric, ax)
     fig.suptitle("Win percentage", fontsize=18)
-    fig.tight_layout()
-    fig.savefig(Path(plot_dir / "other-metrics.png"))
-    close(fig)
+    save_figure(fig, plot_dir / "other-metrics.png")
 
 
 def draw_heatmap(matrix: DataFrame, title: str, ax: Axes):
