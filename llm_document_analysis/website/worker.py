@@ -72,7 +72,6 @@ from llm_document_analysis.website.message_types import (
     ResponseHistoryEntry,
     ResponseItem,
     ResponseOptions,
-    SimpleHistoryEntry,
     SystemMessageType,
 )
 from llm_document_analysis.website.sessions import Sessions
@@ -1436,7 +1435,9 @@ def chat_content(
             logger.warning(error)
 
     history_entries = [
-        SimpleHistoryEntry(prompt=entry.prompt, response=entry.response)
+        ResponseHistoryEntry.from_history_entry(
+            message="", history_entry=entry
+        )
         for entry in manager.get_chat_history(session_id, chat_id)
     ]
     return ChatContent(

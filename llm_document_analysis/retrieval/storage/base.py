@@ -13,6 +13,7 @@ from typing import Iterable
 from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.extract.formats import (
     Paragraph,
+    RankedParagraph,
     SourcedParagraph,
 )
 from llm_document_analysis.retrieval.storage.entry import (
@@ -739,7 +740,7 @@ class Storage(ABC):
     @abstractmethod
     def get_chat_history_entries(
         self, chat_id: ChatId
-    ) -> Iterable[HistoryEntry]:
+    ) -> Iterable[tuple[int, HistoryEntry]]:
         """
         Retrieves history entries from a given chat.
 
@@ -750,8 +751,27 @@ class Storage(ABC):
 
         Returns
         -------
-        Iterable[HistoryEntry]
-            Prompts and responses in the chat
+        Iterable[tuple[int, HistoryEntry]]
+            History entry IDs along with prompts and responses
+        """
+        ...
+
+    @abstractmethod
+    def get_history_entry_paragraphs(
+        self, entry_id: int
+    ) -> Iterable[RankedParagraph]:
+        """
+        Retrieves paragraphs used as sources in a given history entry.
+
+        Parameters
+        ----------
+        entry_id : int
+            History entry ID
+
+        Returns
+        -------
+        Iterable[RankedParagraph]
+            History entry IDs along with prompts and responses
         """
         ...
 

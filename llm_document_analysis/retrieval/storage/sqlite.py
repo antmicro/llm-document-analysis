@@ -22,6 +22,7 @@ from llm_document_analysis.extract.formats import (
     BBox,
     Document,
     Paragraph,
+    RankedParagraph,
     SourcedParagraph,
 )
 from llm_document_analysis.retrieval.storage.base import (
@@ -1028,14 +1029,40 @@ class SqliteStorage(Storage):
     @check_chat(should_exist=True)
     def get_chat_history_entries(
         self, chat_id: ChatId
-    ) -> Iterable[HistoryEntry]:
+    ) -> tuple[list[int], list[HistoryEntry]]:
+        rows = self._fetchall(
+            """SELECT id, prompt, response FROM historyEntries
+            WHERE chat_id = ?;""",
+            chat_id,
+        )
+        return (
+            [row[0] for row in rows],
+            [HistoryEntry(prompt=row[1], response=row[2]) for row in rows],
+        )
+
+    def get_history_entry_paragraphs(
+        self, entry_id: int
+    ) -> list[RankedParagraph]:
+        rows = self._fetchall(
+            """SELECT paragraphEntries.paragraph_id,
+                paragraphEntries.query_score,
+                paragraphEntries.response_score,
+                documents.path, documents.name, documents.id
+            FROM paragraphEntries
+            JOIN paragraphs ON paragraphEntries.paragraph_id = paragraphs.id
+            JOIN documents ON paragraphs.doc_hash = documents.hash
+            WHERE paragraphEntries.history_entry_id = ?;""",
+            entry_id,
+        )
         return [
-            HistoryEntry(prompt=prompt, response=response)
-            for prompt, response in self._fetchall(
-                """SELECT prompt, response FROM historyEntries
-                WHERE chat_id = ?;""",
-                chat_id,
+            RankedParagraph.from_sourced(
+                self._get_document_paragraph(paragraph_id=par_id).add_source(
+                    path, name, doc_id
+                ),
+                query_score=q_score,
+                response_score=r_score,
             )
+            for par_id, q_score, r_score, path, name, doc_id in rows
         ]
 
     def contains_chat(self, chat_id: ChatId) -> bool:

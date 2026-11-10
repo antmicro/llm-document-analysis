@@ -382,7 +382,7 @@ class ChatContent(BaseModel):
     The format for retrieving detailed chat information.
     """
 
-    history: list[SimpleHistoryEntry]
+    history: list[ResponseHistoryEntry]
     documents: list[ResponseChatDocumentInfo]
     components: list[str]
 

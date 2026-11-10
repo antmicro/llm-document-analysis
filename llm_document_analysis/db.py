@@ -790,7 +790,12 @@ class Database(Configurable):
         Iterable[HistoryEntry]
             Prompts and responses in the chat
         """
-        return self.storage.get_chat_history_entries(chat_id=chat_id)
+        ids, entries = self.storage.get_chat_history_entries(chat_id=chat_id)
+        for id, entry in zip(ids, entries):
+            entry.paragraphs = self.storage.get_history_entry_paragraphs(
+                entry_id=id
+            )
+        return entries
 
     #############
     # Retrieval #
