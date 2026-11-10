@@ -9,6 +9,7 @@ Module evaluating model responses with LLM-as-a-judge.
 
 import asyncio
 import json
+import os
 import subprocess
 import sys
 from collections import Counter
@@ -245,6 +246,63 @@ def grade(
     }
     with open(result_file, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=4)
+
+
+@CLICommand([])
+def grade_all(
+    test_files: list[Path],
+    judge_model_name: ModelNames = None,
+    result_dir: Path = Path(""),
+    config: Path = Path("llm-analysis.toml"),
+):
+    """
+    Grades multiple test files in parallel, one process per file.
+    Grades of `<name>.json` are saved to `grades-<name>.json`.
+
+    Parameters
+    ----------
+    test_files : list[Path]
+        Paths to the files with test cases
+    judge_model_name : ModelNames
+        Name of the model used for evaluation
+    result_dir : Path
+        Path to the directory where grades will be saved
+    config : Path
+        Configuration.
+
+    Raises
+    ------
+    typer.BadParameter
+        Raised when the model name was not specified
+    RuntimeError
+        Raised when grading of any file failed
+    """
+    if not judge_model_name:
+        raise typer.BadParameter("--judge-model-name is required")
+    result_dir.mkdir(exist_ok=True, parents=True)
+    processes = {
+        test_file: subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "llm_document_analysis.evaluation.evaluate",
+                "grade",
+                "--judge-model-name",
+                judge_model_name.value,
+                "--test-file",
+                str(test_file),
+                "--result-file",
+                str(result_dir / f"grades-{test_file.name}"),
+                "--config",
+                str(config),
+            ],
+            env=os.environ | {"TQDM_POSITION": str(position)},
+        )
+        for position, test_file in enumerate(test_files)
+    }
+    failed = [str(f) for f, p in processes.items() if p.wait() != 0]
+    if failed:
+        raise RuntimeError(f"Grading failed for: {', '.join(failed)}")
 
 
 def run_comparison(
