@@ -148,13 +148,17 @@ class Database(Configurable):
             new_id = self.storage.add_document(
                 query=query.to_storage_query(hash)
             )
-            self.storage.add_document_paragraphs(
-                hash=hash,
-                paragraphs=doc.entries,
-            )
             if self.lightrag:
-                self.rag.insert_file(doc, new_id)
+                # The LightRAG chunking step inserts the matching
+                # paragraphs into the storage
+                self.rag.insert_file(
+                    doc, new_id, storage=self.storage, doc_hash=hash
+                )
             else:
+                self.storage.add_document_paragraphs(
+                    hash=hash,
+                    paragraphs=doc.entries,
+                )
                 uuids = self.storage.get_document_sentence_uuids_by_hash(
                     hash=hash
                 )
@@ -251,12 +255,19 @@ class Database(Configurable):
 
             if not exists_new or force:
                 doc = self._parse(Path(path), source_type)
-                self.storage.add_document_paragraphs(
-                    hash=new_hash, paragraphs=doc.entries
-                )
                 if self.lightrag:
-                    self.rag.insert_file(doc, doc_id)
+                    # The LightRAG chunking step inserts the matching
+                    # paragraphs into the storage
+                    self.rag.insert_file(
+                        doc,
+                        doc_id,
+                        storage=self.storage,
+                        doc_hash=new_hash,
+                    )
                 else:
+                    self.storage.add_document_paragraphs(
+                        hash=new_hash, paragraphs=doc.entries
+                    )
                     uuids = self.storage.get_document_sentence_uuids_by_hash(
                         hash=new_hash
                     )

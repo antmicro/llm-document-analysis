@@ -11,18 +11,22 @@ import json
 import os
 from itertools import chain
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from langchain_text_splitters import MarkdownHeaderTextSplitter
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Config, Configurable
-from llm_document_analysis.extract.formats import Document, SourcedParagraph
+from llm_document_analysis.extract.formats import (
+    Document,
+    Paragraph,
+    SourcedParagraph,
+)
 from llm_document_analysis.retrieval.filter import filter
 from llm_document_analysis.retrieval.rerankers.crossencoder import (
     CrossEncoderReranker,
 )
-from llm_document_analysis.retrieval.storage.base import DocId
+from llm_document_analysis.retrieval.storage.base import DocId, Storage
 from llm_document_analysis.utils.lightrag_prompts import (
     context_prompt,
     entity_extraction_examples,
@@ -118,6 +122,78 @@ def chunking_func(
     )
 
     return results
+
+
+def chunk_paragraphs(
+    entries: list["Paragraph"],
+    tokenizer: "Tokenizer",
+    chunk_token_size: int = 1200,
+) -> list[dict[str, Any]]:
+    """
+    Groups source paragraphs into chunks of at most chunk_token_size
+    tokens.
+
+    Parameters
+    ----------
+    entries : list[Paragraph]
+        Source paragraphs, in document order
+    tokenizer : Tokenizer
+        Tokenizer used to count tokens
+    chunk_token_size : int
+        Maximum number of tokens per chunk
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        Chunks, each with content, tokens, headings, page and bbox
+    """
+    results: list[dict[str, Any]] = []
+    current: list["Paragraph"] = []
+    current_tokens = 0
+
+    for entry in entries:
+        text = entry.sentences[0] if entry.sentences else ""
+        tokens = len(tokenizer.encode(text))
+        if current and current_tokens + tokens > chunk_token_size:
+            results.append(_build_chunk(current, current_tokens))
+            current = []
+            current_tokens = 0
+        current.append(entry)
+        current_tokens += tokens
+
+    if current:
+        results.append(_build_chunk(current, current_tokens))
+
+    return results
+
+
+def _build_chunk(entries: list["Paragraph"], tokens: int) -> dict[str, Any]:
+    """
+    Builds a chunk record from a list of source paragraphs.
+
+    Parameters
+    ----------
+    entries : list[Paragraph]
+        List of source paragraphs forming the chunk
+    tokens : int
+        Token count of the chunk
+
+    Returns
+    -------
+    dict[str, Any]
+        Chunk with content, tokens, headings, page and bbox
+    """
+    first = entries[0]
+    content = "\n".join(
+        entry.sentences[0] for entry in entries if entry.sentences
+    )
+    return {
+        "content": content,
+        "tokens": tokens,
+        "headings": list(first.headings),
+        "page": first.page,
+        "bbox": first.bbox,
+    }
 
 
 async def llm_model_func(
@@ -274,9 +350,80 @@ class LightRAGRetriever(Configurable):
         )
         await self.rag.metadata.initialize()
 
-    def insert_file(self, doc: Document, doc_id: DocId):
+    @staticmethod
+    def _make_chunking_func(
+        doc: Document,
+        storage: Optional[Storage],
+        doc_hash: Optional[str],
+    ) -> Callable:
+        """
+        Creates a per-document chunking function.
+
+        Parameters
+        ----------
+        doc : Document
+            Document being indexed
+        storage : Optional[Storage]
+            SQL storage to insert the chunks into. If None, the chunks are
+            not persisted to the SQL storage.
+        doc_hash : Optional[str]
+            Document hash used to key the SQL paragraphs
+
+        Returns
+        -------
+        Callable
+            Chunking function following the legacy LightRAG signature
+        """
+
+        def chunking_func(
+            tokenizer: "Tokenizer",
+            content: str,
+            split_by_character: str | None = None,
+            split_by_character_only: bool = False,
+            chunk_overlap_token_size: int = 100,
+            chunk_token_size: int = 1200,
+        ) -> list[dict[str, Any]]:
+            records = chunk_paragraphs(
+                doc.entries, tokenizer, chunk_token_size
+            )
+
+            if storage is not None and doc_hash is not None:
+                storage.add_document_paragraphs(
+                    hash=doc_hash,
+                    paragraphs=[
+                        Paragraph(
+                            headings=record["headings"],
+                            sentences=[record["content"]],
+                            page=record["page"],
+                            bbox=record["bbox"],
+                        )
+                        for record in records
+                    ],
+                )
+
+            return [
+                {
+                    "tokens": record["tokens"],
+                    "content": record["content"],
+                    "chunk_order_index": index,
+                }
+                for index, record in enumerate(records)
+            ]
+
+        return chunking_func
+
+    def insert_file(
+        self,
+        doc: Document,
+        doc_id: DocId,
+        storage: Optional[Storage] = None,
+        doc_hash: Optional[str] = None,
+    ):
         """
         Indexes file and adds to graph storage.
+
+        When storage and doc_hash are provided, the LightRAG chunks
+        are inserted into the SQL paragraphs table.
 
         Parameters
         ----------
@@ -284,9 +431,16 @@ class LightRAGRetriever(Configurable):
             Document to add
         doc_id: DocId
             ID of the document
+        storage : Optional[Storage]
+            SQL storage to insert the LightRAG chunks into
+        doc_hash : Optional[str]
+            Document hash used to key the SQL paragraphs
         """
         formatted = "\n".join(
             list(chain(*[[s for s in par.sentences] for par in doc.entries]))
+        )
+        self.rag.chunking_func = self._make_chunking_func(
+            doc, storage, doc_hash
         )
         self.rag.insert(formatted, file_paths=doc.path, ids=str(doc_id))
 
@@ -504,6 +658,7 @@ class LightRAGRetriever(Configurable):
                     sentences=[chunk["content"]],
                     source=path,
                     filename=Path(path).name,
+                    doc_id=int(chunk["chunk_id"].split("-chunk-")[0]),
                 )
             )
 
