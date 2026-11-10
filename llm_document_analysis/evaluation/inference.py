@@ -9,6 +9,11 @@ Module collecting model responses to the dataset questions.
 
 import asyncio
 import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 import time
 from enum import Enum
 from functools import partial
@@ -292,3 +297,74 @@ def run_inference(
 
     with open(test_file, "w", encoding="utf-8") as f:
         json.dump(test_cases, f, indent=4)
+
+
+@CLICommand([])
+def run_inference_all(
+    context_sources: list[ContextSource],
+    llm_model_name: ModelNames = None,
+    dataset: str = "all",
+    result_dir: Path = Path(""),
+    database_location: Path = Path("db"),
+    config: Path = Path("llm-analysis.toml"),
+):
+    """
+    Collects responses for multiple context sources in parallel,
+    one process per source.
+
+    Parameters
+    ----------
+    context_sources : list[ContextSource]
+        Contexts given to the model
+    llm_model_name : ModelNames
+        Name of the model used for generation
+    dataset : str
+        Name of the dataset
+    result_dir : Path
+        Path to the directory where test cases will be saved
+    database_location : Path
+        Path to the database with dataset documents
+    config : Path
+        Configuration.
+
+    Raises
+    ------
+    RuntimeError
+        Raised when inference for any context source failed
+    """
+    result_dir.mkdir(exist_ok=True, parents=True)
+    model = (
+        ["--llm-model-name", llm_model_name.value] if llm_model_name else []
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        processes = {}
+        for position, source in enumerate(context_sources):
+            db_copy = Path(tmp) / source.value
+            shutil.copytree(
+                database_location,
+                db_copy,
+                ignore=shutil.ignore_patterns(".lock"),
+            )
+            processes[source.value] = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "llm_document_analysis.evaluation.evaluate",
+                    "run_inference",
+                    *model,
+                    "--dataset",
+                    dataset,
+                    "--context-source",
+                    source.value,
+                    "--test-file",
+                    str(result_dir / f"{source.value}.json"),
+                    "--database-location",
+                    str(db_copy),
+                    "--config",
+                    str(config),
+                ],
+                env=os.environ | {"TQDM_POSITION": str(position)},
+            )
+        failed = [s for s, p in processes.items() if p.wait() != 0]
+    if failed:
+        raise RuntimeError(f"Inference failed for: {', '.join(failed)}")
