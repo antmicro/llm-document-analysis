@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Annotated
 
 import json_repair
+import tqdm
 import typer
 
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -212,7 +213,7 @@ def grade(
         test_cases = json.load(f)
 
     results = []
-    for case in test_cases:
+    for case in tqdm.tqdm(test_cases, desc=test_file.stem):
         answer = strip_reasoning(case["actual_output"])
         query = grading_prompt.format(
             question=case["input"],

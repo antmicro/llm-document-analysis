@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated
 
+import tqdm
 import typer
 
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -286,7 +287,7 @@ def run_inference(
     for name in datasets:
         if only_context:
             set_context(db, entries[name])
-        for entry in entries[name]:
+        for entry in tqdm.tqdm(entries[name], desc=name):
             test_cases.append(answer(entry))
 
     with open(test_file, "w", encoding="utf-8") as f:
