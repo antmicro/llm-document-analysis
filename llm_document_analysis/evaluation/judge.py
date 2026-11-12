@@ -4,7 +4,7 @@
 
 
 """
-Module evaluating model responses with LLM-as-a-judge and humans.
+Module evaluating model responses with LLM-as-a-judge.
 """
 
 import asyncio
@@ -378,35 +378,3 @@ def compare_equivalent(
                     result_dir / f"{name}_2.json",
                     config,
                 )
-
-
-@CLICommand([])
-def human_eval(test_file: Path = Path("test.json")):
-    """
-    Convenience method for manually evaluating answer correctness.
-    Prints test cases one by one and counts results.
-
-    Parameters
-    ----------
-    test_file : Path
-        Path to the file with test cases
-    """
-    with open(test_file, "rt", encoding="utf-8") as f:
-        test_cases = json.load(f)
-
-    correct = 0
-    incorrect = 0
-    for test_case in test_cases:
-        print("QUESTION")
-        print(test_case["input"])
-        print("EXPECTED")
-        print(test_case["expected_output"])
-        print("ACTUAL")
-        print(test_case["actual_output"])
-        if input("CORRECT? y/n: ") == "y":
-            correct += 1
-        else:
-            incorrect += 1
-
-    print("correct: ", correct)
-    print("incorrect: ", incorrect)
