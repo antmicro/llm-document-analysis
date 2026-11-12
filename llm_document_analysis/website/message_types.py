@@ -10,11 +10,15 @@ Module containing definitions of backend message types.
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional, Self
+from typing import Any, Callable, Dict, List, Optional, Self
 
 from pydantic import BaseModel
 
 from llm_document_analysis.chat.history import HistoryEntry
+from llm_document_analysis.extract.formats import (
+    RankedParagraph,
+    build_references,
+)
 from llm_document_analysis.retrieval.storage.entry import ChatId, DocId, UserId
 
 
@@ -315,30 +319,28 @@ class ResponseHistoryEntry(ResponseItem):
     response: str
     prompt: Optional[str]
     context: Optional[List[str]]
-    paragraphs: Optional[List[Paragraph]]
+    references: Optional[Dict[int, Dict[str, Any]]] = None
 
     @classmethod
     def from_history_entry(
-        cls, message: str, history_entry: HistoryEntry
+        cls,
+        message: str,
+        history_entry: HistoryEntry,
+        get_components: Optional[Callable[[int], List[str]]] = None,
     ) -> "ResponseHistoryEntry":
         type = (
             SystemMessageType.COMMAND
             if history_entry.prompt is None
             else SystemMessageType.AGENT
         )
-        new_paragraphs = (
-            [
-                Paragraph(
-                    source=p.source,
-                    filename=p.filename,
-                    headings=list(p.headings),
-                    sentences=list(p.sentences),
-                    query_score=p.query_score,
-                    response_score=p.response_score,
-                )
-                for p in history_entry.paragraphs
-            ]
-            if history_entry.paragraphs
+        ranked_paragraphs = [
+            p
+            for p in (history_entry.paragraphs or [])
+            if isinstance(p, RankedParagraph)
+        ]
+        references = (
+            build_references(ranked_paragraphs, get_components)
+            if get_components is not None and ranked_paragraphs
             else None
         )
         return cls(
@@ -347,7 +349,7 @@ class ResponseHistoryEntry(ResponseItem):
             response=str(history_entry.response),
             prompt=history_entry.prompt,
             context=history_entry.context,
-            paragraphs=new_paragraphs,
+            references=references,
         )
 
 

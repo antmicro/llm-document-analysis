@@ -26,6 +26,7 @@ from llm_document_analysis.chat.history import (
 from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.cli import LOCAL_ID
 from llm_document_analysis.db import Database
+from llm_document_analysis.extract.formats import build_references
 from llm_document_analysis.extract.scraping import ensure_nltk_corpus
 from llm_document_analysis.retrieval.storage.entry import UserId
 from llm_document_analysis.utils.logger import Logger
@@ -402,33 +403,9 @@ class Chat:
                 response_scores=response_scores,
             )
 
-            references = {}
-            for paragraph in sorted(
-                ranked_paragraphs, key=lambda p: p.query_score, reverse=True
-            ):
-                reference = {
-                    "headings": paragraph.headings,
-                    "query_score": paragraph.query_score,
-                    "response_score": paragraph.response_score,
-                    "page": paragraph.page,
-                    "bbox": paragraph.bbox.model_dump()
-                    if paragraph.bbox
-                    else {},
-                }
-
-                if paragraph.doc_id in references:
-                    references[paragraph.doc_id]["references"].append(
-                        reference
-                    )
-                else:
-                    references[paragraph.doc_id] = {
-                        "references": [reference],
-                        "components": db.get_document_components(
-                            paragraph.doc_id
-                        ),
-                    }
-
-            yield references
+            yield build_references(
+                ranked_paragraphs, db.get_document_components
+            )
         else:
             db.add_history_entry(
                 chat_id=self.id,

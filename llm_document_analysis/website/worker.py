@@ -565,6 +565,9 @@ def generate_prompt(
     return ResponseHistoryEntry.from_history_entry(
         message=history_entry.format_str(),
         history_entry=history_entry,
+        get_components=lambda doc_id: manager.get_document_components(
+            session_id, doc_id
+        ),
     )
 
 
@@ -1436,7 +1439,11 @@ def chat_content(
 
     history_entries = [
         ResponseHistoryEntry.from_history_entry(
-            message="", history_entry=entry
+            message="",
+            history_entry=entry,
+            get_components=lambda doc_id: manager.get_document_components(
+                session_id, doc_id
+            ),
         )
         for entry in manager.get_chat_history(session_id, chat_id)
     ]

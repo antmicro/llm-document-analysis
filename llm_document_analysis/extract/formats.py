@@ -181,6 +181,46 @@ class RankedParagraph(SourcedParagraph):
         return f"response relation: {score:.2f}%"
 
 
+def build_references(
+    paragraphs: Sequence[RankedParagraph],
+    get_components: Callable[[int], List[str]],
+) -> Dict[int, Dict[str, Any]]:
+    """
+    Groups ranked paragraphs into per-document references.
+
+    Parameters
+    ----------
+    paragraphs : Sequence[RankedParagraph]
+        Ranked paragraphs to build references from
+    get_components : Callable[[int], List[str]]
+        Callable returning the components for a given document ID
+
+    Returns
+    -------
+    Dict[int, Dict[str, Any]]
+        Mapping of document ID to its references and components
+    """
+    references: Dict[int, Dict[str, Any]] = {}
+    for paragraph in sorted(
+        paragraphs, key=lambda p: p.query_score, reverse=True
+    ):
+        reference = {
+            "headings": paragraph.headings,
+            "query_score": paragraph.query_score,
+            "response_score": paragraph.response_score,
+            "page": paragraph.page,
+            "bbox": paragraph.bbox.model_dump() if paragraph.bbox else {},
+        }
+        if paragraph.doc_id in references:
+            references[paragraph.doc_id]["references"].append(reference)
+        else:
+            references[paragraph.doc_id] = {
+                "references": [reference],
+                "components": get_components(paragraph.doc_id),
+            }
+    return references
+
+
 class ParserResult(BaseModel):
     """
     Raw paragraph extracted by a parser.
