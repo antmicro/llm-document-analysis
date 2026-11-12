@@ -186,6 +186,7 @@ class OpenAIChat(ChatModel, config.Configurable):
     def get_models(self) -> list[str]:
         """
         Gets a list of models available at the endpoint.
+        The model selected by default is always the first entry.
 
         Returns
         -------
@@ -197,7 +198,10 @@ class OpenAIChat(ChatModel, config.Configurable):
         except APIConnectionError as e:
             Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
             return []
-        return [model.id for model in models]
+        models = [model.id for model in models]
+        models.remove(self.model)
+        models.insert(0, self.model)
+        return models
 
     @classmethod
     def config_name(cls) -> str:
