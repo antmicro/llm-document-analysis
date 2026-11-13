@@ -662,7 +662,7 @@ def get_chat_list(
     ChatList
         Response with a list of user chats
     """
-    chats = manager.get_user_chats(session_id, user_id)
+    chats = manager.get_user_chats(session_id)
     return ChatList(
         data=[
             ChatData(id=chat.uuid, name=chat.name, timestamp=chat.timestamp)

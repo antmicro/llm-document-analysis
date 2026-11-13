@@ -397,7 +397,7 @@ class SessionManager:
         """
         return self.session_mapping[id].get_user_tags()
 
-    def get_user_chats(self, id: str, user_id: UserId) -> Iterable[ChatEntry]:
+    def get_user_chats(self, id: str) -> Iterable[ChatEntry]:
         """
         Retrieves user chats.
 
@@ -405,15 +405,13 @@ class SessionManager:
         ----------
         id : str
             Session ID
-        user_id : UserId
-            User ID
 
         Returns
         -------
         Iterable[ChatEntry]
             Chats owned by the user
         """
-        return self.session_mapping[id].get_user_chats(user_id)
+        return self.session_mapping[id].get_user_chats()
 
     #########
     # Chats #

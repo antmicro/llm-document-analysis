@@ -694,21 +694,16 @@ class Session:
         """
         return self.db.get_user_tags(self.user_id)
 
-    def get_user_chats(self, user_id: UserId) -> Iterable[ChatEntry]:
+    def get_user_chats(self) -> Iterable[ChatEntry]:
         """
         Retrieves user chats.
-
-        Parameters
-        ----------
-        user_id : UserId
-            User ID
 
         Returns
         -------
         Iterable[ChatEntry]
             Chats owned by the user
         """
-        return self.db.get_user_chats(user_id)
+        return self.db.get_user_chats(self.user_id)
 
     ###########
     # History #
