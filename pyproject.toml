@@ -156,6 +156,7 @@ convention = "numpy"
 [tool.pytest.ini_options]
 addopts = "-ra --dist=loadgroup --color=yes --report-log=log.json -vvl --cov=llm_document_analysis --cov-report=html"
 log_cli = true
+testpaths = ["llm_document_analysis/tests"]
 log_level = "DEBUG"
 log_format = "[%(asctime)-15s %(filename)s:%(lineno)s] [%(levelname)s] %(message)s"
 markers = [
