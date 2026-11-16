@@ -45,10 +45,14 @@ def chunk_paragraphs(
     entries: list["Paragraph"],
     tokenizer: "Tokenizer",
     chunk_token_size: int = 1200,
+    max_chunk_tokens: int = 5000,
 ) -> list[dict[str, Any]]:
     """
     Groups source paragraphs into chunks of at most chunk_token_size
     tokens.
+
+    Chunks whose content exceeds max_chunk_tokens are split into pieces
+    that fit within the limit, so no chunk is ever re-split downstream.
 
     Parameters
     ----------
@@ -58,6 +62,8 @@ def chunk_paragraphs(
         Tokenizer used to count tokens
     chunk_token_size : int
         Maximum number of tokens per chunk
+    max_chunk_tokens : int
+        Hard limit on the number of tokens per chunk
 
     Returns
     -------
@@ -72,14 +78,26 @@ def chunk_paragraphs(
         text = entry.sentences[0] if entry.sentences else ""
         tokens = len(tokenizer.encode(text))
         if current and current_tokens + tokens > chunk_token_size:
-            results.append(_build_chunk(current, current_tokens))
+            results.extend(
+                _split_oversized_chunk(
+                    _build_chunk(current, current_tokens),
+                    tokenizer,
+                    max_chunk_tokens,
+                )
+            )
             current = []
             current_tokens = 0
         current.append(entry)
         current_tokens += tokens
 
     if current:
-        results.append(_build_chunk(current, current_tokens))
+        results.extend(
+            _split_oversized_chunk(
+                _build_chunk(current, current_tokens),
+                tokenizer,
+                max_chunk_tokens,
+            )
+        )
 
     return results
 
@@ -111,6 +129,69 @@ def _build_chunk(entries: list["Paragraph"], tokens: int) -> dict[str, Any]:
         "page": first.page,
         "bbox": first.bbox,
     }
+
+
+def _split_oversized_chunk(
+    record: dict[str, Any],
+    tokenizer: "Tokenizer",
+    max_chunk_tokens: int,
+) -> list[dict[str, Any]]:
+    """
+    Splits a chunk whose content exceeds the hard token limit into
+    pieces that fit within it.
+
+    The pieces are substrings of the original content and inherit
+    the headings, page and bounding box of the original chunk.
+
+    Parameters
+    ----------
+    record : dict[str, Any]
+        Chunk record to split
+    tokenizer : Tokenizer
+        Tokenizer used to count and split tokens
+    max_chunk_tokens : int
+        Hard limit on the number of tokens per piece
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        Chunk records with content within the token limit
+    """
+    content = record["content"]
+    if len(tokenizer.encode(content)) <= max_chunk_tokens:
+        return [record]
+
+    special = len(tokenizer.encode(""))
+    window = max(1, max_chunk_tokens - special)
+
+    offsets = tokenizer(
+        content, add_special_tokens=False, return_offsets_mapping=True
+    )["offset_mapping"]
+    total = len(offsets)
+
+    pieces = []
+    pos = 0
+    while pos < total:
+        end = min(pos + window, total)
+        while end > pos + 1:
+            stop = offsets[end][0] if end < total else len(content)
+            piece = content[offsets[pos][0] : stop]
+            if len(tokenizer.encode(piece)) <= max_chunk_tokens:
+                break
+            end -= 1
+        stop = offsets[end][0] if end < total else len(content)
+        piece = content[offsets[pos][0] : stop]
+        if piece:
+            pieces.append(piece)
+        pos = end
+
+    if not pieces:
+        return [record]
+
+    return [
+        {**record, "content": piece, "tokens": len(tokenizer.encode(piece))}
+        for piece in pieces
+    ]
 
 
 async def llm_model_func(
@@ -213,6 +294,7 @@ class LightRAGRetriever(Configurable):
         self.embedding_func_max_async = embedding_func_max_async
         self.llm_timeout = llm_timeout
         self.llm_max_tokens = llm_max_tokens
+        self.embedding_max_token_size = 5000
 
         self.rank = CrossEncoderReranker(**config.get(CrossEncoderReranker))
 
@@ -237,7 +319,7 @@ class LightRAGRetriever(Configurable):
             llm_model_name=LLM_MODEL_NAME,
             embedding_func=EmbeddingFunc(
                 embedding_dim=self.embedding_dim,
-                max_token_size=5000,
+                max_token_size=self.embedding_max_token_size,
                 func=lambda texts: hf_embed(
                     texts,
                     tokenizer=self.tokenizer,
@@ -271,6 +353,7 @@ class LightRAGRetriever(Configurable):
         doc: Document,
         storage: Optional[Storage],
         doc_hash: Optional[str],
+        max_chunk_tokens: int = 5000,
     ) -> Callable:
         """
         Creates a per-document chunking function.
@@ -284,6 +367,8 @@ class LightRAGRetriever(Configurable):
             not persisted to the SQL storage.
         doc_hash : Optional[str]
             Document hash used to key the SQL paragraphs
+        max_chunk_tokens : int
+            Hard limit on the number of tokens per chunk
 
         Returns
         -------
@@ -300,7 +385,10 @@ class LightRAGRetriever(Configurable):
             chunk_token_size: int = 1200,
         ) -> list[dict[str, Any]]:
             records = chunk_paragraphs(
-                doc.entries, tokenizer, chunk_token_size
+                doc.entries,
+                tokenizer,
+                chunk_token_size,
+                max_chunk_tokens,
             )
 
             if storage is not None and doc_hash is not None:
@@ -356,7 +444,7 @@ class LightRAGRetriever(Configurable):
             list(chain(*[[s for s in par.sentences] for par in doc.entries]))
         )
         self.rag.chunking_func = self._make_chunking_func(
-            doc, storage, doc_hash
+            doc, storage, doc_hash, self.embedding_max_token_size
         )
         self.rag.insert(formatted, file_paths=doc.path, ids=str(doc_id))
 
@@ -515,12 +603,11 @@ class LightRAGRetriever(Configurable):
         Resolves the page and bounding box of every LightRAG chunk of a
         document.
 
-        LightRAG splits chunks that exceed the embedding token limit
-        before embedding them and renumbers the chunk order indexes, so
-        a single stored paragraph can correspond to several chunks. The
-        split is replicated with the same function and tokenizer that
-        LightRAG uses, so the resulting list lines up with the chunk
-        order indexes.
+        The chunking function guarantees that no chunk exceeds the
+        embedding token limit, so LightRAG stores chunks without
+        splitting or renumbering them. The paragraphs it wrote to the
+        SQL storage are therefore one per chunk, in chunk order, and
+        line up directly with the chunk order indexes.
 
         Parameters
         ----------
@@ -534,8 +621,6 @@ class LightRAGRetriever(Configurable):
         list[tuple[Optional[int], Optional[BBox], Optional[int]]]
             Page number and bounding box of each chunk, in chunk order
         """
-        from lightrag.utils import split_text_by_token_limit
-
         try:
             entry = storage.get_document_entry(doc_id)
         except Exception:
@@ -544,16 +629,10 @@ class LightRAGRetriever(Configurable):
             )
             return []
 
-        paragraphs = storage.get_document_paragraphs_by_hash(entry.hash)
-
-        locations = []
-        for p in paragraphs:
-            pieces = split_text_by_token_limit(
-                p.sentences[0], self.tokenizer, self.embedding_max_token_size
-            )
-            locations.extend([(p.page, p.bbox, p.par_id)] * len(pieces))
-
-        return locations
+        return [
+            (p.page, p.bbox, p.par_id)
+            for p in storage.get_document_paragraphs_by_hash(entry.hash)
+        ]
 
     async def aquery(
         self,
