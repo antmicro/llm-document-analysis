@@ -54,6 +54,7 @@ def history_entry_samples() -> List[HistoryEntry]:
                     filename="test-name1",
                     query_score=0.99,
                     response_score=0.85,
+                    doc_id=1,
                 ),
             ],
             retrieval_time=1.789,

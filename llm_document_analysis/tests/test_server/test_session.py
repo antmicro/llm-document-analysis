@@ -38,6 +38,7 @@ class TestSession:
                     sentences=["ParagraphContent"],
                     source="path",
                     filename="name",
+                    doc_id=1,
                 )
             ],
             np.array([0.8]),
