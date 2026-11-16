@@ -7,9 +7,11 @@
 Module for configuration of testing process.
 """
 
+from pathlib import Path
 from typing import List
 
 import pytest
+from pytest import FixtureRequest
 
 from llm_document_analysis.chat.history import HistoryEntry, RankedParagraph
 from llm_document_analysis.extract.formats import (
@@ -19,8 +21,6 @@ from llm_document_analysis.extract.formats import (
 )
 from llm_document_analysis.extract.scraping import extract_context
 from llm_document_analysis.utils.global_types import SourceTypes
-
-PDF_DIRECTORY = None
 
 
 def history_entry_samples() -> List[HistoryEntry]:
@@ -195,7 +195,7 @@ def pytest_addoption(parser):
     parser.addoption("--pdf-model-dir")
 
 
-def pytest_configure(config):
-    """Configure pytest."""
-    global PDF_DIRECTORY
-    PDF_DIRECTORY = config.getoption("--pdf-dir")
+@pytest.fixture(scope="session")
+def pdf_directory(request: FixtureRequest) -> Path:
+    """Returns path with test PDFs."""
+    return Path(request.config.getoption("--pdf-dir"))
