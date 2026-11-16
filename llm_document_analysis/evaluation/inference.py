@@ -37,6 +37,7 @@ from llm_document_analysis.db import Database
 from llm_document_analysis.evaluation.dataset import (
     get_document,
     get_source_names,
+    get_source_paths,
     list_datasets,
     load_dataset,
     set_context,
@@ -138,7 +139,7 @@ def make_test_case(
         "actual_output": response,
         "expected_output": entry["answer"],
         "retrieval_context": [p.model_dump(mode="json") for p in paragraphs],
-        "expected_sources": get_source_names(entry),
+        "expected_sources": get_source_paths(entry),
         "retrieval_time": retrieval_time,
         "llm_time": llm_time,
         "total_time": retrieval_time + llm_time,

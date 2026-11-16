@@ -20,6 +20,7 @@ from pandas import DataFrame
 from seaborn import barplot, heatmap, light_palette
 
 from llm_document_analysis.cli import CLICommand
+from llm_document_analysis.evaluation.metrics import GRADES
 
 
 def load_order(order: Optional[Path]) -> Optional[list[str]]:
@@ -159,7 +160,9 @@ def retrieval(
                     "expected response": expected_recall,
                 }
             else:
-                expected = set(case["expected_sources"])
+                expected = set(
+                    Path(path).name for path in case["expected_sources"]
+                )
                 actual = set(
                     [entry["filename"] for entry in case["retrieval_context"]]
                 )
@@ -192,6 +195,42 @@ def retrieval(
         load_order(order),
         ylim=(0, 1),
     )
+
+
+@CLICommand([])
+def image_categories(result_dir: Path):
+    """
+    Prints the score of each condition for every category of the dataset.
+
+    Parameters
+    ----------
+    result_dir : Path
+        Path to the directory with grades
+    """
+    rows = []
+    for path in sorted(result_dir.glob("grades-*.json")):
+        with open(path, "rt", encoding="utf-8") as f:
+            results = json.load(f)["results"]
+        for result in results:
+            rows.append(
+                {
+                    "category": Path(result["expected_sources"][0]).parts[0],
+                    "condition": path.stem.removeprefix("grades-"),
+                    "score": GRADES.get(result["grade"], 0),
+                }
+            )
+
+    data = DataFrame(rows)
+    table = data.pivot_table(
+        index="category", columns="condition", values="score"
+    )
+    table.loc["total"] = data.groupby("condition")["score"].mean()
+    counts = data.groupby(["category", "condition"]).size().unstack()
+    counts = counts.max(axis=1)
+    counts["total"] = counts.sum()
+    formats = ["", ".0f"] + [".2f"] * len(table.columns)
+    table.insert(0, "questions", counts)
+    print(table.to_markdown(floatfmt=formats))
 
 
 @CLICommand([])

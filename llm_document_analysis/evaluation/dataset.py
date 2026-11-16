@@ -50,6 +50,23 @@ def load_dataset(dataset: str) -> list[dict]:
         return yaml.safe_load(f)["prompts"]
 
 
+def get_source_paths(entry: dict) -> list[str]:
+    """
+    Lists paths of the documents the dataset entry is based on.
+
+    Parameters
+    ----------
+    entry : dict
+        Dataset entry
+
+    Returns
+    -------
+    list[str]
+        Paths of the source documents relative to the dataset directory
+    """
+    return [s["document"]["path"] for s in entry["sources"]]
+
+
 def get_source_names(entry: dict) -> list[str]:
     """
     Lists names of the documents the dataset entry is based on.
@@ -64,7 +81,7 @@ def get_source_names(entry: dict) -> list[str]:
     list[str]
         File names of the source documents
     """
-    return [Path(s["document"]["path"]).name for s in entry["sources"]]
+    return [Path(path).name for path in get_source_paths(entry)]
 
 
 def set_context(db: Database, entries: list[dict]):
