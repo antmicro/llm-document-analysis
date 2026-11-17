@@ -15,7 +15,7 @@ export default defineConfig({
     plugins: [svelte()],
     resolve: {
         alias: {
-            $aesir: path.resolve('../../src/lib/aesir')
+            $aesir: path.resolve('./aesir')
         }
     }
 });
