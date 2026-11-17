@@ -9,6 +9,7 @@
     import { marked } from 'marked';
     import { get } from 'svelte/store';
     import Composer from './Composer.svelte';
+    import SearchWindow from './SearchWindow.svelte';
     import { chatContext, chatHistory, chatList, Session, LLMApi } from './llmchat';
 
     let {
@@ -44,6 +45,23 @@
     let renameOpen = $state(false);
     let renameTarget = $state(null);
     let renameValue = $state('');
+    let addContextOpen = $state(false);
+
+    const searchableDevices = $derived(
+        (availableDevices ?? []).map((name) => ({
+            id: name,
+            name,
+            image: devices?.[name]?.image
+        }))
+    );
+
+    const handleAddContext = () => {
+        if (onContextAdd) {
+            onContextAdd();
+        } else {
+            addContextOpen = true;
+        }
+    };
 
     let urls = $state([]);
     let selectedChat = $state('');
@@ -510,7 +528,7 @@
                     bind:value={input}
                     onsubmit={sendMessage}
                     onselect={switchModel}
-                    openContext={onContextAdd}
+                    openContext={handleAddContext}
                     {models}
                     model={selectedModel}
                     {autofocus}
@@ -579,6 +597,13 @@
         </div>
     </form>
 </AesirDialog>
+
+<SearchWindow
+    bind:open={addContextOpen}
+    devices={searchableDevices}
+    placeholder="Select a device to add to the LLM context"
+    onSelection={(device) => addDeviceToContext(device)}
+/>
 
 <style lang="scss">
     $desktop-input-height: 154px;
