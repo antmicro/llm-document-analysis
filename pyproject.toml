@@ -115,7 +115,12 @@ include = [
 include-package-data = true
 
 [tool.setuptools.package-data]
-"llm_document_analysis.website.frontend" = ["*.html", "*.js", "*.css"]
+"llm_document_analysis.website.frontend" = [
+    "*.html",
+    "*.js",
+    "*.css",
+    "fonts/*.woff2",
+]
 
 [tool.pydoclint]
 style = "numpy"

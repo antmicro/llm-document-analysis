@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" class="dark">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>LLM Document Analysis</title>
+        <link rel="stylesheet" href="./aesir-global.css" />
+        <link rel="stylesheet" href="./aesir-typography.css" />
+        <link rel="stylesheet" href="./aesir-motion.css" />
+        <style>
+            html {
+                color-scheme: light;
+                background: var(--ds-background);
+                color: var(--ds-foreground);
+            }
+            html.dark {
+                color-scheme: dark;
+            }
+            html,
+            body {
+                height: 100%;
+                margin: 0;
+            }
+        </style>
+        <script src="./llm.iife.js"></script>
+    </head>
+    <body>
+        <llm-interface></llm-interface>
+        <script>
+            customElements.whenDefined('llm-interface').then(() => {
+                const el = document.querySelector('llm-interface');
+                const params = new URLSearchParams(location.search);
+                el.apiRootUrl = window.location.origin;
+                el.username = params.get('user') || 'user';
+                el.devices = {};
+                el.gotoDevice = () => {};
+                el.onContextAdd = () => {};
+                el.autofocus = true;
+            });
+        </script>
+    </body>
+</html>
