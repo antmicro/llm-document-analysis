@@ -583,14 +583,12 @@
 <style lang="scss">
     $desktop-input-height: 154px;
     $mobile-input-height: 124px;
-    $spacing-height: 92px;
-    $topbar-height: 53px;
-    $vh-calc-base: calc(100dvh - $topbar-height - $spacing-height);
+    $llm-interface-height: var(--llm-interface-height, calc(100dvh - var(--llm-interface-top-offset, 0px)));
 
     :global(llm-interface) {
         display: block;
         width: 100%;
-        height: $vh-calc-base;
+        height: $llm-interface-height;
     }
 
     .project-picker-label {
@@ -650,7 +648,7 @@
         display: flex;
         width: 100%;
         min-width: 0;
-        height: $vh-calc-base;
+        height: 100%;
         overflow: hidden;
         background: var(--ds-background);
         --aesir-sidebar-height: 100%;
