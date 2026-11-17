@@ -1,0 +1,1106 @@
+<svelte:options customElement="llm-interface" />
+
+<script>
+    import { AesirButton, AesirDialog, AesirDropdown, AesirInput, AesirIcon, AesirScrollArea, AesirSidebar } from '$aesir/src';
+    import Ellipsis from '@lucide/svelte/icons/ellipsis';
+    import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
+    import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
+    import { onDestroy } from 'svelte';
+    import { marked } from 'marked';
+    import { get } from 'svelte/store';
+    import Composer from './Composer.svelte';
+    import { chatContext, chatHistory, chatList, Session, LLMApi } from './llmchat';
+
+    let {
+        UserIcon,
+        AntmicroIcon,
+        devices,
+        apiRootUrl,
+        gotoDevice,
+        addDeviceToContext = onSelection,
+        onContextAdd,
+        availableDevices,
+        username,
+        autofocus = false,
+        typeToFocus = false
+    } = $props();
+
+    let api = $state();
+
+    let chats = $state(get(chatList) ?? []);
+    $effect(() =>
+        chatList.subscribe((v) => {
+            chats = v ?? [];
+        })
+    );
+    const sections = $derived([
+        {
+            title: 'Recent chats',
+            items: chats.map((chat) => ({ id: chat.id, label: chat.name }))
+        }
+    ]);
+    const currentTitle = $derived(chats.find((c) => c.id === selectedChat)?.name);
+    let expanded = $state(['growth']);
+    let renameOpen = $state(false);
+    let renameTarget = $state(null);
+    let renameValue = $state('');
+
+    let urls = $state([]);
+    let selectedChat = $state('');
+    let input = $state('');
+    let feedback = $state('');
+    let collapsed = $state(false);
+    let currentMessage = $state('');
+    let phase = $state('complete');
+    let conversationViewport = $state();
+    let copiedMessage = $state(false);
+    let filesOpen = $state(false);
+    const conversationFiles = $derived([]);
+    const messageContexts = $derived([]);
+    let copyTimer;
+
+    let models = $state([]);
+    let selectedModel = $state('');
+
+    $effect(async () => {
+        if (!apiRootUrl) return;
+        if (!username) return;
+        if (api) return;
+
+        chatList.set([]);
+
+        const session = await Session.requestNewSession(apiRootUrl, username);
+        const chat = await createNewChat(session);
+        selectedChat = chat.id;
+
+        api = new LLMApi({ apiRootUrl, username, session, chat });
+
+        const components = await api.getDeviceList();
+        availableDevices = components.map((component) => component.name);
+        urls = new Map(components.map((component) => [component.name, component.url]));
+
+        const modelNames = await api.getModelList();
+        models = modelNames
+            .filter((model) => !model.includes('openai'))
+            .map((model) => ({
+                label: model,
+                value: model
+            }));
+        selectedModel = models[0].value;
+
+        const userChats = await api.getUserChatList();
+        chatList.update((curr) => [...(curr || []), ...userChats]);
+    });
+
+    async function createNewChat(session) {
+        chatContext.set([]);
+        chatHistory.set([]);
+
+        let chat = undefined;
+        if (session) {
+            chat = await session.requestNewChat();
+        } else {
+            chat = await api.newChat();
+        }
+
+        chatList.update((curr) => curr.map((c) => ({ ...c, selected: false })));
+        chatList.update((curr) => [
+            {
+                id: chat.id,
+                name: 'New chat',
+                timestamp: new Date().toLocaleDateString('en-CA'),
+                selected: true
+            },
+            ...(curr || [])
+        ]);
+        return chat;
+    }
+
+    async function switchChat(chatId) {
+        chatList.update((curr) => curr.map((c) => ({ ...c, selected: c.id === chatId })));
+        const chatContent = await api.getChatContent(chatId);
+
+        const newChatHistory = [];
+        for (const entry of chatContent?.history) {
+            newChatHistory.push({
+                type: 'user',
+                response: entry.prompt
+            });
+            newChatHistory.push({
+                type: 'agent',
+                response: entry.response + formatSources(entry.references)
+            });
+        }
+        chatHistory.set(newChatHistory);
+
+        const newChatContext = [];
+        for (const entry of chatContent?.components) {
+            const selectedDevice = devices[entry];
+            newChatContext.push(selectedDevice);
+            chatHistory.update((curr) => [...(curr || []), { type: 'context-update', device: selectedDevice }]);
+        }
+        chatContext.set(newChatContext);
+
+        api.chat.id = chatId;
+    }
+
+    async function switchModel(model) {
+        await api.switchModel(model.value);
+        selectedModel = model.value;
+    }
+
+    async function removeChat(chat) {
+        const contextStatus = await api.removeChat(chat.id);
+
+        if (chat.selected) {
+            const newChatId = get(chatList)[0].id;
+            switchChat(newChatId);
+        }
+
+        chatList.update((curr) => curr.filter((entry) => entry.id != chat.id));
+    }
+
+    function addToChatHistory(text, type) {
+        chatHistory.update((curr) => [
+            ...(curr || []),
+            {
+                type: type,
+                response: text
+            }
+        ]);
+    }
+
+    async function submitPrompt(promptText) {
+        input = '';
+        return api.streamedResponse(promptText);
+    }
+
+    async function submitCommand(promptText) {
+        input = '';
+        return api.immediateResponse(promptText);
+    }
+
+    async function removeDevice(selectedDevice) {
+        const contextStatus = await api.removeDeviceFromContext(selectedDevice.id);
+
+        if (contextStatus.type == 'error') {
+            alert(contextStatus.message);
+            console.log('[llm] removing device failed', contextStatus);
+            return;
+        }
+
+        chatContext.update((curr) => curr.filter((entry) => entry.id != selectedDevice.id));
+    }
+
+    const formatSources = (sources, context) => {
+        if (!sources) {
+            return '';
+        }
+        let sourcesString = ' ---\n\n ### Sources:';
+        for (const document of Object.values(sources)) {
+            const referencedDevice = document['components'].filter((item) => availableDevices.includes(item))[0];
+            for (const paragraph of document['references']) {
+                sourcesString += reference(referencedDevice, paragraph);
+            }
+        }
+        return sourcesString;
+    };
+
+    const reference = (referencedDevice, paragraph) => {
+        const hyperlink = `[page ${paragraph.page}](${datasheetPageUrl(urls.get(referencedDevice), paragraph.page, paragraph.bbox)})`;
+        return ` \n * **${devices[referencedDevice].name}** > ${hyperlink}`;
+    };
+
+    const sendMessage = async () => {
+        try {
+            phase = 'thinking';
+            addToChatHistory(input, 'user');
+
+            if (input[0] === '!') {
+                const res = await submitCommand(`${input}`);
+                if (res.status != 200) {
+                    addToChatHistory('An error occurred while generating the response', 'agent');
+                } else {
+                    const content = await res.json();
+                    addToChatHistory(content.response, 'agent');
+                }
+            } else {
+                console.log('[llm] Submitting prompt', input);
+                const res = await submitPrompt(`${input}`);
+                if (res.status != 200) {
+                    addToChatHistory('An error occurred while generating the response', 'agent');
+                } else {
+                    phase = 'answering';
+
+                    const reader = res.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = '';
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+
+                        buffer += decoder.decode(value, { stream: !done });
+
+                        const lines = buffer.split('\n');
+                        buffer = lines.pop();
+                        let chunk = {};
+
+                        for (const line of lines) {
+                            if (!line.trim()) continue;
+                            chunk = JSON.parse(line);
+                        }
+
+                        if (currentMessage == '') {
+                            addToChatHistory('', 'agent');
+                        }
+                        if (chunk.type === 'text') {
+                            currentMessage += chunk.data;
+                        } else {
+                            currentMessage += formatSources(chunk.data);
+                        }
+                        chatHistory.update((curr) => {
+                            const updated = [...curr];
+                            updated[updated.length - 1].response = currentMessage;
+                            return updated;
+                        });
+                    }
+                }
+            }
+        } finally {
+            phase = 'complete';
+            currentMessage = '';
+        }
+    };
+
+    const copyMessage = async (message) => {
+        try {
+            await navigator.clipboard.writeText(message);
+            copiedMessage = true;
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(() => (copiedMessage = false), 1600);
+        } catch {
+            copiedMessage = false;
+        }
+    };
+
+    async function submitFeedback(feedbackBoolean) {
+        api.feedback(feedbackBoolean);
+        feedback = feedbackBoolean ? 'positive' : 'negative';
+    }
+
+    async function onSelection(selectedDevice) {
+        if ($chatContext.some((c) => c.id == selectedDevice.id)) return;
+
+        const contextStatus = await api.addDeviceToContext(selectedDevice.id);
+
+        if (contextStatus.type == 'error') {
+            alert(contextStatus.message);
+            console.log('[llm] adding device failed', contextStatus);
+            return;
+        }
+
+        chatContext.update((curr) => [...(curr || []), { ...selectedDevice, ...contextStatus }]);
+        chatHistory.update((curr) => [...(curr || []), { type: 'context-update', device: selectedDevice }]);
+
+        console.log('[llm] ... device added to context successfully');
+    }
+
+    const escapeHtml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const datasheetPageUrl = (url, page, bbox) => {
+        try {
+            const parsed = new URL(url);
+            if (!parsed.pathname.toLowerCase().endsWith('.pdf')) return parsed.toString();
+
+            let hash = `page=${page}`;
+            if (bbox) {
+                const width = bbox.right - bbox.left;
+                if (width > 0) {
+                    const scale = Math.round(Math.min(400, Math.max(100, (420 / width) * 100)));
+                    const x = Math.round(Math.min(bbox.left, bbox.right) * 100) / 100;
+                    const y = Math.round(Math.max(bbox.top, bbox.bottom) * 100) / 100;
+                    hash += `&zoom=${scale},${x},${y}`;
+                }
+            }
+            parsed.hash = hash;
+            return parsed.toString();
+        } catch {
+            return url;
+        }
+    };
+
+    marked.use({
+        breaks: true,
+        mangle: false,
+        headerIds: false,
+        renderer: {
+            link: (href, title, text) =>
+                `<a class="inline item-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`
+        }
+    });
+
+    onDestroy(() => {
+        clearTimeout(copyTimer);
+    });
+
+    $effect(() => {
+        phase;
+        if (!currentMessage) return;
+        queueMicrotask(() => {
+            if (conversationViewport) conversationViewport.scrollTop = conversationViewport.scrollHeight;
+        });
+    });
+</script>
+
+<div class="llm-workspace">
+    <AesirSidebar
+        class="llm-sidebar"
+        title="Chats"
+        label="AI workspace navigation"
+        variant="app"
+        mode="responsive"
+        mobileTrigger="header"
+        width={264}
+        minWidth={224}
+        maxWidth={400}
+        resizable
+        collapsible
+        collapseTrigger="external"
+        {sections}
+        bind:value={selectedChat}
+        bind:expanded
+        bind:collapsed
+        onselect={(item) => switchChat(item.id)}
+        sticky={false}
+    >
+        {#snippet header()}
+            <div class="new-chat-action">
+                <AesirButton variant="outline" width="full" onclick={() => createNewChat(undefined)}
+                    ><AesirIcon name="plus" size={16} />New chat</AesirButton
+                >
+            </div>
+        {/snippet}
+        {#snippet headerActions()}
+            <AesirButton
+                variant={filesOpen ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                aria-label={filesOpen ? 'Close files' : 'Open files'}
+                aria-expanded={filesOpen}
+                onclick={() => (filesOpen = !filesOpen)}
+            >
+                <AesirIcon name="folder" size={16} />
+            </AesirButton>
+        {/snippet}
+        {#snippet itemActions(item)}
+            {#if item.items}
+                <AesirButton variant="ghost" size="icon-sm" aria-label={`New chat in ${item.label}`} onclick={() => newChat(item)}
+                    ><AesirIcon name="plus" size={14} /></AesirButton
+                >
+            {:else}
+                <AesirDropdown
+                    label="Chat actions"
+                    items={[
+                        { value: 'rename', label: 'Rename' },
+                        { value: 'remove', label: 'Remove', variant: 'destructive' }
+                    ]}
+                    onselect={(action) => {
+                        if (action.value === 'remove') removeChat(item);
+                        else {
+                            renameTarget = item;
+                            renameValue = item.label;
+                            renameOpen = true;
+                        }
+                    }}
+                >
+                    {#snippet trigger(props)}<AesirButton {...props} variant="ghost" size="icon-sm" aria-label={`Actions for ${item.label}`}
+                            ><AesirIcon icon={Ellipsis} size={14} /></AesirButton
+                        >{/snippet}
+                </AesirDropdown>
+            {/if}
+        {/snippet}
+    </AesirSidebar>
+
+    <section class="conversation" aria-labelledby="conversation-title">
+        <header class="conversation__header">
+            <div class="conversation__title">
+                <AesirButton
+                    class="desktop-sidebar-toggle"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+                    aria-expanded={!collapsed}
+                    onclick={() => (collapsed = !collapsed)}
+                >
+                    <AesirIcon name={collapsed ? 'panel-left-open' : 'panel-left-close'} size={16} />
+                </AesirButton>
+                <span id="conversation-title">{currentTitle}</span>
+            </div>
+            <AesirButton
+                variant={filesOpen ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                aria-label={filesOpen ? 'Close files' : 'Open files'}
+                aria-expanded={filesOpen}
+                onclick={() => (filesOpen = !filesOpen)}
+            >
+                <AesirIcon name="folder" size={16} />
+            </AesirButton>
+        </header>
+
+        <div class="conversation__main" class:conversation__main--new={!$chatHistory || !$chatHistory.length}>
+            {#if $chatHistory?.length}
+                <AesirScrollArea class="conversation-scroll" bind:viewportRef={conversationViewport}>
+                    <div class="conversation__thread">
+                        {#each $chatHistory as msg}
+                            {#if msg.type == 'context-update'}
+                                <div class="user-message-row">
+                                    <button onclick={() => gotoDevice(msg.device)} class="btn-gray context-block">
+                                        <img alt="Device" src={msg.device.image} />
+                                        <span>{msg.device.name}</span>
+                                    </button>
+                                </div>
+                            {:else if msg.type == 'user'}
+                                <div class="user-message-row">
+                                    <div class:user-message--generated={msg.response} class="user-message">{msg.response}</div>
+                                </div>
+                            {:else}
+                                <article class="assistant-message" aria-live="polite">
+                                    <div>{@html marked(msg.response ?? '')}</div>
+                                </article>
+                            {/if}
+                        {/each}
+                        {#if phase === 'thinking' || (phase === 'answering' && currentMessage === '')}
+                            <div class="thinking">
+                                <span class="thinking__dot"></span>
+                                <span>Thinking…</span>
+                            </div>
+                        {:else if phase === 'complete'}
+                            <footer class="response-actions" aria-label="Response actions">
+                                <span>Was this response helpful?</span>
+                                <AesirButton
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Helpful"
+                                    aria-pressed={feedback === 'positive'}
+                                    onclick={() => submitFeedback(true)}
+                                >
+                                    <AesirIcon icon={ThumbsUp} size={15} />
+                                </AesirButton>
+                                <AesirButton
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Not helpful"
+                                    aria-pressed={feedback === 'negative'}
+                                    onclick={() => submitFeedback(false)}
+                                >
+                                    <AesirIcon icon={ThumbsDown} size={15} />
+                                </AesirButton>
+                            </footer>
+                        {/if}
+                    </div>
+                </AesirScrollArea>
+            {/if}
+            <div class="conversation__composer">
+                {#if !$chatHistory?.length}
+                    <div class="welcome-title">
+                        <h1>What would you like to explore?</h1>
+                    </div>
+                {/if}
+                <Composer
+                    bind:value={input}
+                    onsubmit={sendMessage}
+                    onselect={switchModel}
+                    openContext={onContextAdd}
+                    {models}
+                    model={selectedModel}
+                    {autofocus}
+                    typeToFocus={typeToFocus && !renameOpen}
+                />
+            </div>
+        </div>
+    </section>
+    <aside
+        class="files-drawer"
+        data-open={filesOpen || undefined}
+        aria-label="Conversation files and context"
+        aria-hidden={!filesOpen}
+        inert={!filesOpen}
+    >
+        <header>
+            <strong>Conversation resources</strong>
+        </header>
+        <section class="files-section" aria-labelledby="conversation-context-title">
+            <h3 id="conversation-context-title">Context</h3>
+            {#if $chatContext?.length}
+                <ul>
+                    {#each $chatContext as device (device.id)}
+                        <li class="context-resource" onclick={() => gotoDevice(device)}>
+                            <span>
+                                {#if device.image}<img src={device.image} alt="" />{:else}<AesirIcon name="file" size={14} />{/if}
+                                {device.name}
+                            </span>
+                            <AesirButton
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Remove device"
+                                onclick={(e) => {
+                                    e.stopPropagation();
+                                    removeDevice(device);
+                                }}><AesirIcon name="x" size={14} /></AesirButton
+                            >
+                        </li>
+                    {/each}
+                </ul>
+            {:else}<p class="files-empty">No context attached to this conversation.</p>{/if}
+        </section>
+    </aside>
+</div>
+
+<AesirDialog bind:open={renameOpen} title="Rename chat">
+    <form
+        onsubmit={(event) => {
+            event.preventDefault();
+            if (renameTarget && renameValue.trim()) {
+                renameTarget.label = renameValue.trim();
+                renameOpen = false;
+            }
+        }}
+    >
+        <AesirInput aria-label="Chat name" bind:value={renameValue} />
+        <div class="rename-actions">
+            <AesirButton type="button" variant="outline" onclick={() => (renameOpen = false)}>Cancel</AesirButton>
+            <AesirButton
+                type="submit"
+                disabled={!renameValue.trim()}
+                onclick={() => (chats.find((c) => c.id === renameTarget.id).name = renameValue.trim())}
+            >
+                Save
+            </AesirButton>
+        </div>
+    </form>
+</AesirDialog>
+
+<style lang="scss">
+    $desktop-input-height: 154px;
+    $mobile-input-height: 124px;
+    $spacing-height: 92px;
+    $topbar-height: 53px;
+    $vh-calc-base: calc(100dvh - $topbar-height - $spacing-height);
+
+    :global(llm-interface) {
+        display: block;
+        width: 100%;
+        height: $vh-calc-base;
+    }
+
+    .project-picker-label {
+        display: block;
+        max-width: min(28vw, var(--ds-spacing-40));
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .message-context {
+        display: flex;
+        gap: var(--ds-spacing-2);
+        max-width: 100%;
+        overflow-x: auto;
+        padding-block: var(--ds-spacing-2);
+    }
+    .message-context :global(.aesir-badge) {
+        flex-shrink: 0;
+    }
+    .message-context img {
+        width: var(--ds-spacing-5);
+        height: var(--ds-spacing-5);
+        object-fit: contain;
+    }
+    .welcome-title {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--ds-spacing-1);
+        flex-wrap: wrap;
+        min-height: var(--ds-spacing-9);
+    }
+    .welcome-title h1 {
+        margin: 0;
+        font-size: inherit;
+        font-weight: inherit;
+    }
+    .rename-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--ds-spacing-2);
+        margin-top: var(--ds-spacing-4);
+    }
+    .conversation__main--new {
+        justify-content: center;
+        overflow-y: auto;
+    }
+    .welcome-title {
+        margin: 0 0 var(--ds-spacing-6);
+        text-align: center;
+        font-size: var(--ds-font-size-xl);
+        font-weight: 400;
+        line-height: 1.2;
+    }
+    .llm-workspace {
+        position: relative;
+        display: flex;
+        width: 100%;
+        min-width: 0;
+        height: $vh-calc-base;
+        overflow: hidden;
+        background: var(--ds-background);
+        --aesir-sidebar-height: 100%;
+    }
+
+    :global(.llm-sidebar) {
+        height: 100%;
+    }
+
+    .conversation {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        flex-direction: column;
+        container-type: inline-size;
+    }
+
+    .conversation__header {
+        display: flex;
+        min-height: var(--ds-spacing-12);
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--ds-spacing-3);
+        padding-inline: var(--ds-spacing-3);
+        border-bottom: var(--ds-spacing-px) solid var(--ds-border);
+        font-size: var(--ds-font-size-sm);
+    }
+
+    .files-drawer {
+        position: absolute;
+        inset: var(--ds-spacing-12) 0 0 auto;
+        z-index: 3;
+        width: min(20rem, 85%);
+        min-width: 13rem;
+        border-left: var(--ds-spacing-px) solid var(--ds-border);
+        background: var(--ds-background);
+        box-shadow: var(--ds-shadow-lg);
+        visibility: hidden;
+        transform: translateX(100%);
+        transition:
+            transform var(--ds-motion-duration-slow) var(--ds-motion-easing-out),
+            visibility 0s linear var(--ds-motion-duration-slow);
+    }
+    .files-drawer[data-open] {
+        visibility: visible;
+        transform: translateX(0);
+        transition-delay: 0s;
+    }
+    .files-drawer header,
+    .files-drawer li,
+    .files-drawer li span {
+        display: flex;
+        align-items: center;
+        gap: var(--ds-spacing-2);
+    }
+    .files-drawer header {
+        min-height: var(--ds-spacing-12);
+        justify-content: space-between;
+        padding-inline: var(--ds-spacing-3);
+        border-bottom: var(--ds-spacing-px) solid var(--ds-border);
+        font-size: var(--ds-font-size-sm);
+    }
+    .files-section {
+        padding-block: var(--ds-spacing-3);
+    }
+    .files-section + .files-section {
+        border-top: var(--ds-spacing-px) solid var(--ds-border);
+    }
+    .files-section h3 {
+        margin: 0;
+        padding: 0 var(--ds-spacing-4) var(--ds-spacing-2);
+        color: var(--ds-foreground-muted);
+        font-size: var(--ds-font-size-xs);
+        font-weight: 500;
+    }
+    .files-drawer ul {
+        display: grid;
+        gap: var(--ds-spacing-1);
+        margin: 0;
+        padding: 0 var(--ds-spacing-2);
+        list-style: none;
+    }
+    .files-drawer li {
+        justify-content: space-between;
+        min-width: 0;
+        padding: var(--ds-spacing-2);
+        border-radius: var(--ds-radius-md);
+        font-size: var(--ds-font-size-xs);
+    }
+    .files-drawer li:hover {
+        background: var(--ds-surface);
+    }
+    .files-drawer li span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .context-resource {
+        cursor: pointer;
+    }
+    .context-resource img {
+        width: var(--ds-spacing-6);
+        height: var(--ds-spacing-6);
+        flex: none;
+        object-fit: contain;
+    }
+    .files-drawer small,
+    .files-empty {
+        color: var(--ds-foreground-muted);
+        font-size: var(--ds-font-size-xxs);
+    }
+    .files-empty {
+        padding: var(--ds-spacing-4);
+    }
+
+    .conversation__title {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        align-items: center;
+        gap: var(--ds-spacing-2);
+    }
+    .conversation__title > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .conversation__header > :global(button) {
+        flex: none;
+    }
+
+    .conversation__main {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+        flex-direction: column;
+    }
+
+    :global(.conversation-scroll) {
+        flex: 1;
+    }
+
+    .conversation__thread {
+        display: grid;
+        width: min(85%, 58rem);
+        min-width: 0;
+        gap: var(--ds-spacing-6);
+        margin-inline: auto;
+        padding: var(--ds-spacing-8) var(--ds-spacing-6) var(--ds-spacing-12);
+    }
+
+    .conversation__thread > * {
+        min-width: 0;
+        overflow-wrap: break-word;
+    }
+
+    .assistant-message :global(pre),
+    .assistant-message :global(code) {
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .user-message,
+    .assistant-message p {
+        margin: 0;
+    }
+
+    .user-message-row {
+        display: grid;
+        justify-items: end;
+        gap: var(--ds-spacing-1);
+    }
+
+    .user-message {
+        max-width: 85%;
+        justify-self: end;
+        padding: var(--ds-spacing-3) var(--ds-spacing-4);
+        border-radius: var(--ds-radius-lg);
+        background: var(--ds-surface);
+        font-size: var(--ds-font-size-sm);
+        line-height: var(--ds-font-line-height-base);
+    }
+
+    .user-message--generated {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        transform-origin: bottom right;
+        transition:
+            opacity var(--ds-motion-duration-slow) var(--ds-motion-easing-out),
+            transform var(--ds-motion-duration-slow) var(--ds-motion-easing-out);
+    }
+
+    .message-toolbar {
+        display: flex;
+        min-height: var(--ds-spacing-8);
+        align-items: center;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(calc(var(--ds-spacing-1) * -1));
+        transition:
+            opacity var(--ds-motion-duration-fast) var(--ds-motion-easing-out),
+            transform var(--ds-motion-duration-fast) var(--ds-motion-easing-out);
+    }
+
+    .user-message-row:focus-within .message-toolbar {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .user-message-row:hover .message-toolbar {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+        .message-toolbar {
+            opacity: 1;
+            pointer-events: auto;
+            transform: none;
+        }
+    }
+
+    .assistant-message {
+        display: grid;
+        gap: var(--ds-spacing-4);
+        min-width: 0;
+        font-size: var(--ds-font-size-sm);
+        line-height: var(--ds-font-line-height-base);
+        overflow-wrap: break-word;
+    }
+
+    .streamed-response {
+        white-space: pre-line;
+    }
+
+    .response-actions,
+    .activity div {
+        display: flex;
+        align-items: center;
+        gap: var(--ds-spacing-2);
+    }
+
+    .activity-item--generated {
+        opacity: 1;
+        transform: translateY(0);
+        transition:
+            opacity var(--ds-motion-duration-moderate) var(--ds-motion-easing-out),
+            transform var(--ds-motion-duration-moderate) var(--ds-motion-easing-out);
+    }
+
+    .activity {
+        display: grid;
+        gap: var(--ds-spacing-2);
+        color: var(--ds-foreground-muted);
+        font-size: var(--ds-font-size-xs);
+    }
+
+    .thinking {
+        display: flex;
+        align-items: center;
+        gap: var(--ds-spacing-2);
+        color: var(--ds-foreground-muted);
+        font-size: var(--ds-font-size-xs);
+    }
+
+    .thinking__dot {
+        width: var(--ds-spacing-2);
+        height: var(--ds-spacing-2);
+        border-radius: var(--ds-radius-full);
+        background: var(--ds-accent);
+        animation: thinking-pulse calc(var(--ds-motion-duration-slow) * 4) var(--ds-motion-easing-in-out) infinite;
+    }
+
+    .response-actions {
+        flex-wrap: wrap;
+        min-height: var(--ds-spacing-8);
+        color: var(--ds-foreground-muted);
+        font-size: var(--ds-font-size-xs);
+    }
+
+    .response-actions :global([aria-pressed='true']) {
+        background: var(--ds-accent-surface);
+        color: var(--ds-accent-text-muted);
+    }
+
+    .response-actions :global([aria-pressed='true'] svg) {
+        transform: scale(1.1);
+    }
+
+    .response-actions :global(svg) {
+        transform: scale(1);
+        transition: transform var(--ds-motion-duration-fast) var(--ds-motion-easing-out);
+    }
+
+    .feedback-confirmation {
+        margin-left: var(--ds-spacing-1);
+        opacity: 1;
+        transform: translateX(0);
+        transition:
+            opacity var(--ds-motion-duration-moderate) var(--ds-motion-easing-out),
+            transform var(--ds-motion-duration-moderate) var(--ds-motion-easing-out);
+    }
+
+    .conversation__composer {
+        width: min(85%, 58rem);
+        margin: 0 auto;
+        padding: 0 var(--ds-spacing-6) var(--ds-spacing-5);
+    }
+
+    .btn-gray {
+        border: 1px solid var(--color-gray-400);
+        width: 100%;
+        background-color: var(--color-gray-50);
+        border-radius: 0.5rem;
+        cursor: pointer;
+        padding: 0.5rem;
+        font-size: 0.875rem;
+
+        &:hover {
+            background-color: var(--color-gray-100);
+            border-color: var(--color-gray-500);
+        }
+    }
+
+    .context-block {
+        display: inline-flex;
+        background-color: #111112;
+        border-radius: 5px;
+        border: 1px solid #252527;
+        padding: 5px;
+        width: max-content;
+        margin-top: 0.5rem;
+        align-items: center;
+        flex-wrap: wrap;
+
+        img {
+            width: 40px;
+        }
+        span {
+            padding: 10px;
+        }
+    }
+
+    @media (max-width: 63.9375rem) {
+        .conversation__thread,
+        .conversation__composer {
+            padding-inline: var(--ds-spacing-4);
+            width: 85%;
+        }
+
+        .user-message {
+            max-width: 100%;
+        }
+        .files-drawer {
+            min-width: 0;
+        }
+        .llm-workspace {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+        :global(.llm-sidebar) {
+            min-height: 0;
+            flex-basis: auto;
+        }
+        .conversation {
+            min-height: 0;
+            overflow: hidden;
+        }
+        .conversation__header {
+            display: none;
+        }
+        .files-drawer {
+            inset-block-start: var(--ds-spacing-14);
+        }
+        :global(.desktop-sidebar-toggle) {
+            display: none;
+        }
+    }
+
+    @container (max-width: 32rem) {
+        .feedback-confirmation {
+            flex-basis: 100%;
+            margin-left: 0;
+        }
+    }
+
+    @starting-style {
+        .user-message--generated {
+            opacity: 0;
+            transform: translateY(var(--ds-spacing-2)) scale(0.98);
+        }
+
+        .activity-item--generated {
+            opacity: 0;
+            transform: translateY(var(--ds-spacing-2));
+        }
+
+        .feedback-confirmation {
+            opacity: 0;
+            transform: translateX(calc(var(--ds-spacing-1) * -1));
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .user-message--generated,
+        .activity-item--generated,
+        .feedback-confirmation {
+            transform: none;
+            transition-duration: var(--ds-motion-duration-instant);
+            transition-delay: 0ms;
+        }
+
+        .response-actions :global(svg),
+        .response-actions :global([aria-pressed='true'] svg) {
+            transform: none;
+            transition-duration: var(--ds-motion-duration-instant);
+        }
+
+        .thinking__dot {
+            animation: none;
+        }
+
+        .message-toolbar,
+        .user-message-row:hover .message-toolbar,
+        .user-message-row:focus-within .message-toolbar {
+            transform: none;
+            transition-duration: var(--ds-motion-duration-instant);
+        }
+
+        .files-drawer,
+        .files-drawer[data-open] {
+            transition-duration: var(--ds-motion-duration-instant);
+        }
+    }
+
+    @keyframes thinking-pulse {
+        0%,
+        100% {
+            opacity: var(--ds-opacity-50);
+            transform: scale(0.8);
+        }
+        50% {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+</style>
