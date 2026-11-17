@@ -12,7 +12,9 @@ import json
 import logging
 import os
 import queue
+import shutil
 import signal
+import subprocess
 import traceback
 import urllib
 import urllib.parse
@@ -96,6 +98,7 @@ from llm_document_analysis.website.worker import (
 )
 
 DIST_PATH = Path(__file__).parent.resolve() / "frontend"
+LLM_INTERFACE_PATH = Path(__file__).resolve().parents[2] / "llm-interface"
 ACCESS_TOKEN_EXPIRE_MINUTES = 10
 SESSION_EXPIRE_MINUTES = 180
 BACKGROUND_TASKS_CLEANUP_MINUTES = 2
@@ -134,6 +137,72 @@ RedirectWrapperFunc = Callable[
     ["ServerWithWorker", Request, T], Coroutine[Any, Any, T_r]
 ]
 RedirectFunc = Callable[[RedirectedFunc], RedirectWrapperFunc[T, T_r]]
+
+
+def ensure_frontend_built() -> bool:
+    """
+    Make sure the Web UI bundle is available, building it when missing.
+
+    The ``llm-interface`` bundle is a build artifact that is not tracked in
+    version control. Before the backend serves it, check for the built
+    bundle and build it through the ``llm-interface`` npm project when it is
+    absent. The build is skipped entirely when the bundle is already present.
+
+    Returns
+    -------
+    bool
+        True when the bundle is available to serve, False otherwise.
+    """
+    bundle = DIST_PATH / "llm.iife.js"
+    if bundle.is_file():
+        return True
+
+    if not (LLM_INTERFACE_PATH / "package.json").is_file():
+        LOGGER.warning(
+            "Web UI bundle '%s' is missing and the 'llm-interface' project "
+            "was not found at '%s'; the Web UI will not be served.",
+            bundle,
+            LLM_INTERFACE_PATH,
+        )
+        return False
+
+    npm = shutil.which("npm")
+    if npm is None:
+        LOGGER.error(
+            "Web UI bundle '%s' is missing but 'npm' was not found on PATH. "
+            "Install Node.js or build the frontend manually with "
+            "'npm --prefix '%s' run deploy'.",
+            bundle,
+            LLM_INTERFACE_PATH,
+        )
+        return False
+
+    LOGGER.info("Web UI bundle missing - building 'llm-interface' ...")
+    vite_installed = (
+        LLM_INTERFACE_PATH / "node_modules" / "vite" / "package.json"
+    ).is_file()
+    try:
+        if not vite_installed:
+            LOGGER.info("Installing frontend dependencies ...")
+            subprocess.run([npm, "ci"], cwd=LLM_INTERFACE_PATH, check=True)
+        subprocess.run(
+            [npm, "run", "deploy"], cwd=LLM_INTERFACE_PATH, check=True
+        )
+    except subprocess.CalledProcessError as exc:
+        LOGGER.error(
+            "Failed to build the Web UI (exit code %s). Build it manually "
+            "with 'npm --prefix '%s' run deploy'.",
+            exc.returncode,
+            LLM_INTERFACE_PATH,
+        )
+        return False
+
+    if bundle.is_file():
+        LOGGER.info("Web UI bundle built at '%s'.", bundle)
+        return True
+
+    LOGGER.error("Frontend build finished but '%s' is still missing.", bundle)
+    return False
 
 
 class SharedTagNotFound(Exception):

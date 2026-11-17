@@ -480,6 +480,7 @@ def _run_server(llm_model_name, config):
     """
     from llm_document_analysis.website.backend import (
         ServerWithWorker,
+        ensure_frontend_built,
         server_endpoints,
     )
     from llm_document_analysis.website.events import sio
@@ -500,6 +501,8 @@ def _run_server(llm_model_name, config):
         ServerEndpointFilter(endpoint="/system_state")
     )
     Logger.info("Starting server...")
+
+    ensure_frontend_built()
 
     config = Website.attach_web_config(config=config)
     web_app = ServerWithWorker(
