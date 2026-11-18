@@ -116,7 +116,7 @@ class ChatModel(config.Configurable, ABC):
             self.long_prompt_handler = self.long_prompt_handler_type(self)
 
     @abstractmethod
-    def _generate(
+    async def _generate(
         self,
         prompt: str,
         stream: bool = False,
@@ -221,7 +221,7 @@ class ChatModel(config.Configurable, ABC):
             prompt, history, historical_context, context, instructions
         )
 
-    def generate(
+    async def generate(
         self,
         prompt: str,
         instructions: Optional[str] = None,
@@ -268,7 +268,7 @@ class ChatModel(config.Configurable, ABC):
         }
 
         if raw:
-            return self._generate(
+            return await self._generate(
                 prompt,
                 stream=stream,
                 **kwargs,
@@ -283,14 +283,14 @@ class ChatModel(config.Configurable, ABC):
                 else [],
                 ensure_max_length=ensure_max_length,
             )
-            response = self._generate(
+            response = await self._generate(
                 request,
                 stream=stream,
                 **kwargs,
             )
             return response, summary, request
 
-    def extract_keywords(self, prompt: str) -> dict[str, list[str]]:
+    async def extract_keywords(self, prompt: str) -> dict[str, list[str]]:
         """
         Extracts keywords from the given prompt based on the schema.
 
@@ -309,7 +309,7 @@ class ChatModel(config.Configurable, ABC):
             query=prompt,
             examples=examples,
         )
-        return json_repair.loads(self._generate(complete_prompt))
+        return json_repair.loads(await self._generate(complete_prompt))
 
     def get_template(self) -> str:
         """
