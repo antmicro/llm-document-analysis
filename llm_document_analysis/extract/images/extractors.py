@@ -7,14 +7,15 @@
 Module containing image extractors.
 """
 
-import base64
 from abc import ABC, abstractmethod
 from typing import Optional
 
 from openai import OpenAI
 
 from llm_document_analysis.extract.images.base import ImagePipelineStage
+from llm_document_analysis.extract.images.categories import CATEGORIES
 from llm_document_analysis.extract.images.types import Extraction, ImageInput
+from llm_document_analysis.extract.images.vlm import ask_vlm
 
 
 class ImageExtractor(ImagePipelineStage, ABC):
@@ -32,7 +33,9 @@ class ImageExtractor(ImagePipelineStage, ABC):
 
 
 class PromptExtractor(ImageExtractor):
-    """Describes the image with prompt to a VLM."""
+    """
+    Describes the image with prompt to a VLM.
+    """
 
     def __init__(
         self,
@@ -70,28 +73,15 @@ class PromptExtractor(ImageExtractor):
         self.max_tokens = max_tokens
 
     def extract(self, image: ImageInput, label: str) -> Extraction:
-        mime = "jpeg" if image.format == "jpg" else image.format
-        encoded = base64.b64encode(image.data).decode("utf-8")
-        response = self.client.chat.completions.create(
-            model=self.model_name,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": self.prompt},
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:image/{mime};base64,{encoded}"
-                            },
-                        },
-                    ],
-                },
-            ],
-            temperature=self.temperature,
-            max_tokens=self.max_tokens,
-        )
-        text = " ".join(
-            choice.message.content or "" for choice in response.choices
+        prompt = self.prompt
+        if label in CATEGORIES:
+            prompt += "\n\n" + CATEGORIES[label].prompt
+        text = ask_vlm(
+            self.client,
+            self.model_name,
+            prompt,
+            image,
+            self.temperature,
+            self.max_tokens,
         )
         return Extraction(label=label, text=text)
