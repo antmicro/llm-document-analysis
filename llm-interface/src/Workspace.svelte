@@ -200,6 +200,7 @@
     }
 
     async function addFiles(files) {
+        phase = 'uploading';
         const newFiles = Array.from(files);
         const contextStatus = await api.uploadFiles(newFiles);
 
@@ -216,6 +217,7 @@
         }
 
         console.log('[llm] ... files uploaded successfully');
+        phase = 'complete';
     }
 
     async function removeFile(selectedFile) {
@@ -550,7 +552,12 @@
                                 <span class="thinking__dot"></span>
                                 <span>Thinking…</span>
                             </div>
-                        {:else if phase === 'complete'}
+                        {:else if phase === 'uploading'}
+                            <div class="thinking">
+                                <span class="thinking__dot"></span>
+                                <span>Uploading file…</span>
+                            </div>
+                        {:else if phase === 'complete' && $chatHistory.at(-1).type == 'assistant-message'}
                             <footer class="response-actions" aria-label="Response actions">
                                 <span>Was this response helpful?</span>
                                 <AesirButton
