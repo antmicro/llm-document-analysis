@@ -218,6 +218,18 @@
         console.log('[llm] ... files uploaded successfully');
     }
 
+    async function removeFile(selectedFile) {
+        const contextStatus = await api.removeFile(selectedFile.doc_id);
+
+        if (contextStatus.type == 'error') {
+            alert(contextStatus.message);
+            console.log('[llm] removing file failed', contextStatus);
+            return;
+        }
+
+        chatFiles.update((curr) => curr.filter((entry) => entry.id != selectedFile.id));
+    }
+
     async function submitPrompt(promptText) {
         input = '';
         return api.streamedResponse(promptText);
@@ -598,9 +610,18 @@
             <h3 id="conversation-files-title">Files</h3>
             {#if $chatFiles?.length}
                 <ul>
-                    {#each $chatFiles as file (file.name)}
+                    {#each $chatFiles as file (file.id)}
                         <li class="context-resource">
                             <span><AesirIcon name="file" size={14} />{file.name}</span>
+                            <AesirButton
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Remove file"
+                                onclick={(e) => {
+                                    e.stopPropagation();
+                                    removeFile(file);
+                                }}><AesirIcon name="x" size={14} /></AesirButton
+                            >
                         </li>
                     {/each}
                 </ul>

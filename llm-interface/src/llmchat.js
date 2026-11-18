@@ -162,6 +162,14 @@ export class LLMApi {
         }).then((r) => r.json());
     }
 
+    async removeFile(fileId) {
+        return fetch(this.apiRootUrl + '/session/remove_chat_docs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: this.chat.id, document_ids: [fileId] })
+        }).then((r) => r.json());
+    }
+
     async getSupportedFileTypes() {
         this.filetypes = await fetch(this.apiRootUrl + '/type_options').then((r) => r.json());
     }
