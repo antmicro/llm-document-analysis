@@ -10,6 +10,7 @@ Module containing the image-to-text pipeline.
 from llm_document_analysis.extract.images.base import ImagePipelineStage
 from llm_document_analysis.extract.images.classifiers import (
     ImageClassifier,
+    PromptClassifier,
     StaticClassifier,
 )
 from llm_document_analysis.extract.images.extractors import (
@@ -43,6 +44,7 @@ __all__ = [
     "ImageRouter",
     "PassthroughRouter",
     "PlainFormatter",
+    "PromptClassifier",
     "PromptExtractor",
     "StaticClassifier",
 ]
