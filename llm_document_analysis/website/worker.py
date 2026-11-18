@@ -6,6 +6,8 @@
 """
 Module with worker process and mechanisms for server-worker communication.
 """
+import asyncio
+import inspect
 import json
 import logging
 import pickle
@@ -1662,6 +1664,99 @@ def clear_queue(ex: Exception) -> None:
         )
 
 
+async def _get_task(
+    tasks_queue: Queue, poll_interval: float
+) -> Optional[dict]:
+    """
+    Waits for a task from the multiprocessing queue.
+
+    The blocking get runs in a separate thread, so it doesn't block
+    the event loop.
+
+    Parameters
+    ----------
+    tasks_queue : Queue
+        Multiprocessing queue with incoming tasks
+    poll_interval : float
+        Maximum time in seconds to wait for a task in a single get call
+        before checking the queue again
+
+    Returns
+    -------
+    Optional[dict]
+        Task to be handled, or None if the queue is closed or broken
+    """
+    while True:
+        try:
+            return await asyncio.to_thread(
+                tasks_queue.get, True, poll_interval
+            )
+        except Empty:
+            continue
+        except (ValueError, OSError, EOFError):
+            # Queue broken
+            return None
+
+
+async def _handle_task(
+    results_queue: Queue,
+    task: dict,
+    semaphore: asyncio.BoundedSemaphore,
+    logger: logging.Logger,
+) -> None:
+    """
+    Executes a single task and puts its result into the results queue.
+
+    The handler is selected based on the task type. Coroutine handlers
+    are awaited, regular functions are called directly. Exceptions raised
+    by the handler are sent back as the result instead of being propagated.
+
+    Parameters
+    ----------
+    results_queue : Queue
+        Multiprocessing queue for task results
+    task : dict
+        Task with its ID, session ID, type and content
+    semaphore : asyncio.BoundedSemaphore
+        Semaphore limiting the number of concurrently processed tasks,
+        released when the task is finished
+    logger : logging.Logger
+        Object creating logs
+    """
+    try:
+        logger.debug("Input %s", task)
+
+        SHARED_DICT["current_uuid"] = task["id"]
+        try:
+            handler = MAP_TYPE_FUNCTION[task["type"]]
+            if inspect.iscoroutinefunction(handler):
+                task_result = await handler(
+                    task["session_id"], task["content"], logger
+                )
+            else:
+                task_result = handler(
+                    task["session_id"], task["content"], logger
+                )
+            logger.debug("Results %s", task_result)
+
+            result = {
+                "id": task["id"],
+                "result": task_result,
+                "exception": False,
+            }
+        except Exception as ex:
+            ex = picklable_exception(ex)
+            if exception_handler := ExceptionHandler.dispatch(ex):
+                ex = RecoverableException(ex)
+                exception_handler.worker_handle(ex, logger)
+
+            result = {"id": task["id"], "result": ex, "exception": True}
+
+        results_queue.put(result)
+    finally:
+        semaphore.release()
+
+
 def worker_main(
     input_q: Queue,
     output_q: Queue,
@@ -1688,41 +1783,28 @@ def worker_main(
     global write_conn
     if stream_conn is not None:
         write_conn = stream_conn
-    while True:
-        try:
-            inp = input_q.get(block=True)
-        except Empty:
-            continue
-        except (ValueError, KeyboardInterrupt):
-            break
-        except (EOFError, OSError):
-            break
-        logger.debug(f"Input {inp}")
-        exception = False
-        SHARED_DICT["current_uuid"] = inp["id"]
-        try:
-            result: ResponseItem | None = MAP_TYPE_FUNCTION[inp["type"]](
-                inp["session_id"],
-                inp["content"],
-                logger,
-            )
-            logger.debug(f"Results {result}")
-        except Exception as ex:
-            ex = picklable_exception(ex)
-            if exception_handler := ExceptionHandler.dispatch(ex):
-                ex = RecoverableException(ex)
-                exception_handler.worker_handle(ex, logger)
-            exception = True
-            result = ex
 
-        output_q.put(
-            {
-                "id": inp["id"],
-                "result": result,
-                "exception": exception,
-            },
-            block=True,
-        )
+    max_concurrency = 32
+    poll_interval = 1
+
+    async def loop():
+        semaphore = asyncio.BoundedSemaphore(max_concurrency)
+
+        async with asyncio.TaskGroup() as tg:
+            while True:
+                await semaphore.acquire()
+                try:
+                    task = await _get_task(input_q, poll_interval)
+                except BaseException:
+                    semaphore.release()
+                    raise
+                if task is None:
+                    semaphore.release()
+                    break
+
+                tg.create_task(_handle_task(output_q, task, semaphore, logger))
+
+    asyncio.run(loop())
 
 
 def run_worker(
