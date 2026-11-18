@@ -8,6 +8,7 @@ import { get, writable } from 'svelte/store';
 const CHAT_HIST_CACHE_KEY = 'cache-history';
 const CHAT_CTXT_CACHE_KEY = 'cache-ctxt';
 const CHAT_LIST_CACHE_KEY = 'cache-list';
+const CHAT_FILE_CACHE_KEY = 'cache-files';
 
 export class Session {
     /**
@@ -144,6 +145,32 @@ export class LLMApi {
         }).then((r) => r.json());
     }
 
+    async uploadFiles(newFiles) {
+        console.log(`[LLMApi][uploadFiles] uploading files`);
+
+        const fileData = new FormData();
+        newFiles.forEach((file) => {
+            fileData.append('files', file);
+            fileData.append('tags', '');
+            fileData.append('file_types', this.getFileType(file.name));
+        });
+        fileData.set('chat_id', this.chat.id);
+
+        return fetch(this.apiRootUrl + '/session/add_user_docs', {
+            method: 'POST',
+            body: fileData
+        }).then((r) => r.json());
+    }
+
+    async getSupportedFileTypes() {
+        this.filetypes = await fetch(this.apiRootUrl + '/type_options').then((r) => r.json());
+    }
+
+    getFileType(filename) {
+        const extension = filename.split('.').length > 1 ? filename.split('.').pop() : '';
+        return this.filetypes.file_extension_mapping[extension][0];
+    }
+
     /**
      * @param {boolean} feedback
      */
@@ -179,25 +206,29 @@ const loadChatHistory = () => {
     let cachedChatContext = [];
     let cachedChatHistory = [];
     let cachedChatList = [];
+    let cachedChatFiles = [];
 
     if (typeof window !== 'undefined' && window.localStorage.getItem(CHAT_HIST_CACHE_KEY)) {
         try {
             cachedChatHistory = JSON.parse(window.localStorage.getItem(CHAT_HIST_CACHE_KEY));
             cachedChatContext = JSON.parse(window.localStorage.getItem(CHAT_CTXT_CACHE_KEY));
             cachedChatList = JSON.parse(window.localStorage.getItem(CHAT_LIST_CACHE_KEY));
+            cachedChatFiles = JSON.parse(window.localStorage.getItem(CHAT_FILE_CACHE_KEY));
             console.log('[loadChatHistory] ... loaded', cachedChatContext, cachedChatHistory);
         } catch (e) {
             console.log(e);
         }
     }
 
-    return { cachedChatContext, cachedChatHistory, cachedChatList };
+    return { cachedChatContext, cachedChatHistory, cachedChatList, cachedChatFiles };
 };
 
 export const chatContext = writable(loadChatHistory().cachedChatContext);
 export const chatHistory = writable(loadChatHistory().cachedChatHistory);
 export const chatList = writable(loadChatHistory().cachedChatList);
+export const chatFiles = writable(loadChatHistory().cachedChatFiles);
 
 chatHistory.subscribe(updateLocalStorage);
 chatContext.subscribe(updateLocalStorage);
 chatList.subscribe(updateLocalStorage);
+chatFiles.subscribe(updateLocalStorage);
