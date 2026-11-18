@@ -528,9 +528,7 @@
                                 {#if msg.device}
                                     <div class="user-message-row">
                                         <button onclick={() => gotoDevice?.(msg.device)} class="btn-gray context-block">
-                                            {#if msg.device.image}
-                                                <img alt="Device" src={msg.device.image} />
-                                            {/if}
+                                            <AesirIcon name="layers" size={16} />
                                             <span>{msg.device.name ?? msg.device.id}</span>
                                         </button>
                                     </div>
@@ -538,7 +536,7 @@
                             {:else if msg.type == 'document-upload'}
                                 <div class="user-message-row">
                                     <button class="btn-gray context-block">
-                                        <img alt="Document" src="/icon/documentation.svg" />
+                                        <AesirIcon name="upload" size={16} />
                                         <span>{msg.document}</span>
                                     </button>
                                 </div>
@@ -1101,17 +1099,18 @@
         background-color: #111112;
         border-radius: 5px;
         border: 1px solid #252527;
-        padding: 5px;
+        padding: 14px 15px;
         width: max-content;
         margin-top: 0.5rem;
         align-items: center;
         flex-wrap: wrap;
+        gap: 8px;
 
         img {
             width: 40px;
         }
         span {
-            padding: 10px;
+            padding: 0;
         }
     }
 
