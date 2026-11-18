@@ -10,7 +10,7 @@
     import { get } from 'svelte/store';
     import Composer from './Composer.svelte';
     import SearchWindow from './SearchWindow.svelte';
-    import { chatContext, chatHistory, chatList, Session, LLMApi } from './llmchat';
+    import { chatContext, chatFiles, chatHistory, chatList, Session, LLMApi } from './llmchat';
 
     let {
         UserIcon,
@@ -98,6 +98,8 @@
         availableDevices = components.map((component) => component.name);
         urls = new Map(components.map((component) => [component.name, component.url]));
 
+        await api.getSupportedFileTypes();
+
         const modelNames = await api.getModelList();
         models = modelNames
             .filter((model) => !model.includes('openai'))
@@ -113,6 +115,7 @@
 
     async function createNewChat(session) {
         chatContext.set([]);
+        chatFiles.set([]);
         chatHistory.set([]);
 
         let chat = undefined;
@@ -160,6 +163,13 @@
         }
         chatContext.set(newChatContext);
 
+        const newChatFiles = [];
+        for (const entry of chatContent?.documents) {
+            newChatFiles.push(entry);
+            chatHistory.update((curr) => [...(curr || []), { type: 'document-upload', document: entry.name }]);
+        }
+        chatFiles.set(newChatFiles);
+
         api.chat.id = chatId;
     }
 
@@ -187,6 +197,25 @@
                 response: text
             }
         ]);
+    }
+
+    async function addFiles(files) {
+        const newFiles = Array.from(files);
+        const contextStatus = await api.uploadFiles(newFiles);
+
+        if (contextStatus.type == 'error') {
+            alert(contextStatus.message);
+            console.log('[llm] uploading files failed', contextStatus);
+            return;
+        }
+        const fileData = contextStatus.file_actions.filter((file) => file.code < 2000).map((file) => ({ name: file.name, doc_id: file.doc_id }));
+
+        chatFiles.update((curr) => [...(curr || []), ...fileData]);
+        for (const file of contextStatus.file_actions) {
+            chatHistory.update((curr) => [...(curr || []), { type: 'document-upload', document: file.name }]);
+        }
+
+        console.log('[llm] ... files uploaded successfully');
     }
 
     async function submitPrompt(promptText) {
@@ -487,6 +516,13 @@
                                         </button>
                                     </div>
                                 {/if}
+                            {:else if msg.type == 'document-upload'}
+                                <div class="user-message-row">
+                                    <button class="btn-gray context-block">
+                                        <img alt="Document" src="/icon/documentation.svg" />
+                                        <span>{msg.document}</span>
+                                    </button>
+                                </div>
                             {:else if msg.type == 'user'}
                                 <div class="user-message-row">
                                     <div class:user-message--generated={msg.response} class="user-message">{msg.response}</div>
@@ -539,6 +575,7 @@
                     onsubmit={sendMessage}
                     onselect={switchModel}
                     openContext={handleAddContext}
+                    {addFiles}
                     {models}
                     model={selectedModel}
                     {autofocus}
@@ -557,6 +594,18 @@
         <header>
             <strong>Conversation resources</strong>
         </header>
+        <section class="files-section" aria-labelledby="conversation-files-title">
+            <h3 id="conversation-files-title">Files</h3>
+            {#if $chatFiles?.length}
+                <ul>
+                    {#each $chatFiles as file (file.name)}
+                        <li class="context-resource">
+                            <span><AesirIcon name="file" size={14} />{file.name}</span>
+                        </li>
+                    {/each}
+                </ul>
+            {:else}<p class="files-empty">No files in this conversation yet.</p>{/if}
+        </section>
         <section class="files-section" aria-labelledby="conversation-context-title">
             <h3 id="conversation-context-title">Context</h3>
             {#if contextEntries.length}

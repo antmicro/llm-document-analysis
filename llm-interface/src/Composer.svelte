@@ -1,13 +1,22 @@
 <script>
     import { AesirButton, AesirIcon, AesirDropdown, AesirTextarea } from '$aesir/src';
 
-    let { value = $bindable(''), onsubmit, onselect, openContext, models, model, autofocus = false, typeToFocus = false } = $props();
+    let { value = $bindable(''), onsubmit, onselect, openContext, addFiles, models, model, autofocus = false, typeToFocus = false } = $props();
     let composer;
+    let fileInput;
 
-    const attachmentOptions = [{ value: 'context', label: 'Add context', icon: 'layers' }];
+    const attachmentOptions = [
+        { value: 'context', label: 'Add context', icon: 'layers' },
+        { value: 'upload', label: 'Upload files', icon: 'upload' }
+    ];
 
     const modelItems = $derived(models.map((item) => ({ ...item, role: 'menuitemradio', checked: item.value === model })));
     const modelLabel = $derived(models.find((item) => item.value === model)?.label);
+
+    const attachment = (option) => {
+        if (option.value === 'upload') fileInput?.click();
+        else openContext();
+    };
 
     const submit = (event) => {
         event.preventDefault();
@@ -47,10 +56,20 @@
 <svelte:window onkeydown={focusWhenTyping} />
 
 <form bind:this={composer} class="llm-composer" onsubmit={submit}>
+    <input
+        bind:this={fileInput}
+        type="file"
+        multiple
+        hidden
+        onchange={(event) => {
+            addFiles(event.currentTarget.files);
+            event.currentTarget.value = '';
+        }}
+    />
     <AesirTextarea bind:value aria-label="Message" placeholder="Ask anything…" rows={2} resize="auto" {autofocus} onkeydown={submitFromKeyboard} />
     <div class="llm-composer__toolbar">
         <div class="llm-composer__tools">
-            <AesirDropdown items={attachmentOptions} align="start" placement="top" label="Attachments" onselect={openContext}>
+            <AesirDropdown items={attachmentOptions} align="start" placement="top" label="Attachments" onselect={(item) => attachment(item)}>
                 {#snippet trigger(props)}
                     <AesirButton {...props} type="button" variant="ghost" size="icon-sm" aria-label="Add attachments">
                         <AesirIcon name="plus" size={16} />
