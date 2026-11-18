@@ -75,6 +75,7 @@
     let filesOpen = $state(false);
     const conversationFiles = $derived([]);
     const messageContexts = $derived([]);
+    const contextEntries = $derived(($chatContext ?? []).filter(Boolean));
     let copyTimer;
 
     let models = $state([]);
@@ -153,7 +154,7 @@
 
         const newChatContext = [];
         for (const entry of chatContent?.components) {
-            const selectedDevice = devices[entry];
+            const selectedDevice = devices[entry] ?? { id: entry, name: entry };
             newChatContext.push(selectedDevice);
             chatHistory.update((curr) => [...(curr || []), { type: 'context-update', device: selectedDevice }]);
         }
@@ -199,19 +200,23 @@
     }
 
     async function removeDevice(selectedDevice) {
-        const contextStatus = await api.removeDeviceFromContext(selectedDevice.id);
+        if (selectedDevice?.id) {
+            const contextStatus = await api.removeDeviceFromContext(selectedDevice.id);
 
-        if (contextStatus.type == 'error') {
-            alert(contextStatus.message);
-            console.log('[llm] removing device failed', contextStatus);
-            return;
+            if (contextStatus.type == 'error') {
+                alert(contextStatus.message);
+                console.log('[llm] removing device failed', contextStatus);
+                return;
+            }
         }
 
-        chatContext.update((curr) => curr.filter((entry) => entry.id != selectedDevice.id));
+        chatContext.update((curr) =>
+            curr.filter((entry) => entry && (entry.id ?? entry.name) != (selectedDevice.id ?? selectedDevice.name))
+        );
     }
 
     const formatSources = (sources, context) => {
-        if (!sources) {
+        if (!sources || Object.keys(sources).length === 0) {
             return '';
         }
         let sourcesString = ' ---\n\n ### Sources:';
@@ -225,8 +230,9 @@
     };
 
     const reference = (referencedDevice, paragraph) => {
+        const name = devices[referencedDevice] ? devices[referencedDevice].name : referencedDevice;
         const hyperlink = `[page ${paragraph.page}](${datasheetPageUrl(urls.get(referencedDevice), paragraph.page, paragraph.bbox)})`;
-        return ` \n * **${devices[referencedDevice].name}** > ${hyperlink}`;
+        return ` \n * **${name}** > ${hyperlink}`;
     };
 
     const sendMessage = async () => {
@@ -308,7 +314,7 @@
     }
 
     async function onSelection(selectedDevice) {
-        if ($chatContext.some((c) => c.id == selectedDevice.id)) return;
+        if (!selectedDevice || $chatContext.some((c) => c && c.id == selectedDevice.id)) return;
 
         const contextStatus = await api.addDeviceToContext(selectedDevice.id);
 
@@ -471,12 +477,16 @@
                     <div class="conversation__thread">
                         {#each $chatHistory as msg}
                             {#if msg.type == 'context-update'}
-                                <div class="user-message-row">
-                                    <button onclick={() => gotoDevice(msg.device)} class="btn-gray context-block">
-                                        <img alt="Device" src={msg.device.image} />
-                                        <span>{msg.device.name}</span>
-                                    </button>
-                                </div>
+                                {#if msg.device}
+                                    <div class="user-message-row">
+                                        <button onclick={() => gotoDevice?.(msg.device)} class="btn-gray context-block">
+                                            {#if msg.device.image}
+                                                <img alt="Device" src={msg.device.image} />
+                                            {/if}
+                                            <span>{msg.device.name ?? msg.device.id}</span>
+                                        </button>
+                                    </div>
+                                {/if}
                             {:else if msg.type == 'user'}
                                 <div class="user-message-row">
                                     <div class:user-message--generated={msg.response} class="user-message">{msg.response}</div>
@@ -549,13 +559,13 @@
         </header>
         <section class="files-section" aria-labelledby="conversation-context-title">
             <h3 id="conversation-context-title">Context</h3>
-            {#if $chatContext?.length}
+            {#if contextEntries.length}
                 <ul>
-                    {#each $chatContext as device (device.id)}
-                        <li class="context-resource" onclick={() => gotoDevice(device)}>
+                    {#each contextEntries as device, index (device?.id ?? device?.name ?? index)}
+                        <li class="context-resource" onclick={() => gotoDevice?.(device)}>
                             <span>
-                                {#if device.image}<img src={device.image} alt="" />{:else}<AesirIcon name="file" size={14} />{/if}
-                                {device.name}
+                                {#if device?.image}<img src={device.image} alt="" />{:else}<AesirIcon name="file" size={14} />{/if}
+                                {device?.name ?? device?.id}
                             </span>
                             <AesirButton
                                 variant="ghost"
