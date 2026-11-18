@@ -14,8 +14,13 @@
     const modelLabel = $derived(models.find((item) => item.value === model)?.label);
 
     const attachment = (option) => {
-        if (option.value === 'upload') fileInput?.click();
-        else openContext();
+        if (option.value === 'upload') {
+            try {
+                fileInput.showPicker();
+            } catch {
+                fileInput.click();
+            }
+        } else openContext();
     };
 
     const submit = (event) => {
@@ -60,7 +65,7 @@
         bind:this={fileInput}
         type="file"
         multiple
-        hidden
+        class="llm-composer__file"
         onchange={(event) => {
             addFiles(event.currentTarget.files);
             event.currentTarget.value = '';
@@ -80,21 +85,23 @@
                     <span>{item.label}</span>
                 {/snippet}
             </AesirDropdown>
-            <AesirDropdown items={modelItems} class="model-picker" placement="top" align="start" label="Choose model" {onselect}>
-                {#snippet trigger(props)}
-                    <AesirButton
-                        {...props}
-                        class="model-picker__button"
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Choose model: ${modelLabel}`}
-                    >
-                        <span class="model-picker__label">{modelLabel}</span>
-                        <AesirIcon name="chevron-down" size={14} />
-                    </AesirButton>
-                {/snippet}
-            </AesirDropdown>
+            {#if models.length}
+                <AesirDropdown items={modelItems} class="model-picker" placement="top" align="start" label="Choose model" {onselect}>
+                    {#snippet trigger(props)}
+                        <AesirButton
+                            {...props}
+                            class="model-picker__button"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Choose model: ${modelLabel}`}
+                        >
+                            <span class="model-picker__label">{modelLabel}</span>
+                            <AesirIcon name="chevron-down" size={14} />
+                        </AesirButton>
+                    {/snippet}
+                </AesirDropdown>
+            {/if}
         </div>
         <div class="llm-composer__submit">
             <AesirButton type="submit" variant="accent" size="icon-sm" aria-label="Send message" disabled={!value.trim()}>
@@ -115,6 +122,19 @@
         transition:
             border-color var(--ds-motion-duration-fast) var(--ds-motion-easing-subtle),
             box-shadow var(--ds-motion-duration-fast) var(--ds-motion-easing-subtle);
+    }
+
+    .llm-composer__file {
+        position: absolute;
+        left: -9999px;
+        top: 0;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        overflow: hidden;
     }
 
     .llm-composer :global(textarea) {

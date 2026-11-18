@@ -107,7 +107,7 @@
                 label: model,
                 value: model
             }));
-        selectedModel = models[0].value;
+        selectedModel = models[0]?.value ?? '';
 
         const userChats = await api.getUserChatList();
         chatList.update((curr) => [...(curr || []), ...userChats]);
@@ -200,19 +200,24 @@
     }
 
     async function addFiles(files) {
+        const newFiles = Array.from(files ?? []);
+        if (newFiles.length === 0) return;
+
         phase = 'uploading';
-        const newFiles = Array.from(files);
         const contextStatus = await api.uploadFiles(newFiles);
 
-        if (contextStatus.type == 'error') {
+        if (contextStatus?.type == 'error') {
             alert(contextStatus.message);
             console.log('[llm] uploading files failed', contextStatus);
+            phase = 'complete';
             return;
         }
-        const fileData = contextStatus.file_actions.filter((file) => file.code < 2000).map((file) => ({ name: file.name, doc_id: file.doc_id }));
+
+        const actions = Array.isArray(contextStatus?.file_actions) ? contextStatus.file_actions : [];
+        const fileData = actions.filter((file) => file.code < 2000).map((file) => ({ name: file.name, doc_id: file.doc_id }));
 
         chatFiles.update((curr) => [...(curr || []), ...fileData]);
-        for (const file of contextStatus.file_actions) {
+        for (const file of actions) {
             chatHistory.update((curr) => [...(curr || []), { type: 'document-upload', document: file.name }]);
         }
 

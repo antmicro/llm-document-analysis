@@ -176,7 +176,7 @@ export class LLMApi {
 
     getFileType(filename) {
         const extension = filename.split('.').length > 1 ? filename.split('.').pop() : '';
-        return this.filetypes.file_extension_mapping[extension][0];
+        return this.filetypes?.file_extension_mapping?.[extension]?.[0] ?? 'auto';
     }
 
     /**
