@@ -264,7 +264,10 @@ class ServerWithWorker(FastAPI):
         self.https = https
 
         self.sessions = InMemorySessions()
-        self.session_stream_queues: dict[str, asyncio.Queue] = {}
+        # [session_id, ChatId]
+        self.session_stream_queues: dict[
+            tuple[str, ChatId], asyncio.Queue
+        ] = {}
         self._stream_distributor_task: asyncio.Task | None = None
 
         global _register_session
@@ -559,16 +562,21 @@ class ServerWithWorker(FastAPI):
 
     async def _stream_distributor(self):
         """
-        Background task that reads from the shared multiprocessing pipe
-        and distributes items to per-session asyncio.Queues, preserving
-        order for each session.
+        Background task that demultiplexes the shared multiprocessing pipe
+        into per-(session_id, chat_id) asyncio.Queues.
+
+        Items for a given (session_id, chat_id) are delivered in the order
+        received, no ordering is guaranteed across keys.
         """
         try:
             while True:
                 item = await asyncio.to_thread(worker.read_stream_conn.recv)
-                session_id = item["session_id"]
-                if session_id in self.session_stream_queues:
-                    await self.session_stream_queues[session_id].put(item)
+                session_id = item.get("session_id")
+                chat_id = item.get("chat_id")
+                key = (session_id, chat_id)
+
+                if key in self.session_stream_queues:
+                    await self.session_stream_queues[key].put(item)
         except (EOFError, OSError):
             LOGGER.debug("Pipe connection closed.")
         except asyncio.CancelledError:
@@ -579,9 +587,17 @@ class ServerWithWorker(FastAPI):
         Unblock any read_stream generators waiting on session queues
         by putting a sentinel stop item.
         """
-        for session_id, stream in self.session_stream_queues.items():
-            await stream.put({"session_id": session_id, "content": "stop"})
-            stream = None
+        for (
+            session_id,
+            chat_id,
+        ), stream in self.session_stream_queues.items():
+            await stream.put(
+                {
+                    "session_id": session_id,
+                    "chat_id": chat_id,
+                    "content": "stop",
+                }
+            )
 
     async def emit_status_updates(self):
         """
@@ -781,28 +797,42 @@ class ServerWithWorker(FastAPI):
             Response stream
         """
         session_id = request.cookies.get(SESSION_KEY)
+        chat_id = body.chat_id
+        key = (session_id, chat_id)
+        self.session_stream_queues[key] = asyncio.Queue()
+
         self.sessions.update_status(session_id, ClientStatusCode.PROMPT_QUEUE)
-        asyncio.create_task(
+
+        self.create_background_task(
             self.add_request(
-                TaskType.STREAMING, session_id, (body.chat_id, [body.prompt])
+                TaskType.STREAMING, session_id, (chat_id, [body.prompt])
             )
         )
+
         return StreamingResponse(
-            self.read_stream(session_id),
+            self.read_stream(session_id, chat_id),
             media_type="text/plain",
         )
 
-    async def read_stream(self, session_id: str):
-        queue = self.session_stream_queues.get(session_id)
-        if queue is None:
-            queue = asyncio.Queue()
-            self.session_stream_queues[session_id] = queue
-        while True:
-            item = await queue.get()
-            content = item["content"]
-            if content == "stop" or json.loads(content).get("type") == "stop":
-                break
-            yield content + "\n"
+    async def read_stream(self, session_id: str, chat_id: ChatId):
+        key = (session_id, chat_id)
+        queue = self.session_stream_queues[key]
+
+        try:
+            while True:
+                item = await queue.get()
+                content = item.get("content")
+
+                if content == "stop":
+                    break
+
+                yield content + "\n"
+
+                if json.loads(content).get("type") == "stop":
+                    break
+        finally:
+            if self.session_stream_queues.get(key) is queue:
+                self.session_stream_queues.pop(key)
 
     @server_endpoints.register_method(
         "/capabilities", SESSION_APP, method="post"
@@ -1756,8 +1786,7 @@ class ServerWithWorker(FastAPI):
         }
         refresh_token = {"id": str(uuid4())}
         self.sessions.add_session(session_id, token, refresh_token, expires)
-        if session_id not in self.session_stream_queues:
-            self.session_stream_queues[session_id] = asyncio.Queue()
+
         return (session_id, token, refresh_token, expires)
 
     def setup_new_tokens(

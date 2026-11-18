@@ -587,10 +587,11 @@ def stream_response(
     logger : logging.Logger
         Object creating logs
     """
+    chat_id = content[0]
     prompt_str = " ".join(content[1])
     logger.debug(f"Processing prompt: {prompt_str}")
 
-    response = manager.request(session_id, content[0], prompt_str, stream=True)
+    response = manager.request(session_id, chat_id, prompt_str, stream=True)
     if isinstance(response, Iterator):
         for chunk in response:
             text = None
@@ -601,29 +602,37 @@ def stream_response(
                         text = chunk["choices"][0]["delta"]["content"]
                 else:
                     # list of paragraphs
-                    _stream_item(session_id, "sources", chunk)
+                    _stream_item(session_id, chat_id, "sources", chunk)
                     break
             else:
                 # OpenAI API streaming format
                 if not chunk.choices:
                     continue
-                text = chunk.choices[0].delta.content
+                choice = chunk.choices[0]
+                text = choice.delta.content
+                if text:
+                    _stream_item(session_id, chat_id, "text", text)
+                if choice.finish_reason == "stop":
+                    break
+                continue
             if text:
-                _stream_item(session_id, "text", text)
+                _stream_item(session_id, chat_id, "text", text)
     else:
-        _stream_item(session_id, "text", response.format_str())
+        _stream_item(session_id, chat_id, "text", response.format_str())
 
-    _stream_item(session_id, "stop", None)
+    _stream_item(session_id, chat_id, "stop", None)
 
 
-def _stream_item(session_id: str, msg_type: str, payload):
+def _stream_item(session_id: str, chat_id: ChatId, msg_type: str, payload):
     try:
         write_conn.send(
             {
                 "session_id": session_id,
+                "chat_id": chat_id,
                 "content": json.dumps({"type": msg_type, "data": payload}),
             }
         )
+
     except (BrokenPipeError, OSError):
         pass
 
