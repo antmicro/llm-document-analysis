@@ -8,11 +8,12 @@ Module for testing `chat.py`.
 """
 
 from typing import List, Optional
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, create_autospec, patch
 
 import numpy as np
 
 from llm_document_analysis.chat.chat import Chat
+from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.extract.formats import SourcedParagraph
 
 
@@ -21,15 +22,10 @@ class TestChat:
 
     def setup_method(self, method):
         """Initialize mocks and `Chat`."""
-        self.mock_chat_model = Mock()
+        self.mock_chat_model = create_autospec(ChatModel, instance=True)
         self.mock_db = Mock()
         self.mock_chat_model.prepare_model.return_value = None
         self.mock_chat_model.generate.return_value = (
-            ["Response"],
-            [None],
-            [None],
-        )
-        self.mock_chat_model.generate_raw.return_value = (
             ["Response"],
             [None],
             [None],
@@ -52,7 +48,7 @@ class TestChat:
         )
         self.mock_db.lightrag = False
         self.chat = Chat(self.mock_chat_model)
-        self.chat.process = Mock()
+        self.chat.process = AsyncMock()
 
         self.mock_command_handler = Mock()
         self.mock_command_handler.is_system_command.return_value = False
@@ -167,11 +163,11 @@ class TestChat:
 
         self.validate_calls(prompt_samples)
 
-    def test_process(self):
+    async def test_process(self):
         """Tests that a prompt was processed."""
         prompt = "Prompt"
         chat = Chat(self.mock_chat_model)
-        chat.process(prompt, self.mock_db)
+        await chat.process(prompt, self.mock_db)
         self.mock_db.query.assert_called_once()
         self.mock_chat_model.generate.assert_called_once()
 
