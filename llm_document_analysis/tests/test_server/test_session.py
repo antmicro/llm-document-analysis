@@ -8,12 +8,13 @@ Module for testing `session.py`.
 """
 
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, create_autospec, patch
 from uuid import uuid4
 
 import numpy as np
 import pytest
 
+from llm_document_analysis.chat.llms.base import ChatModel
 from llm_document_analysis.extract.formats import Document, SourcedParagraph
 from llm_document_analysis.retrieval.storage.entry import ChatEntry
 from llm_document_analysis.server.session import Session
@@ -48,6 +49,8 @@ class TestSession:
         )
         self.patcher = patch("llm_document_analysis.server.session.Chat")
         self.mock_chat = self.patcher.start().return_value
+        self.mock_chat.process = AsyncMock()
+        self.chat_model = create_autospec(ChatModel, instance=True)
         self.user_id = str(uuid4())
         self.mock_db.get_chat_entry.return_value = ChatEntry(
             uuid=str(uuid4()), creator_id=self.user_id
@@ -61,31 +64,31 @@ class TestSession:
 
     def test_remove_chat(self):
         """Tests that a chat can be removed after adding.."""
-        chat = self.session.new_chat(Mock())
+        chat = self.session.new_chat(self.chat_model)
         self.session.remove_chat(chat.id)
 
-    def test_process(self):
+    async def test_process(self):
         """Tests that the processing was delegated to the chat."""
         prompt = "Prompt"
         chat_id = str(uuid4())
 
         with pytest.raises(ValueError):
-            self.session.process(chat_id, prompt)
+            await self.session.process(chat_id, prompt)
 
-        chat = self.session.new_chat(Mock())
-        self.session.process(chat.id, prompt)
+        chat = self.session.new_chat(self.chat_model)
+        await self.session.process(chat.id, prompt)
         self.mock_chat.process.assert_called_once()
 
-    def test_process_raw(self):
+    async def test_process_raw(self):
         """Tests that a direct request was processed."""
         prompt = "Prompt"
         chat_id = str(uuid4())
 
         with pytest.raises(ValueError):
-            self.session.process(chat_id, prompt)
+            await self.session.process(chat_id, prompt)
 
-        chat = self.session.new_chat(Mock())
-        self.session.process(chat.id, prompt, raw=True)
+        chat = self.session.new_chat(self.chat_model)
+        await self.session.process(chat.id, prompt, raw=True)
         self.mock_chat.process.assert_called_once()
         assert (
             self.mock_chat.process.call_args.kwargs.get("raw") is True
@@ -99,7 +102,7 @@ class TestSession:
         with pytest.raises(ValueError):
             self.session.toggle_direct(chat_id)
 
-        chat = self.session.new_chat(Mock())
+        chat = self.session.new_chat(self.chat_model)
         self.session.toggle_direct(chat.id)
         assert (
             self.mock_chat.process_raw is True
@@ -113,7 +116,7 @@ class TestSession:
         with pytest.raises(ValueError):
             self.session.toggle_direct(chat_id)
 
-        chat = self.session.new_chat(Mock())
+        chat = self.session.new_chat(self.chat_model)
         self.session.toggle_direct(chat.id)
         assert (
             self.mock_chat.process_raw is False
@@ -171,6 +174,6 @@ class TestSession:
         with pytest.raises(ValueError):
             self.session.clear(chat_id)
 
-        chat = self.session.new_chat(Mock())
+        chat = self.session.new_chat(self.chat_model)
         self.session.clear(chat.id)
         self.mock_chat.history.forget.assert_called_once()
