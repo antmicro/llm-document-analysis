@@ -9,10 +9,10 @@ Module with wrapper for llama-cpp-python models.
 
 import asyncio
 from typing import (
+    AsyncIterator,
     Callable,
     Dict,
     Iterable,
-    Iterator,
     List,
     Optional,
     Type,
@@ -156,43 +156,68 @@ class LlamaCppModel(ChatModel):
         stream: bool = False,
         _retry: int = 0,
         **kwargs,
-    ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
-        async with self.lock:
-            return await asyncio.to_thread(
-                self._generate_sync, prompt, stream, _retry, **kwargs
-            )
-
-    def _generate_sync(
-        self, prompt: str, stream: bool = False, _retry: int = 0, **kwargs
-    ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
+    ) -> Union[str, AsyncIterator[CreateCompletionStreamResponse]]:
         messages = self.long_prompt_handler._convert_history_to_messages(
             kwargs.get("history", [])
         )
         messages.append({"role": "user", "content": prompt})
+        params = (
+            {"temperature": kwargs["temperature"]}
+            if "temperature" in kwargs
+            else {}
+        )
+
+        if stream:
+            return self._stream(messages, params)
 
         try:
-            if "temperature" in kwargs:
-                response = self.model.create_chat_completion(
+            async with self.lock:
+                response = await asyncio.to_thread(
+                    self.model.create_chat_completion,
                     messages=messages,
-                    stream=stream,
-                    temperature=kwargs.get("temperature"),
-                )
-            else:
-                response = self.model.create_chat_completion(
-                    messages=messages,
-                    stream=stream,
+                    **params,
                 )
         except ValueError:
-            response = self.long_prompt_handler.summarize_and_retry(
+            # Prompt too long. Called outside the lock,
+            # because the handler may call _generate again.
+            return self.long_prompt_handler.summarize_and_retry(
                 prompt=prompt,
                 messages=messages,
-                stream=stream,
+                stream=False,
                 _retry=_retry,
                 **kwargs,
             )
-        if stream:
-            return response
         return response["choices"][0]["message"]["content"]
+
+    async def _stream(
+        self, messages: List[Dict], params: Dict
+    ) -> AsyncIterator[CreateCompletionStreamResponse]:
+        """
+        Streams the response, generating each chunk in a separate thread.
+
+        Parameters
+        ----------
+        messages : List[Dict]
+            Chat messages passed to the model
+        params : Dict
+            Additional generation parameters
+
+        Yields
+        ------
+        CreateCompletionStreamResponse
+            Response chunks
+        """
+        async with self.lock:
+            chunks = self.model.create_chat_completion(
+                messages=messages, stream=True, **params
+            )
+            try:
+                while (
+                    chunk := await asyncio.to_thread(next, chunks, None)
+                ) is not None:
+                    yield chunk
+            finally:
+                chunks.close()
 
     @classmethod
     def config_name(cls) -> str:
