@@ -1,14 +1,9 @@
-import { get, writable } from 'svelte/store';
+import { writable } from 'svelte/store';
 
 /**
  * @typedef {{ type: string, message: string, response: string, prompt: string, context: any[], paragraphs: any }} HistoryEntryMessage
  * @typedef {{ id: string, continued?: boolean }} Chat
  */
-
-const CHAT_HIST_CACHE_KEY = 'cache-history';
-const CHAT_CTXT_CACHE_KEY = 'cache-ctxt';
-const CHAT_LIST_CACHE_KEY = 'cache-list';
-const CHAT_FILE_CACHE_KEY = 'cache-files';
 
 export class Session {
     /**
@@ -199,44 +194,7 @@ export class LLMApi {
     }
 }
 
-const updateLocalStorage = () => {
-    if (typeof window !== 'undefined') {
-        let chatHistoryValue = get(chatHistory);
-        if (chatHistoryValue) window.localStorage.setItem(CHAT_HIST_CACHE_KEY, JSON.stringify(chatHistoryValue));
-
-        let chatContextValue = get(chatContext);
-        if (chatContextValue) window.localStorage.setItem(CHAT_CTXT_CACHE_KEY, JSON.stringify(chatContextValue));
-    }
-};
-
-const loadChatHistory = () => {
-    console.log('[loadChatHistory] loading chat history ...');
-    let cachedChatContext = [];
-    let cachedChatHistory = [];
-    let cachedChatList = [];
-    let cachedChatFiles = [];
-
-    if (typeof window !== 'undefined' && window.localStorage.getItem(CHAT_HIST_CACHE_KEY)) {
-        try {
-            cachedChatHistory = JSON.parse(window.localStorage.getItem(CHAT_HIST_CACHE_KEY));
-            cachedChatContext = JSON.parse(window.localStorage.getItem(CHAT_CTXT_CACHE_KEY));
-            cachedChatList = JSON.parse(window.localStorage.getItem(CHAT_LIST_CACHE_KEY));
-            cachedChatFiles = JSON.parse(window.localStorage.getItem(CHAT_FILE_CACHE_KEY));
-            console.log('[loadChatHistory] ... loaded', cachedChatContext, cachedChatHistory);
-        } catch (e) {
-            console.log(e);
-        }
-    }
-
-    return { cachedChatContext, cachedChatHistory, cachedChatList, cachedChatFiles };
-};
-
-export const chatContext = writable(loadChatHistory().cachedChatContext);
-export const chatHistory = writable(loadChatHistory().cachedChatHistory);
-export const chatList = writable(loadChatHistory().cachedChatList);
-export const chatFiles = writable(loadChatHistory().cachedChatFiles);
-
-chatHistory.subscribe(updateLocalStorage);
-chatContext.subscribe(updateLocalStorage);
-chatList.subscribe(updateLocalStorage);
-chatFiles.subscribe(updateLocalStorage);
+export const chatContext = writable([]);
+export const chatHistory = writable([]);
+export const chatList = writable([]);
+export const chatFiles = writable([]);
