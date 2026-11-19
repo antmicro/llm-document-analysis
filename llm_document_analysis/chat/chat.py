@@ -10,11 +10,10 @@ Module containing chatting mechanism.
 import re
 import readline  # noqa
 import time
-from typing import Iterator, List, Optional, Tuple, Union
+from typing import AsyncIterator, Iterator, List, Optional, Tuple, Union
 from uuid import uuid4
 
 from llama_cpp.llama_types import CreateCompletionStreamResponse
-from openai import Stream
 from rich.text import Text
 
 from llm_document_analysis.chat.commands.command_handler import CommandHandler
@@ -173,7 +172,7 @@ class Chat:
                 print("Exiting...")
                 exit()
 
-    def process(
+    async def process(
         self,
         prompt: str,
         db: Database,
@@ -181,7 +180,7 @@ class Chat:
         stream: bool = False,
         raw: bool = False,
         user_id: UserId = LOCAL_ID,
-    ) -> Union[HistoryEntry, Stream, Iterator[CreateCompletionStreamResponse]]:
+    ) -> Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]:
         """
         Processes a prompt and saves the history entry.
 
@@ -205,13 +204,15 @@ class Chat:
 
         Returns
         -------
-        Union[HistoryEntry, Stream, Iterator[CreateCompletionStreamResponse]]
+        Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]
             Response of the model
         """
         if self.command_handler and self.command_handler.is_system_command(
             prompt
         ):
-            return HistoryEntry(response=self.command_handler.handle(prompt))
+            return HistoryEntry(
+                response=await self.command_handler.handle(prompt)
+            )
 
         if use_console_status and not stream:
             msg = "Generating response\n"
@@ -227,7 +228,9 @@ class Chat:
         query = prompt
 
         keywords = (
-            self.chat_model.extract_keywords(prompt) if db.filtering else {}
+            await self.chat_model.extract_keywords(prompt)
+            if db.filtering
+            else {}
         )
 
         if db.lightrag:
@@ -248,14 +251,14 @@ class Chat:
 
         # Get LLM response
 
-        response, summary, request = self.chat_model.generate(
+        response, summary, request = await self.chat_model.generate(
             prompt,
             context=str_context,
             history=None if self.without_history else iter(self.history),
             raw=db.lightrag or raw,
             stream=stream,
         )
-        if isinstance(response, Iterator):
+        if isinstance(response, AsyncIterator):
             # If request was made from web UI, return the generator
             if user_id is not LOCAL_ID:
                 history_entry = HistoryEntry(
@@ -273,7 +276,7 @@ class Chat:
 
             # Otherwise process the stream
             response_text = ""
-            for chunk in response:
+            async for chunk in response:
                 if isinstance(chunk, dict):
                     if "content" in chunk["choices"][0]["delta"]:
                         text = chunk["choices"][0]["delta"]["content"]
@@ -331,14 +334,14 @@ class Chat:
 
         return history_entry
 
-    def _update_history_on_stream_end(
+    async def _update_history_on_stream_end(
         self,
-        stream: Union[Stream, Iterator[CreateCompletionStreamResponse]],
+        stream: AsyncIterator[CreateCompletionStreamResponse],
         history_entry: HistoryEntry,
         db: Database,
         user_id: UserId,
         paragraph_ids: list[int],
-    ) -> Iterator[CreateCompletionStreamResponse]:
+    ) -> AsyncIterator[CreateCompletionStreamResponse]:
         """
         Wraps a response stream, accumulating the full response text.
 
@@ -347,7 +350,7 @@ class Chat:
 
         Parameters
         ----------
-        stream : Union[Stream, Iterator[CreateCompletionStreamResponse]]
+        stream : AsyncIterator[CreateCompletionStreamResponse]
             Stream of response chunks
         history_entry : HistoryEntry
             History entry with empty response to be updated
@@ -365,7 +368,7 @@ class Chat:
         """
         response_text = ""
         try:
-            for chunk in stream:
+            async for chunk in stream:
                 if isinstance(chunk, dict):
                     if "content" in chunk["choices"][0]["delta"]:
                         response_text += chunk["choices"][0]["delta"][
