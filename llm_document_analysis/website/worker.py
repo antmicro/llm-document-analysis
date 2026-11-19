@@ -22,10 +22,10 @@ from threading import Thread
 from time import sleep, time
 from typing import (
     Any,
+    AsyncIterator,
     Callable,
     Dict,
     Iterable,
-    Iterator,
     Optional,
     Self,
     Tuple,
@@ -532,7 +532,7 @@ def remove_chat(session_id: str, chat_id: ChatId, logger: logging.Logger):
 
 
 @worker_task(TaskType.PROMPT)
-def generate_prompt(
+async def generate_prompt(
     session_id: str, content: tuple[ChatId, list[str]], logger: logging.Logger
 ) -> ResponseHistoryEntry:
     """
@@ -559,7 +559,9 @@ def generate_prompt(
 
     console = Console()
     with console.status("Generating response\n"):
-        history_entry = manager.request(session_id, content[0], prompt_str)
+        history_entry = await manager.request(
+            session_id, content[0], prompt_str
+        )
 
     return ResponseHistoryEntry.from_history_entry(
         message=history_entry.format_str(),
@@ -571,7 +573,7 @@ def generate_prompt(
 
 
 @worker_task(TaskType.STREAMING)
-def stream_response(
+async def stream_response(
     session_id: str, content: tuple[ChatId, list[str]], logger: logging.Logger
 ):
     """
@@ -590,9 +592,12 @@ def stream_response(
     prompt_str = " ".join(content[1])
     logger.debug(f"Processing prompt: {prompt_str}")
 
-    response = manager.request(session_id, chat_id, prompt_str, stream=True)
-    if isinstance(response, Iterator):
-        for chunk in response:
+    response = await manager.request(
+        session_id, content[0], prompt_str, stream=True
+    )
+
+    if isinstance(response, AsyncIterator):
+        async for chunk in response:
             text = None
             if isinstance(chunk, dict):
                 if "choices" in chunk:
