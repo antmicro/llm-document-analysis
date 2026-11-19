@@ -553,6 +553,8 @@ def server(
         Reload server on file change
     """
     if reload:
+        import signal
+        import threading
         from multiprocessing import Process
         from pathlib import Path
 
@@ -571,25 +573,56 @@ def server(
             f"DEV: Watching for python file changes in {project_dir}"
         )
 
-        console.print("DEV: Starting dev server...")
+        stop_event = threading.Event()
 
-        p = Process(target=_run_server, args=[llm_model_name, config])
-        p.start()
+        def start_server():
+            proc = Process(target=_run_server, args=[llm_model_name, config])
+            proc.start()
+            return proc
 
-        for changes in watch(project_dir, watch_filter=PythonFilter()):
-            changed_files = ", ".join(
-                set(map(lambda change: change[1], changes))
-            )
+        def stop_server(proc):
+            if proc is None or not proc.is_alive():
+                return
+            proc.terminate()
+            proc.join(timeout=10)
+            if proc.is_alive():
+                console.print(
+                    "DEV: Server did not stop in time, killing it..."
+                )
+                proc.kill()
+                proc.join(timeout=5)
 
-            console.print(
-                f"Datected changes in {changed_files}, restarting server..."
-            )
+        def handle_signal(signum, frame):
+            stop_event.set()
 
-            p.terminate()
-            p.join()
+        signal.signal(signal.SIGINT, handle_signal)
+        signal.signal(signal.SIGTERM, handle_signal)
 
-            p = Process(target=_run_server, args=[llm_model_name, config])
-            p.start()
+        p = start_server()
+
+        try:
+            for changes in watch(
+                project_dir,
+                watch_filter=PythonFilter(),
+                stop_event=stop_event,
+            ):
+                changed_files = ", ".join(
+                    set(map(lambda change: change[1], changes))
+                )
+
+                console.print(
+                    f"Detected changes in {changed_files}, restarting..."
+                )
+
+                stop_server(p)
+                if stop_event.is_set():
+                    break
+                p = start_server()
+        except KeyboardInterrupt:
+            stop_event.set()
+        finally:
+            console.print("DEV: Stopping dev server...")
+            stop_server(p)
 
     else:
         _run_server(llm_model_name, config)
