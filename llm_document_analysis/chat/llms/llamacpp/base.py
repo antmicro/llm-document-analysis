@@ -7,6 +7,7 @@
 Module with wrapper for llama-cpp-python models.
 """
 
+import asyncio
 from typing import (
     Callable,
     Dict,
@@ -93,6 +94,8 @@ class LlamaCppModel(ChatModel):
         self.streaming = True
         self.separator = None
 
+        self.lock = asyncio.Lock()
+
     def prepare_model(self):
         if len(self.model_path) > 2:
             # load chat handler for analyzing images
@@ -147,12 +150,20 @@ class LlamaCppModel(ChatModel):
         self.prepare_handler()
         self.model_prepared = True
 
-    def _generate(
+    async def _generate(
         self,
         prompt: str,
         stream: bool = False,
         _retry: int = 0,
         **kwargs,
+    ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
+        async with self.lock:
+            return await asyncio.to_thread(
+                self._generate_sync, prompt, stream, _retry, **kwargs
+            )
+
+    def _generate_sync(
+        self, prompt: str, stream: bool = False, _retry: int = 0, **kwargs
     ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
         messages = self.long_prompt_handler._convert_history_to_messages(
             kwargs.get("history", [])
