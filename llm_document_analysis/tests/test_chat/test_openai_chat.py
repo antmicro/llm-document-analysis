@@ -6,7 +6,7 @@
 """Module for testing `openai_chat.py`."""
 
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 from openai import APIConnectionError
@@ -38,6 +38,7 @@ def _llm() -> OpenAIChat:
         port=1234,
     )
     llm.prepare_model()
+
     return llm
 
 
@@ -67,7 +68,7 @@ def _chunk(content: str) -> ChatCompletionChunk:
     )
 
 
-def test_chatting_with_mock_server():
+async def test_chatting_with_mock_server():
     """Test chatting with a mock of an OpenAI server."""
     mock_response = ChatCompletion(
         id="mock",
@@ -89,69 +90,73 @@ def test_chatting_with_mock_server():
     )
 
     with patch(
-        "openai.resources.chat.completions.Completions.create"
-    ) as mock_create:
-        mock_create.return_value = mock_response
-
+        "openai.resources.chat.completions.AsyncCompletions.create",
+        new_callable=AsyncMock,
+        return_value=mock_response,
+    ):
         llm = OpenAIChat(
             model="test",
             server="localhost",
             api_key="test",
             port=1234,
         )
-
         llm.prepare_model()
-        response, _, _ = llm.generate("A random question.")
+
+        response, _, _ = await llm.generate("A random question.")
+
         assert response == "This is a mocked response."
 
 
-def test_connection_error_returns_error_message():
+async def test_connection_error_returns_error_message():
     """Test that a connection error returns an error message."""
     with patch(
-        "openai.resources.chat.completions.Completions.create"
-    ) as mock_create:
-        mock_create.side_effect = _connection_error()
-
+        "openai.resources.chat.completions.AsyncCompletions.create",
+        new_callable=AsyncMock,
+        side_effect=APIConnectionError(request=None),
+    ):
         llm = _llm()
-        response, _, _ = llm.generate("A random question.")
+        response, _, _ = await llm.generate("A random question.")
+
         assert response == CONNECTION_ERROR
 
 
-def test_streaming_connection_error_returns_error_message():
+async def test_streaming_connection_error_returns_error_message():
     """Test that a connection error in a streaming request returns an error message."""  # noqa: E501
     with patch(
-        "openai.resources.chat.completions.Completions.create"
-    ) as mock_create:
-        mock_create.side_effect = _connection_error()
-
+        "openai.resources.chat.completions.AsyncCompletions.create",
+        new_callable=AsyncMock,
+        side_effect=APIConnectionError(request=None),
+    ):
         llm = _llm()
-        response, _, _ = llm.generate("A random question.", stream=True)
+        response, _, _ = await llm.generate("A random question.", stream=True)
+
         assert response == CONNECTION_ERROR
 
 
-def test_streaming_survives_mid_stream_connection_error():
+async def test_streaming_survives_mid_stream_connection_error():
     """Test that a connection error during streaming yields an error chunk."""  # noqa: E501
 
-    def failing_stream():
+    async def failing_stream():
         yield _chunk("partial ")
         raise _connection_error()
 
     with patch(
-        "openai.resources.chat.completions.Completions.create"
-    ) as mock_create:
-        mock_create.return_value = failing_stream()
-
+        "openai.resources.chat.completions.AsyncCompletions.create",
+        new_callable=AsyncMock,
+        return_value=failing_stream(),
+    ):
         llm = _llm()
-        response, _, _ = llm.generate("A random question.", stream=True)
-        chunks = [chunk.choices[0].delta.content for chunk in response]
+        response, _, _ = await llm.generate("A random question.", stream=True)
+        print(repr(response))
+        chunks = [chunk.choices[0].delta.content async for chunk in response]
 
     assert chunks == ["partial ", CONNECTION_ERROR]
 
 
-def test_get_models_with_unreachable_server():
+async def test_get_models_with_unreachable_server():
     """Test that get_models returns an empty list on connection error."""
-    with patch("openai.resources.models.Models.list") as mock_list:
-        mock_list.side_effect = _connection_error()
+    with patch("openai.resources.models.AsyncModels.list") as mock_list:
+        mock_list.side_effect = APIConnectionError(request=None)
 
         llm = _llm()
-        assert llm.get_models() == []
+        assert await llm.get_models() == []
