@@ -79,7 +79,7 @@ class DebugModel(ChatModel):
     def unload(self):
         pass
 
-    def _generate(
+    async def _generate(
         self,
         prompt: str,
         stream: bool = False,
