@@ -7,7 +7,7 @@
 Module with session management.
 """
 
-from typing import Any, Iterable, Iterator, Optional, Union
+from typing import Any, AsyncIterator, Iterable, Optional, Union
 
 from llama_cpp.llama_types import CreateCompletionStreamResponse
 
@@ -403,13 +403,13 @@ class Session:
     # Chatting #
     ############
 
-    def process(
+    async def process(
         self,
         chat_id: ChatId,
         prompt: str,
         stream: bool = False,
         raw: bool = False,
-    ) -> Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]:
+    ) -> Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]:
         """
         Processes a request.
 
@@ -426,11 +426,11 @@ class Session:
 
         Returns
         -------
-        Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]
+        Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]
             Response of the model
         """
         chat = self._ensure_chat(chat_id, self.process.__qualname__)
-        return chat.process(
+        return await chat.process(
             prompt,
             self.db,
             use_console_status=False,
