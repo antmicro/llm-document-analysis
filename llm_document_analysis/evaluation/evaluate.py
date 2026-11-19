@@ -171,11 +171,13 @@ def run_inference(
             retrieval_time = time.time() - start_time
 
             llm_start_time = time.time()
-            response, _, _ = model.generate(
-                prompt,
-                context=context,
-                history=None,
-                raw=db.lightrag,
+            response, _, _ = asyncio.run(
+                model.generate(
+                    prompt,
+                    context=context,
+                    history=None,
+                    raw=db.lightrag,
+                )
             )
             llm_time = time.time() - llm_start_time
             total_time = time.time() - start_time
@@ -564,12 +566,14 @@ def comparison(
             answer2=case2["actual_output"],
         )
 
-        response, _, _ = judge.generate(
-            query,
-            context=[],
-            history=None,
-            raw=True,
-            temperature=0,
+        response, _, _ = asyncio.run(
+            judge.generate(
+                query,
+                context=[],
+                history=None,
+                raw=True,
+                temperature=0,
+            )
         )
         results.append(json_repair.loads(response))
 

@@ -8,6 +8,7 @@ Script for testing one model on the dataset
 used for generating the comparison report.
 """
 
+import asyncio
 import json
 from time import perf_counter
 from typing import Annotated
@@ -81,10 +82,12 @@ def run_model(
         collector.start()
 
         start = perf_counter()
-        response, _, _ = llm.generate(
-            [prompt],
-            context=str_context,
-            history=None,
+        response, _, _ = asyncio.run(
+            llm.generate(
+                [prompt],
+                context=str_context,
+                history=None,
+            )
         )
         duration = perf_counter() - start
 

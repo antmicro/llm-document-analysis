@@ -7,6 +7,7 @@
 Script for evaluating model predictions.
 """
 
+import asyncio
 import json
 import os
 import random
@@ -220,7 +221,7 @@ def generate_response(llm: ChatModel, prompt: str, db: Database) -> str:
     """
     paragraphs, _, _ = db.query(prompt, chat_id=LOCAL_ID, limit=5)
     context = [p.format() for p in paragraphs]
-    response, _, _ = llm.generate([prompt], context=context)
+    response, _, _ = asyncio.run(llm.generate([prompt], context=context))
     if type(response[0]) is tuple:
         return response[0][1]
     return response[0]
