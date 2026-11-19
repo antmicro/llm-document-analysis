@@ -6,10 +6,15 @@
 """Module with OpenAIChat class connecting to OpenAI-compliant server."""
 
 
-from typing import Callable, Iterable, Iterator, Optional, Union
+from typing import AsyncIterator, Callable, Iterable, Optional, Union
 
 import tiktoken
-from openai import APIConnectionError, BadRequestError, OpenAI, Stream
+from openai import (
+    APIConnectionError,
+    AsyncOpenAI,
+    AsyncStream,
+    BadRequestError,
+)
 from openai.types.chat import ChatCompletionChunk
 from openai.types.chat.chat_completion_chunk import Choice, ChoiceDelta
 
@@ -72,20 +77,20 @@ class OpenAIChat(ChatModel, config.Configurable):
         self.tokenizer = tiktoken.get_encoding("o200k_base")
         self.streaming = True
 
-    def _generate(
+    async def _generate(
         self,
         prompt: str,
         stream: bool = False,
         _retry: int = 0,
         **kwargs,
-    ) -> Union[str, Iterator[ChatCompletionChunk]]:
+    ) -> Union[str, AsyncIterator[ChatCompletionChunk]]:
         messages = self.long_prompt_handler._convert_history_to_messages(
             kwargs.get("history", [])
         )
         messages.append({"role": "user", "content": prompt})
 
         try:
-            response = self.client.chat.completions.create(
+            response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
                 stream=stream,
@@ -110,14 +115,16 @@ class OpenAIChat(ChatModel, config.Configurable):
             return self._safe_stream(response)
         return response.choices[0].message.content
 
-    def _safe_stream(self, stream: Stream) -> Iterator[ChatCompletionChunk]:
+    async def _safe_stream(
+        self, stream: AsyncStream[ChatCompletionChunk]
+    ) -> AsyncIterator[ChatCompletionChunk]:
         """
         Iterates over a response stream, converting errors raised during
         iteration into a chunk containing an error message.
 
         Parameters
         ----------
-        stream : Stream
+        stream : AsyncStream[ChatCompletionChunk]
             Stream of response chunks
 
         Yields
@@ -126,7 +133,8 @@ class OpenAIChat(ChatModel, config.Configurable):
             Response chunk or chunk containing an error message
         """
         try:
-            yield from stream
+            async for chunk in stream:
+                yield chunk
         except APIConnectionError as e:
             Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
             yield self._error_chunk(CONNECTION_ERROR)
@@ -165,7 +173,7 @@ class OpenAIChat(ChatModel, config.Configurable):
 
     def prepare_model(self):
         """Prepare the session."""
-        self.client = OpenAI(
+        self.client = AsyncOpenAI(
             base_url=self.server,
             api_key=self.api_key if self.api_key else "placeholder",
         )
@@ -183,7 +191,7 @@ class OpenAIChat(ChatModel, config.Configurable):
         """
         self.model = model
 
-    def get_models(self) -> list[str]:
+    async def get_models(self) -> list[str]:
         """
         Gets a list of models available at the endpoint.
         The model selected by default is always the first entry.
@@ -194,13 +202,15 @@ class OpenAIChat(ChatModel, config.Configurable):
             List of model names
         """
         try:
-            models = self.client.models.list().data
+            models_list = await self.client.models.list()
         except APIConnectionError as e:
             Logger.error(f"OpenAI CONNECTION error: {e.__cause__}")
             return []
-        models = [model.id for model in models]
+
+        models = [model.id for model in models_list.data]
         models.remove(self.model)
         models.insert(0, self.model)
+
         return models
 
     @classmethod
