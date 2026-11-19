@@ -1828,7 +1828,7 @@ class ServerWithWorker(FastAPI):
         """Terminates the server forcefully."""
         os.kill(os.getpid(), signal.SIGTERM)
 
-    def _stop_if_exception_or_cancelled(self, future: asyncio.Future):
+    def _stop_if_exception_or_cancelled(self, future: asyncio.Future) -> None:
         """
         Stops the server if a given future holds exception.
 
@@ -1839,9 +1839,15 @@ class ServerWithWorker(FastAPI):
         ----------
         future : asyncio.Future
             Future to be verified
+
+        Returns
+        -------
+        None
         """
         if future in self.background_tasks:
             self.background_tasks.remove(future)
+        if getattr(self, "_shutting_down", False):
+            return
         if future.cancelled():
             self.stop()
         elif ex := future.exception():
@@ -1939,6 +1945,7 @@ class ServerWithWorker(FastAPI):
         ------
         None
         """
+        self._shutting_down = False
         run_background_communication()
         self._stream_distributor_task = self.create_background_task(
             self._stream_distributor()
@@ -1957,15 +1964,23 @@ class ServerWithWorker(FastAPI):
             yield
         except asyncio.exceptions.CancelledError:
             pass
-        if self._stream_distributor_task is not None:
-            self._stream_distributor_task.cancel()
+        finally:
+            self._shutting_down = True
+            if self._stream_distributor_task is not None:
+                self._stream_distributor_task.cancel()
+                try:
+                    await self._stream_distributor_task
+                except (asyncio.CancelledError, EOFError, OSError):
+                    pass
             try:
-                await self._stream_distributor_task
+                await self._unblock_stream_queues()
             except (asyncio.CancelledError, EOFError, OSError):
                 pass
-        await self._unblock_stream_queues()
-        await self.cleanup_background_tasks(cancel=True)
-        stop_all()
+            try:
+                await self.cleanup_background_tasks(cancel=True)
+            except (asyncio.CancelledError, EOFError, OSError):
+                pass
+            stop_all()
 
     async def catch_exceptions(
         self, request: Request, call_next: Callable

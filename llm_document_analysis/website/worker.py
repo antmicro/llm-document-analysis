@@ -1678,6 +1678,8 @@ def worker_main(
             continue
         except (ValueError, KeyboardInterrupt):
             break
+        except (EOFError, OSError):
+            break
         logger.debug(f"Input {inp}")
         exception = False
         SHARED_DICT["current_uuid"] = inp["id"]
@@ -1734,6 +1736,7 @@ def run_worker(
         target=worker_main,
         args=(input_q, output_q, logger, stream_conn),
     )
+    WORKER_PROC.daemon = True
     WORKER_PROC.start()
 
 
@@ -1768,6 +1771,7 @@ def run_background_communication():
         name="worker-server communication",
         target=wait_for_response,
         args=(get_subproc_input_q(), output_q, FUTURE_RESULTS, logger),
+        daemon=True,
     )
     BACKGROUND_TH.start()
 
@@ -1858,6 +1862,10 @@ def stop_all():
     """
     global THREAD_RUNNING, read_stream_conn, write_conn
 
+    # Signal the background thread to leave its loop first so it stops
+    # polling the queues and can be joined quickly.
+    THREAD_RUNNING = False
+
     if read_stream_conn is not None:
         read_stream_conn.close()
         read_stream_conn = None
@@ -1865,8 +1873,13 @@ def stop_all():
         write_conn.close()
         write_conn = None
 
-    WORKER_PROC.kill()
-    THREAD_RUNNING = False
-    WORKER_PROC.join()
+    if WORKER_PROC is not None:
+        WORKER_PROC.kill()
+        WORKER_PROC.join(timeout=5)
     if BACKGROUND_TH is not None:
         BACKGROUND_TH.join(timeout=5)
+
+    try:
+        mp_manager.shutdown()
+    except Exception:
+        pass
