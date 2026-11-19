@@ -10,6 +10,7 @@
     import { get } from 'svelte/store';
     import Composer from './Composer.svelte';
     import SearchWindow from './SearchWindow.svelte';
+    import SourceTile from './SourceTile.svelte';
     import { chatContext, chatFiles, chatHistory, chatList, Session, LLMApi } from './llmchat';
 
     let {
@@ -150,7 +151,8 @@
             });
             newChatHistory.push({
                 type: 'agent',
-                response: entry.response + formatSources(entry.references)
+                response: entry.response,
+                references: entry.references
             });
         }
         chatHistory.set(newChatHistory);
@@ -283,6 +285,23 @@
         return ` \n * **${name}** > ${hyperlink}`;
     };
 
+    const buildSourceGroups = (references) => {
+        if (!references) return [];
+        const groups = [];
+        for (const document of Object.values(references)) {
+            const device = (document.components ?? []).find((item) => availableDevices.includes(item));
+            if (!device) continue;
+            const url = urls.get(device);
+            const name = devices[device]?.name ?? device;
+            const tiles = (document.references ?? []).map((paragraph) => {
+                const page = Math.max(1, paragraph.page ?? 1);
+                return { page, bbox: paragraph.bbox, href: datasheetPageUrl(url, page, paragraph.bbox) };
+            });
+            groups.push({ device, name, url, tiles });
+        }
+        return groups;
+    };
+
     const sendMessage = async () => {
         try {
             phase = 'thinking';
@@ -303,6 +322,7 @@
                     addToChatHistory('An error occurred while generating the response', 'agent');
                 } else {
                     phase = 'answering';
+                    let currentReferences = {};
 
                     const reader = res.body.getReader();
                     const decoder = new TextDecoder();
@@ -329,11 +349,12 @@
                         if (chunk.type === 'text') {
                             currentMessage += chunk.data;
                         } else {
-                            currentMessage += formatSources(chunk.data);
+                            currentReferences = chunk.data;
                         }
                         chatHistory.update((curr) => {
                             const updated = [...curr];
                             updated[updated.length - 1].response = currentMessage;
+                            updated[updated.length - 1].references = currentReferences;
                             return updated;
                         });
                     }
@@ -547,6 +568,26 @@
                             {:else}
                                 <article class="assistant-message" aria-live="polite">
                                     <div>{@html marked(msg.response ?? '')}</div>
+                                    {#if msg.references}
+                                        {@const groups = buildSourceGroups(msg.references)}
+                                        {#if groups.length}
+                                            <div class="sources">
+                                                <h4 class="sources__heading">Sources</h4>
+                                                {#each groups as group, gi (group.device + '::' + gi)}
+                                                    <div class="sources__group">
+                                                        <button class="sources__device" onclick={() => gotoDevice?.({ id: group.device, name: group.name })}>
+                                                            {group.name}
+                                                        </button>
+                                                        <div class="sources__tiles">
+                                                            {#each group.tiles as tile, i (i)}
+                                                                <SourceTile url={group.url} page={tile.page} bbox={tile.bbox} href={tile.href} />
+                                                            {/each}
+                                                        </div>
+                                                    </div>
+                                                {/each}
+                                            </div>
+                                        {/if}
+                                    {/if}
                                 </article>
                             {/if}
                         {/each}
@@ -620,7 +661,7 @@
             <h3 id="conversation-files-title">Files</h3>
             {#if $chatFiles?.length}
                 <ul>
-                    {#each $chatFiles as file (file.id)}
+                    {#each $chatFiles as file, fi (file.id ?? fi)}
                         <li class="context-resource">
                             <span><AesirIcon name="file" size={14} />{file.name}</span>
                             <AesirButton
@@ -641,7 +682,7 @@
             <h3 id="conversation-context-title">Context</h3>
             {#if contextEntries.length}
                 <ul>
-                    {#each contextEntries as device, index (device?.id ?? device?.name ?? index)}
+                    {#each contextEntries as device, index ((device?.id ?? device?.name ?? 'device') + '::' + index)}
                         <li class="context-resource" onclick={() => gotoDevice?.(device)}>
                             <span>
                                 {#if device?.image}<img src={device.image} alt="" />{:else}<AesirIcon name="file" size={14} />{/if}
@@ -999,6 +1040,55 @@
         font-size: var(--ds-font-size-sm);
         line-height: var(--ds-font-line-height-base);
         overflow-wrap: break-word;
+    }
+
+    .sources {
+        display: grid;
+        gap: var(--ds-spacing-4);
+        padding-top: var(--ds-spacing-3);
+        border-top: 1px solid var(--ds-border, #252527);
+    }
+    .sources__heading {
+        margin: 0;
+        font-size: var(--ds-font-size-sm);
+        font-weight: 600;
+        color: var(--ds-text-muted, #9a9a9e);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .sources__group {
+        display: grid;
+        min-width: 0;
+        gap: var(--ds-spacing-2);
+    }
+    .sources__device {
+        justify-self: start;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+        color: inherit;
+    }
+    .sources__device:hover {
+        text-decoration: underline;
+    }
+    .sources__tiles {
+        display: flex;
+        flex-wrap: nowrap;
+        min-width: 0;
+        gap: var(--ds-spacing-3, 12px);
+        overflow-x: auto;
+        padding-bottom: var(--ds-spacing-2, 8px);
+        scrollbar-width: thin;
+    }
+    .sources__tiles::-webkit-scrollbar {
+        height: 6px;
+    }
+    .sources__tiles::-webkit-scrollbar-thumb {
+        background: var(--ds-border, #3a3a3d);
+        border-radius: 3px;
     }
 
     .streamed-response {
