@@ -37,27 +37,29 @@ class TestSessionManager:
             self.session_id
         ), "Expected id to be in session mapping"  # noqa: E501
 
-    @patch(MOCK_SESSION_PATH)
+    @patch(MOCK_SESSION_PATH, autospec=True)
     def test_new_session(self, mock_session: Mock):
         """Tests that a session was started and stored."""
         self._init()
         mock_session.assert_called_once()
 
-    def test_invalid_request(self):
+    async def test_invalid_request(self):
         """Tests request raises error without having corresponding session."""
         sample_content = "Sample content"
         chat_id = str(uuid4())
         self._init()
 
         with pytest.raises(ValueError):
-            self.manager.request(self.session_id, chat_id, sample_content)
+            await self.manager.request(
+                self.session_id, chat_id, sample_content
+            )
 
-    @patch(MOCK_SESSION_PATH)
-    def test_valid_request(self, mock_session):
+    @patch(MOCK_SESSION_PATH, autospec=True)
+    async def test_valid_request(self, mock_session):
         """Tests that the request is processed."""
         chat_id = str(uuid4())
         self._init()
-        self.manager.request(self.session_id, chat_id, "")
+        await self.manager.request(self.session_id, chat_id, "")
         mock_session.return_value.process.assert_called_once()
 
     def test_exists(self):
