@@ -437,9 +437,12 @@
         clearTimeout(copyTimer);
     });
 
+    const lastMessageReferences = $derived($chatHistory.at(-1)?.references);
+
     $effect(() => {
         phase;
-        if (!currentMessage) return;
+        currentMessage;
+        lastMessageReferences;
         queueMicrotask(() => {
             if (conversationViewport) conversationViewport.scrollTop = conversationViewport.scrollHeight;
         });
