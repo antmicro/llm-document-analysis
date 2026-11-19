@@ -399,7 +399,7 @@ def llm(
         question = typer.prompt("What do you want to ask for?")
     llm = init_model_from_config(llm_model_name.value, config)
     llm.prepare_model()
-    response = llm.generate(question, instructions=instructions)
+    response = asyncio.run(llm.generate(question, instructions=instructions))
     print("\nResponse:\n")
     print(response)
 
