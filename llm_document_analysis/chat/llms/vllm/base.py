@@ -7,6 +7,7 @@
 Module with wrapper for vLLM models.
 """
 
+import asyncio
 from typing import Callable, Dict, Iterable, Optional, Type
 
 from llm_document_analysis import config
@@ -93,6 +94,8 @@ class VLLMModel(ChatModel):
         Logger.debug(self.sampling_params)
         self.use_tqdm = use_tqdm
 
+        self.lock = asyncio.Lock()
+
     def prepare_model(self):
         from vllm import LLM
 
@@ -121,22 +124,32 @@ class VLLMModel(ChatModel):
         destroy_model_parallel()
         super().unload()
 
-    def _generate(
+    async def _generate(
         self,
         prompt: str,
         stream: bool = False,
         **kwargs,
+    ) -> str:
+        async with self.lock:
+            return await asyncio.to_thread(
+                self._generate_sync, prompt, **kwargs
+            )
+
+    def _generate_sync(
+        self, prompt: str, stream: bool = False, **kwargs
     ) -> str:
         if stream:
             Logger.warning("Streaming is not supported in vLLM inference")
         sampling_params = self.sampling_params
         if "temperature" in kwargs:
             sampling_params["temperature"] = kwargs.get("temperature")
+
         response = self.model.generate(
             prompt,
             sampling_params=sampling_params,
             use_tqdm=self.use_tqdm or not self.disable_logging,
         )
+
         return response[0].outputs[0].text
 
     @classmethod
