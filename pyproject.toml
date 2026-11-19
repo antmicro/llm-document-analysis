@@ -67,6 +67,7 @@ test = [
     "pytest-reportlog",
     "pytest-cov",
     "pytest-timeout",
+    "pytest-asyncio",
     "psutil>=5.9.5",
     "tuttest @ https://github.com/antmicro/tuttest/archive/refs/tags/v0.2-beta.zip",
     "rouge-score~=0.1.2",
@@ -157,6 +158,8 @@ convention = "numpy"
 [tool.pytest.ini_options]
 addopts = "-ra --dist=loadgroup --color=yes --report-log=log.json -vvl --cov=llm_document_analysis --cov-report=html"
 log_cli = true
+# Treat all async tests and fixtures as asyncio, no markers needed
+asyncio_mode = "auto"
 testpaths = ["llm_document_analysis/tests"]
 log_level = "DEBUG"
 log_format = "[%(asctime)-15s %(filename)s:%(lineno)s] [%(levelname)s] %(message)s"
