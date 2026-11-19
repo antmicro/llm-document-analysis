@@ -8,7 +8,7 @@ Module with session mapping.
 """
 
 import asyncio
-from typing import Any, Iterable, Iterator, Optional, Union
+from typing import Any, AsyncIterator, Iterable, Optional, Union
 
 from llama_cpp.llama_types import CreateCompletionStreamResponse
 
@@ -688,9 +688,9 @@ class SessionManager:
     # Chatting #
     ############
 
-    def request(
+    async def request(
         self, id: str, chat_id: ChatId, content: str, stream: bool = False
-    ) -> Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]:
+    ) -> Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]:
         """
         Assigns an incoming query to a chat.
         This method should be called in worker_main.
@@ -708,7 +708,7 @@ class SessionManager:
 
         Returns
         -------
-        Union[HistoryEntry, Iterator[CreateCompletionStreamResponse]]
+        Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]
             Response and information about used paragraphs to be displayed
 
         Raises
@@ -722,7 +722,7 @@ class SessionManager:
             raise ValueError(msg)
 
         # Call function processing request
-        return self.session_mapping[id].process(
+        return await self.session_mapping[id].process(
             chat_id, content, stream=stream
         )
 
