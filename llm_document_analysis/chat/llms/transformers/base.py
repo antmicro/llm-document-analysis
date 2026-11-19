@@ -6,7 +6,7 @@
 """
 Module with wrapper for CausalLM models.
 """
-
+import asyncio
 from typing import Dict, Optional, Type
 
 from llm_document_analysis.chat.llms.base import ChatModel
@@ -94,6 +94,8 @@ class CausalLMModel(ChatModel):
         self.use_tqdm = use_tqdm
         self.quantization = quantization
 
+        self.lock = asyncio.Lock()
+
     def prepare_model(self):
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -109,16 +111,25 @@ class CausalLMModel(ChatModel):
         self.prepare_handler()
         self.model_prepared = True
 
-    def _generate(
+    async def _generate(
         self,
         prompt: str,
         stream: bool = False,
         **kwargs,
     ) -> str:
+        async with self.lock:
+            return await asyncio.to_thread(
+                self._generate_sync, prompt, **kwargs
+            )
+
+    def _generate_sync(
+        self, prompt: str, stream: bool = False, **kwargs
+    ) -> str:
         if stream:
             Logger.warning(
                 "Streaming is not supported in transformers inference"
             )
+
         input = self.tokenizer(prompt, return_tensors="pt")
         output = self.model.generate(
             **input,
@@ -127,6 +138,7 @@ class CausalLMModel(ChatModel):
             early_stopping=True,
             temperature=kwargs.get("temperature"),
         )
+
         return self.tokenizer.decode(output[0], skip_special_tokens=True)
 
     @classmethod
