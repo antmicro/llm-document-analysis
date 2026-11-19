@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@lucide/svelte": "^1.47.0",
-    "marked": "^5.1.2"
+    "marked": "^5.1.2",
+    "pdfjs-dist": "^6.5.438"
   }
 }
