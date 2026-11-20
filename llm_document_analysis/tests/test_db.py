@@ -392,7 +392,7 @@ class TestDatabase:
                 self.get_db_uuids(db, doc) for _, doc in document_batch_ids
             ]
             for doc_id, _ in to_remove:
-                db.remove_document(doc_id)
+                await db.remove_document(doc_id)
 
             # Check if other are in context
             self.assert_docs_content(db, [doc for _, doc in other])
@@ -423,7 +423,7 @@ class TestDatabase:
 
         # Remove and verify whether database and context are empty
         for doc_id, _ in document_batch_ids:
-            db.remove_document(doc_id)
+            await db.remove_document(doc_id)
         self.assert_empty(db)
 
     async def test_add(self, temp_documents: List[Document]):
@@ -457,7 +457,7 @@ class TestDatabase:
             patch(mock_ranker),
         ):
             for i, _ in enumerate(temp_documents):
-                db.remove_document(i + 1)
+                await db.remove_document(i + 1)
 
         actual = db.retriever.remove_embeddings.call_count
         print(actual)
@@ -623,7 +623,7 @@ class TestDatabase:
 
         # Remove and verify whether database and context are empty
         for doc_id, _ in docs:
-            db.remove_document(doc_id)
+            await db.remove_document(doc_id)
         self.assert_empty(db)
 
     async def test_refresh_invalid(self, temp_documents: List[Document]):

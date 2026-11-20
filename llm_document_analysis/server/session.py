@@ -600,7 +600,7 @@ class Session:
         """
         self.db.refresh(doc_id, force)
 
-    def remove_from_database(self, doc_id: DocId):
+    async def remove_from_database(self, doc_id: DocId):
         """
         Removes document entries from the database.
 
@@ -616,7 +616,7 @@ class Session:
         """
         if self.db.get_document_entry(doc_id).owner_id != self.user_id:
             raise PermissionError("Remove from user")
-        self.db.remove_document(doc_id)
+        await self.db.remove_document(doc_id)
 
     def share_document(self, doc_id: DocId, user_id: UserId):
         """

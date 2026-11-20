@@ -134,11 +134,11 @@ class TestSession:
             documents
         ), f"Expected number of calls: {len(documents)}"
 
-    def test_remove_from_database(self, ids: list[int]):
+    async def test_remove_from_database(self, ids: list[int]):
         """Tests that a document was removed from the database."""
         self.mock_db.get_document_entry.return_value.owner_id = self.user_id
         for id in range(5):
-            self.session.remove_from_database(id)
+            await self.session.remove_from_database(id)
         assert self.mock_db.remove_document.call_count == len(
             ids
         ), f"Expected number of calls: {len(ids)}"
