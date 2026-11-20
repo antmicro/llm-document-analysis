@@ -161,10 +161,10 @@ class TestSession:
             ids
         ), f"Expected number of calls: {len(ids)}"
 
-    def test_refresh(self, ids):
+    async def test_refresh(self, ids):
         """Tests that a document was refreshed."""
         for id in ids:
-            self.session.refresh(id)
+            await self.session.refresh(id)
         assert self.mock_db.refresh.call_count == len(
             ids
         ), f"Expected number of calls: {len(ids)}"

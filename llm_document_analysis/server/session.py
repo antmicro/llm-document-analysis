@@ -588,7 +588,7 @@ class Session:
             )
         )
 
-    def refresh(self, doc_id: DocId, force: bool = False):
+    async def refresh(self, doc_id: DocId, force: bool = False):
         """
         Refreshes a single document in session context.
 
@@ -598,7 +598,7 @@ class Session:
         force: bool
             If True, documents are refreshed even if unchanged
         """
-        self.db.refresh(doc_id, force)
+        await self.db.refresh(doc_id, force)
 
     async def remove_from_database(self, doc_id: DocId):
         """

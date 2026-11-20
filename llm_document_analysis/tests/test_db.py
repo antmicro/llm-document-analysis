@@ -531,7 +531,7 @@ class TestDatabase:
             with patch(
                 "llm_document_analysis.retrieval.storage.sqlite.check_hash"
             ):
-                db.refresh(i + 1)
+                await db.refresh(i + 1)
 
         for doc in temp_documents:
             uuids = self.assert_sentences_sqlite(db, doc)
@@ -605,14 +605,14 @@ class TestDatabase:
                     sampled[1]
                 )
                 db._parse.return_value = sampled[1]
-                db.refresh(sampled[0])
+                await db.refresh(sampled[0])
             self.assert_docs_content(db, [doc for _, doc in sampled_docs])
 
             # Revert changes and expect saved context
             for doc_id, saved in saved_docs:
                 db._hash_document.return_value = self.get_document_hash(saved)
                 db._parse.return_value = saved
-                db.refresh(doc_id)
+                await db.refresh(doc_id)
             self.assert_docs_content(db, [doc for _, doc in saved_docs])
 
             # Restore IDs for sampled documents and expect their content
@@ -670,7 +670,7 @@ class TestDatabase:
                 )
 
             with pytest.raises(DocumentNotFoundError):
-                db.refresh(-1)
+                await db.refresh(-1)
 
     async def test_share_document(self, temp_documents: List[Document]):
         """

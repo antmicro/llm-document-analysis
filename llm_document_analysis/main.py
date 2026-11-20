@@ -320,7 +320,7 @@ def refresh(
     for entry in tqdm.tqdm(entries):
         assert entry.id
         try:
-            db.refresh(entry.id, force)
+            asyncio.run(db.refresh(entry.id, force))
         except (ParserException, DocumentNotFoundError) as error:
             Logger.warning(error)
         except ValueError as error:
