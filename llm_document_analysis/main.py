@@ -253,7 +253,7 @@ def create_components_database(
             db.add_component(name=component, doc_id=doc_id, url=url)
 
         if db.lightrag:
-            db.add_metadata(filename, values["info"])
+            asyncio.run(db.add_metadata(filename, values["info"]))
         else:
             db.add_payload(doc_id, values["info"])
 
