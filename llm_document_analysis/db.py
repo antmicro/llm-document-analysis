@@ -193,7 +193,7 @@ class Database(Configurable):
 
         return self.storage.get_document_id(query.to_storage_query(hash))
 
-    def remove_document(self, doc_id: DocId):
+    async def remove_document(self, doc_id: DocId):
         """
         Removes the document from the database.
 
@@ -211,7 +211,7 @@ class Database(Configurable):
 
         if not exists_hash:
             if self.lightrag:
-                self.rag.remove_file(doc_id)
+                await self.rag.remove_file(doc_id)
             else:
                 self.retriever.remove_embeddings(uuids)
             self.storage.remove_document_paragraphs(hash=entry.hash)
@@ -245,7 +245,7 @@ class Database(Configurable):
 
             if not exists_old or force:
                 if self.lightrag:
-                    self.rag.remove_file(doc_id)
+                    await self.rag.remove_file(doc_id)
                 else:
                     uuids = self.storage.get_document_sentence_uuids_by_hash(
                         hash=old_hash
