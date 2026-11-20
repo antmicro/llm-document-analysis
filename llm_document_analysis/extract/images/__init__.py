@@ -25,6 +25,7 @@ from llm_document_analysis.extract.images.pipeline import ImagePipeline
 from llm_document_analysis.extract.images.preprocessors import (
     ImagePreprocessor,
     PassthroughPreprocessor,
+    SharpenPreprocessor,
 )
 from llm_document_analysis.extract.images.routers import (
     ImageRouter,
@@ -52,5 +53,6 @@ __all__ = [
     "PlainFormatter",
     "PromptClassifier",
     "PromptExtractor",
+    "SharpenPreprocessor",
     "StaticClassifier",
 ]
