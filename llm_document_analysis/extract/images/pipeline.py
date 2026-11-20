@@ -13,6 +13,9 @@ from llm_document_analysis.extract.formats import ParserResult
 from llm_document_analysis.extract.images.classifiers import ImageClassifier
 from llm_document_analysis.extract.images.extractors import ImageExtractor
 from llm_document_analysis.extract.images.formatters import ImageFormatter
+from llm_document_analysis.extract.images.preprocessors import (
+    ImagePreprocessor,
+)
 from llm_document_analysis.extract.images.routers import ImageRouter
 from llm_document_analysis.extract.images.types import ImageInput
 
@@ -22,6 +25,7 @@ class ImagePipeline:
 
     def __init__(
         self,
+        preprocessor: ImagePreprocessor,
         classifier: ImageClassifier,
         router: ImageRouter,
         extractor: ImageExtractor,
@@ -32,6 +36,8 @@ class ImagePipeline:
 
         Parameters
         ----------
+        preprocessor : ImagePreprocessor
+            Stage preparing the image before the other stages
         classifier : ImageClassifier
             Stage assigning a label to the image
         router : ImageRouter
@@ -41,6 +47,7 @@ class ImagePipeline:
         formatter : ImageFormatter
             Stage turning the text into parser results
         """
+        self.preprocessor = preprocessor
         self.classifier = classifier
         self.router = router
         self.extractor = extractor
@@ -60,6 +67,7 @@ class ImagePipeline:
         ParserResult
             Text chunks extracted from the image
         """
+        image = self.preprocessor.preprocess(image)
         classification = self.classifier.classify(image)
         label = self.router.route(classification)
         extraction = self.extractor.extract(image, label)

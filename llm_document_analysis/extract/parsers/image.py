@@ -17,6 +17,7 @@ from llm_document_analysis.extract.images import (
     ImageFormatter,
     ImageInput,
     ImagePipeline,
+    ImagePreprocessor,
     ImageRouter,
 )
 from llm_document_analysis.extract.parsers.base import Parser
@@ -35,6 +36,7 @@ class ImageParser(
 
     def __init__(
         self,
+        preprocessor: str = "PassthroughPreprocessor",
         classifier: str = "StaticClassifier",
         router: str = "PassthroughRouter",
         extractor: str = "PromptExtractor",
@@ -46,6 +48,8 @@ class ImageParser(
 
         Parameters
         ----------
+        preprocessor : str
+            Name of the image preprocessor
         classifier : str
             Name of the image classifier
         router : str
@@ -58,6 +62,7 @@ class ImageParser(
             Configuration with parameters of the stages
         """
         self.pipeline = ImagePipeline(
+            preprocessor=ImagePreprocessor.from_name(preprocessor, config),
             classifier=ImageClassifier.from_name(classifier, config),
             router=ImageRouter.from_name(router, config),
             extractor=ImageExtractor.from_name(extractor, config),
