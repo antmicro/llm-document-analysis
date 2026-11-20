@@ -416,7 +416,7 @@ class LightRAGRetriever(Configurable):
 
         return chunking_func
 
-    def insert_file(
+    async def insert_file(
         self,
         doc: Document,
         doc_id: DocId,
@@ -446,9 +446,9 @@ class LightRAGRetriever(Configurable):
         self.rag.chunking_func = self._make_chunking_func(
             doc, storage, doc_hash, self.embedding_max_token_size
         )
-        self.rag.insert(formatted, file_paths=doc.path, ids=str(doc_id))
+        await self.rag.ainsert(formatted, file_paths=doc.path, ids=str(doc_id))
 
-    def remove_file(self, doc_id: DocId):
+    async def remove_file(self, doc_id: DocId):
         """
         Removes document entries from graph storage.
 
@@ -457,12 +457,9 @@ class LightRAGRetriever(Configurable):
         doc_id: DocId
             ID of the document
         """
-        from lightrag.utils import always_get_an_event_loop
+        await self.rag.adelete_by_doc_id(doc_id)
 
-        loop = always_get_an_event_loop()
-        loop.run_until_complete(self.rag.adelete_by_doc_id(doc_id))
-
-    def list_files(self) -> dict[str, Any]:
+    async def list_files(self) -> dict[str, Any]:
         """
         Lists documents in the LightRAG knowledge base.
 
@@ -472,14 +469,10 @@ class LightRAGRetriever(Configurable):
             Document IDs and additional information
         """
         from lightrag.base import DocStatus
-        from lightrag.utils import always_get_an_event_loop
 
-        loop = always_get_an_event_loop()
-        return loop.run_until_complete(
-            self.rag.get_docs_by_status(DocStatus.PROCESSED)
-        )
+        return await self.rag.get_docs_by_status(DocStatus.PROCESSED)
 
-    def add_metadata(self, doc_name: str, payload: dict[str, list[str]]):
+    async def add_metadata(self, doc_name: str, payload: dict[str, list[str]]):
         """
         Adds document metadata.
 
@@ -490,10 +483,7 @@ class LightRAGRetriever(Configurable):
         payload : dict[str, list[str]]
             Additional information about document
         """
-        from lightrag.utils import always_get_an_event_loop
-
-        loop = always_get_an_event_loop()
-        loop.run_until_complete(self.rag.metadata.upsert({doc_name: payload}))
+        await self.rag.metadata.upsert({doc_name: payload})
 
     async def get_metadata(self, results: list[Any]):
         for entry in results:
