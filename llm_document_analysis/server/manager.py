@@ -7,7 +7,6 @@
 Module with session mapping.
 """
 
-import asyncio
 from typing import Any, AsyncIterator, Iterable, Optional, Union
 
 from llama_cpp.llama_types import CreateCompletionStreamResponse
@@ -219,7 +218,7 @@ class SessionManager:
     # Documents #
     #############
 
-    def add_to_database(
+    async def add_to_database(
         self,
         id: str,
         path: str,
@@ -248,7 +247,7 @@ class SessionManager:
         DocId
             ID of the inserted document
         """
-        return self.session_mapping[id].add_to_database(
+        return await self.session_mapping[id].add_to_database(
             path,
             source_type,
             name,
@@ -283,7 +282,7 @@ class SessionManager:
             path, source_type, name, tag
         )
 
-    def remove_from_database(self, id: str, doc_id: DocId):
+    async def remove_from_database(self, id: str, doc_id: DocId):
         """
         Removes document entries from the database.
 
@@ -294,9 +293,9 @@ class SessionManager:
         doc_id: DocId
             Document ID
         """
-        self.session_mapping[id].remove_from_database(doc_id)
+        await self.session_mapping[id].remove_from_database(doc_id)
 
-    def refresh(self, id: str, doc_id: DocId):
+    async def refresh(self, id: str, doc_id: DocId):
         """
         Refreshes existing document in the context.
 
@@ -307,7 +306,7 @@ class SessionManager:
         doc_id : DocId
             Document ID
         """
-        self.session_mapping[id].refresh(doc_id)
+        await self.session_mapping[id].refresh(doc_id)
 
     def share_document(self, id: str, doc_id: DocId, user_id: UserId):
         """

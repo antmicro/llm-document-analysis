@@ -1029,7 +1029,7 @@ def remove_component(
 
 
 @worker_task(TaskType.ADD_USER_DOCS)
-def add_user_docs(
+async def add_user_docs(
     session_id: str,
     content: tuple[list[NewFileDescription], ChatId | None],
     logger: logging.Logger,
@@ -1084,7 +1084,7 @@ def add_user_docs(
 
         # Add to database
         try:
-            doc_id = manager.add_to_database(
+            doc_id = await manager.add_to_database(
                 id=session_id,
                 path=str(file_item.path),
                 source_type=source_type,
@@ -1121,7 +1121,7 @@ def add_user_docs(
 
 @worker_task(TaskType.REFRESH_USER_DOCS)
 @manage_user_task("Refresh")
-def refresh_user_docs(
+async def refresh_user_docs(
     session_id: str,
     doc_id: ManageUserDocArgs,
     logger: logging.Logger,
@@ -1144,7 +1144,7 @@ def refresh_user_docs(
         Result of the task
     """
     try:
-        manager.refresh(session_id, doc_id)
+        await manager.refresh(session_id, doc_id)
         code = FileActionCode.REFRESHED
     except ParserException:
         code = FileActionCode.FAILED_PARSE
