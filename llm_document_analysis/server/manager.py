@@ -54,7 +54,7 @@ class SessionManager:
     # State #
     #########
 
-    def prepare_model(
+    async def prepare_model(
         self,
         llm_model_name: str,
         config: Config,
@@ -76,7 +76,7 @@ class SessionManager:
 
         self.db = Database(**config.get(Database), config=config)
         if self.db.lightrag:
-            asyncio.run(self.db.initialize_lightrag())
+            await self.db.initialize_lightrag()
 
         llm = init_model_from_config(llm_model_name, config)
 

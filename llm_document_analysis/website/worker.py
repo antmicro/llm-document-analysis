@@ -1521,7 +1521,7 @@ def cleanup_expired_sessions(
 
 
 @worker_task(TaskType.SETUP)
-def setup(
+async def setup(
     _session_id: None,
     llm_parameters: tuple[str, Config],
     logger: logging.Logger,
@@ -1565,7 +1565,7 @@ def setup(
 
     console = Console()
     with console.status("Preparing environment\n"):
-        manager.prepare_model(
+        await manager.prepare_model(
             llm_model_name,
             config,
         )
