@@ -28,9 +28,11 @@ class Category(BaseModel):
 
 RULES = (
     "Describe only what is drawn in this image, not what similar figures "
-    "usually contain. Count repeated elements one by one and state the "
-    "count. Copy names, numbers, ranges and indices exactly as printed. "
-    "Mention line styles, colors and shading, and what they mark."
+    "usually contain. List repeated elements one by one instead of only "
+    "giving their count. Copy names, numbers, ranges and indices as "
+    "printed. When a label looks misprinted, give it as printed and the "
+    "text it most likely stands for. Mention line styles, colors and "
+    "shading, and what they mark."
 )
 
 CATEGORIES = {
@@ -38,10 +40,12 @@ CATEGORIES = {
         description="register map or table of bit fields with addresses",
         prompt=(
             "Write one row for each register: address, register name, "
-            "then every bit from the most to the least significant with "
-            "its field name, including bits that are 0, reserved or "
-            "unused. Then list the value ranges, encodings and footnotes. "
-            + RULES
+            "then its fields from the most to the least significant bit, "
+            "including bits that are 0, reserved or unused. Keep a field "
+            "that spans several bits as one entry with its bit range, "
+            "e.g. 'bits 15-12: MODE', read from the columns where the "
+            "cell starts and ends. Then list the value ranges, encodings "
+            "and footnotes. " + RULES
         ),
     ),
     "block-diagram": Category(
@@ -76,10 +80,12 @@ CATEGORIES = {
     "protocol-sequence": Category(
         description="timing diagram or sequence of bus transactions",
         prompt=(
-            "List the events in time order as numbered steps. For each "
-            "step, give who drives it, the signal or field name and the "
-            "exact bit values, read bit by bit. Include start and stop "
-            "conditions, acknowledgements and the timing labels. " + RULES
+            "List the events in time order as numbered steps, one step "
+            "for each box, even when the same box repeats. For each step, "
+            "give its shading or color, who drives it, the signal or field "
+            "name and the exact bit values, read bit by bit. Include start "
+            "and stop conditions, acknowledgements and the timing labels. "
+            + RULES
         ),
     ),
     "schematic": Category(
