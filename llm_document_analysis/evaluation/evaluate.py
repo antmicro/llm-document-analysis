@@ -159,8 +159,8 @@ def run_inference(
                 else {}
             )
             if db.lightrag:
-                prompt, paragraphs = db.graph_query(
-                    entry["question"], LOCAL_ID, keywords
+                prompt, paragraphs = asyncio.run(
+                    db.graph_query(entry["question"], LOCAL_ID, keywords)
                 )
             else:
                 paragraphs, _, _ = db.query(

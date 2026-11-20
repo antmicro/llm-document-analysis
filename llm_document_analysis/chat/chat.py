@@ -232,7 +232,7 @@ class Chat:
         )
 
         if db.lightrag:
-            context_prompt, paragraphs = db.graph_query(
+            context_prompt, paragraphs = await db.graph_query(
                 prompt, self.id, keywords
             )
             paragraph_ids = [p.par_id for p in paragraphs]

@@ -495,40 +495,6 @@ class LightRAGRetriever(Configurable):
         loop = always_get_an_event_loop()
         loop.run_until_complete(self.rag.metadata.upsert({doc_name: payload}))
 
-    def query(
-        self,
-        question: str,
-        documents: list[str] = [],
-        keywords: dict[str, list[str]] = {},
-        storage: Optional[Storage] = None,
-    ) -> tuple[str, list[SourcedParagraph]]:
-        """
-        Performs a query.
-
-        Parameters
-        ----------
-        question : str
-            Query text
-        documents : list[str]
-            IDs of documents in chat context
-        keywords : dict[str, list[str]]
-            Keywords to use for filtering
-        storage : Optional[Storage]
-            SQL storage used to resolve the page and bounding box
-            of the returned paragraphs
-
-        Returns
-        -------
-        tuple[str, list[SourcedParagraph]]
-            Prompt to pass to the model and a list of paragraphs
-        """
-        from lightrag.utils import always_get_an_event_loop
-
-        loop = always_get_an_event_loop()
-        return loop.run_until_complete(
-            self.aquery(question, documents, keywords, storage)
-        )
-
     async def get_metadata(self, results: list[Any]):
         for entry in results:
             filename = entry["file_path"].split("/")[-1]
@@ -634,7 +600,7 @@ class LightRAGRetriever(Configurable):
             for p in storage.get_document_paragraphs_by_hash(entry.hash)
         ]
 
-    async def aquery(
+    async def query(
         self,
         question: str,
         documents: list[str] = [],
