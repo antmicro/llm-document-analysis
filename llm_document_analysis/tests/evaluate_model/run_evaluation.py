@@ -93,13 +93,15 @@ def scrap_test_docs(db_location: str) -> Database:
     sources = ["./llm_document_analysis/tests/evaluate_model/docs/*.txt"]
 
     for source in tqdm.tqdm(expand_patterns(sources)):
-        doc_id = db.add_document(
-            DocumentInsertQueryDB(
-                path=str(source),
-                name=source.name,
-                source_type=SourceTypes.SPHINX_TEXT,
-                tag="",
-                owner_id=LOCAL_ID,
+        doc_id = asyncio.run(
+            db.add_document(
+                DocumentInsertQueryDB(
+                    path=str(source),
+                    name=source.name,
+                    source_type=SourceTypes.SPHINX_TEXT,
+                    tag="",
+                    owner_id=LOCAL_ID,
+                )
             )
         )
         db.add_chat_document(
@@ -179,13 +181,15 @@ def scrap_dataset_tables(
                 + table_renderer(entry.table.table)
             )
             file.seek(0)
-            doc_id = db.add_document(
-                DocumentInsertQueryDB(
-                    path=file.name,
-                    name=Path(file.name).name,
-                    source_type=SourceTypes.RAW,
-                    tag="",
-                    owner_id=LOCAL_ID,
+            doc_id = asyncio.run(
+                db.add_document(
+                    DocumentInsertQueryDB(
+                        path=file.name,
+                        name=Path(file.name).name,
+                        source_type=SourceTypes.RAW,
+                        tag="",
+                        owner_id=LOCAL_ID,
+                    )
                 )
             )
             db.add_chat_document(

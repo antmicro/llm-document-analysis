@@ -515,7 +515,7 @@ class Session:
     # Documents #
     #############
 
-    def add_to_database(
+    async def add_to_database(
         self,
         path: str,
         source_type: SourceTypes,
@@ -542,7 +542,7 @@ class Session:
         DocId
             ID of the created document
         """
-        return self.db.add_document(
+        return await self.db.add_document(
             DocumentInsertQueryDB(
                 path=path,
                 name=name,

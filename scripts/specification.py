@@ -5,6 +5,7 @@
 
 """Reduces components-specification.json."""
 
+import asyncio
 import io
 import json
 from pathlib import Path
@@ -179,13 +180,15 @@ def scrap(
     source_type = (
         SourceTypes.JSON_SPECIFICATION if split_nodes else SourceTypes.RAW
     )
-    doc_id = db.add_document(
-        DocumentInsertQueryDB(
-            path=str(specification_path),
-            name=specification_path.name,
-            source_type=source_type,
-            tag="",
-            owner_id=LOCAL_ID,
+    doc_id = asyncio.run(
+        db.add_document(
+            DocumentInsertQueryDB(
+                path=str(specification_path),
+                name=specification_path.name,
+                source_type=source_type,
+                tag="",
+                owner_id=LOCAL_ID,
+            )
         )
     )
     db.add_chat_document(

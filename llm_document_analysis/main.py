@@ -142,13 +142,15 @@ def scrap(
     # calculate embeddings and insert them
     for source in tqdm.tqdm(sources):
         try:
-            doc_id = db.add_document(
-                DocumentInsertQueryDB(
-                    path=str(source),
-                    name=source.name,
-                    source_type=sources_type,
-                    tag=name or "",
-                    owner_id=LOCAL_ID,
+            doc_id = asyncio.run(
+                db.add_document(
+                    DocumentInsertQueryDB(
+                        path=str(source),
+                        name=source.name,
+                        source_type=sources_type,
+                        tag=name or "",
+                        owner_id=LOCAL_ID,
+                    )
                 )
             )
             db.add_chat_document(

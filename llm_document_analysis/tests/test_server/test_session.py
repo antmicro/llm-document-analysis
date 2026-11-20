@@ -8,13 +8,14 @@ Module for testing `session.py`.
 """
 
 from pathlib import Path
-from unittest.mock import AsyncMock, Mock, create_autospec, patch
+from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 from uuid import uuid4
 
 import numpy as np
 import pytest
 
 from llm_document_analysis.chat.llms.base import ChatModel
+from llm_document_analysis.db import Database
 from llm_document_analysis.extract.formats import Document, SourcedParagraph
 from llm_document_analysis.retrieval.storage.entry import ChatEntry
 from llm_document_analysis.server.session import Session
@@ -31,7 +32,7 @@ class TestSession:
 
     def setup_method(self, method):
         """Initialize mocks and `Session`."""
-        self.mock_db = Mock()
+        self.mock_db = create_autospec(Database, instance=True)
         self.mock_db.query.return_value = (
             [
                 SourcedParagraph(
@@ -44,6 +45,7 @@ class TestSession:
             ],
             np.array([0.8]),
         )
+        self.mock_db.retriever = MagicMock()
         self.mock_db.retriever.rank.rank_paragraphs.return_value = np.array(
             [0.8]
         )
@@ -122,10 +124,10 @@ class TestSession:
             self.mock_chat.process_raw is False
         ), "Expected to change parameter to False"
 
-    def test_add_to_database(self, documents: list[Document]):
+    async def test_add_to_database(self, documents: list[Document]):
         """Tests that a document was added to the database."""
         for doc in documents:
-            self.session.add_to_database(
+            await self.session.add_to_database(
                 doc.path, doc.source_type, Path(doc.path).name, ""
             )
         assert self.mock_db.add_document.call_count == len(

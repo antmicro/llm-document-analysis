@@ -265,7 +265,7 @@ class TestDatabase:
             "to match the number of sentences in documents"
         )
 
-    def assert_document_addition_mocked(
+    async def assert_document_addition_mocked(
         self, docs: List[Document]
     ) -> Database:
         """
@@ -296,7 +296,7 @@ class TestDatabase:
 
             for doc in docs:
                 db._parse.return_value = doc
-                db.add_document(
+                await db.add_document(
                     DocumentInsertQueryDB(
                         path=doc.path,
                         name="",
@@ -333,7 +333,7 @@ class TestDatabase:
     @pytest.mark.parametrize(
         "fraction,repetitions", [(0.1, 5), (0.5, 5), (1.0, 5)]
     )
-    def test_batch_add_remove(
+    async def test_batch_add_remove(
         self, document_batch: List[Document], fraction: float, repetitions: int
     ):
         """
@@ -368,7 +368,7 @@ class TestDatabase:
         for doc in document_batch:
             db._hash_document.return_value = self.get_document_hash(doc)
             db._parse.return_value = doc
-            doc_id = db.add_document(
+            doc_id = await db.add_document(
                 DocumentInsertQueryDB(
                     path=doc.path,
                     name="",
@@ -406,7 +406,7 @@ class TestDatabase:
             for i, (_, doc) in enumerate(to_remove):
                 db._hash_document.return_value = self.get_document_hash(doc)
                 db._parse.return_value = doc
-                doc_id = db.add_document(
+                doc_id = await db.add_document(
                     DocumentInsertQueryDB(
                         path=doc.path,
                         name="",
@@ -426,7 +426,7 @@ class TestDatabase:
             db.remove_document(doc_id)
         self.assert_empty(db)
 
-    def test_add(self, temp_documents: List[Document]):
+    async def test_add(self, temp_documents: List[Document]):
         """
         Tests addition of the document to the database.
 
@@ -435,9 +435,9 @@ class TestDatabase:
         documents : List[Document]
             Documents to use
         """
-        self.assert_document_addition_mocked(temp_documents)
+        await self.assert_document_addition_mocked(temp_documents)
 
-    def test_remove(self, temp_documents: List[Document]):
+    async def test_remove(self, temp_documents: List[Document]):
         """
         Tests removal of the document from the database.
 
@@ -446,7 +446,7 @@ class TestDatabase:
         documents : List[Document]
             Documents to use
         """
-        db = self.assert_document_addition_mocked(temp_documents)
+        db = await self.assert_document_addition_mocked(temp_documents)
 
         module_path = "llm_document_analysis.db"
         mock_storage = module_path + ".SqliteStorage"
@@ -473,7 +473,7 @@ class TestDatabase:
         )
 
     @pytest.mark.xdist_group(name="qdrant")
-    def test_refresh_valid(self, temp_documents: List[Document]):
+    async def test_refresh_valid(self, temp_documents: List[Document]):
         """
         Tests refreshing of the documents in the context.
 
@@ -498,7 +498,7 @@ class TestDatabase:
         for i, doc in enumerate(temp_documents):
             db._parse.return_value = doc
             db._hash_document.return_value = self.get_document_hash(doc)
-            doc_id = db.add_document(
+            doc_id = await db.add_document(
                 DocumentInsertQueryDB(
                     path=doc.path,
                     name="",
@@ -542,7 +542,7 @@ class TestDatabase:
         "document_batch", ["kenning", "alkali-csd-projects"], indirect=True
     )
     @pytest.mark.parametrize("repetitions", [5])
-    def test_batch_refresh_context(
+    async def test_batch_refresh_context(
         self, document_batch: List[Document], repetitions: int
     ):
         """
@@ -583,7 +583,7 @@ class TestDatabase:
         for _, doc in docs:
             db._hash_document.return_value = self.get_document_hash(doc)
             db._parse.return_value = doc
-            db.add_document(
+            await db.add_document(
                 DocumentInsertQueryDB(
                     path=doc.path,
                     name="",
@@ -626,7 +626,7 @@ class TestDatabase:
             db.remove_document(doc_id)
         self.assert_empty(db)
 
-    def test_refresh_invalid(self, temp_documents: List[Document]):
+    async def test_refresh_invalid(self, temp_documents: List[Document]):
         """
         Tests refreshing of the documents when the wrong document is passed.
 
@@ -659,7 +659,7 @@ class TestDatabase:
             for i, doc in enumerate(temp_documents[1:], start=1):
                 db._parse.return_value = doc
                 db.storage.add_document.return_value = i
-                db.add_document(
+                await db.add_document(
                     DocumentInsertQueryDB(
                         path=doc.path,
                         name="",
@@ -672,7 +672,7 @@ class TestDatabase:
             with pytest.raises(DocumentNotFoundError):
                 db.refresh(-1)
 
-    def test_share_document(self, temp_documents: List[Document]):
+    async def test_share_document(self, temp_documents: List[Document]):
         """
         Tests granting a user access to a shared document.
 
@@ -681,7 +681,7 @@ class TestDatabase:
         documents : List[Document]
             Documents to use
         """
-        db = self.assert_document_addition_mocked(temp_documents)
+        db = await self.assert_document_addition_mocked(temp_documents)
         db.add_user("test_user")
 
         module_path = "llm_document_analysis.db"
@@ -701,7 +701,7 @@ class TestDatabase:
             "to match the number of documents"
         )
 
-    def test_get_document_entry(self, temp_documents: List[Document]):
+    async def test_get_document_entry(self, temp_documents: List[Document]):
         """
         Tests retrieving document entry.
 
@@ -710,7 +710,7 @@ class TestDatabase:
         documents : List[Document]
             Documents to use
         """
-        db = self.assert_document_addition_mocked(temp_documents)
+        db = await self.assert_document_addition_mocked(temp_documents)
 
         module_path = "llm_document_analysis.db"
         mock_storage = module_path + ".SqliteStorage"
