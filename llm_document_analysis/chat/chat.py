@@ -7,6 +7,7 @@
 Module containing chatting mechanism.
 """
 
+import asyncio
 import re
 import readline  # noqa
 import time
@@ -159,8 +160,10 @@ class Chat:
                 if prompt is None or len(prompt.strip()) == 0:
                     # Continue when prompt is empty
                     continue
-                entry = self.process(
-                    prompt, db, stream=self.streaming, raw=self.process_raw
+                entry = asyncio.run(
+                    self.process(
+                        prompt, db, stream=self.streaming, raw=self.process_raw
+                    )
                 )
                 if (
                     not self.streaming
