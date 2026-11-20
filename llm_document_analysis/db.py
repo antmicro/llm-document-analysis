@@ -123,7 +123,7 @@ class Database(Configurable):
     # Documents #
     #############
 
-    def add_document(self, query: DocumentInsertQueryDB) -> DocId:
+    async def add_document(self, query: DocumentInsertQueryDB) -> DocId:
         """
         Adds the document to the database.
 
@@ -151,7 +151,7 @@ class Database(Configurable):
             if self.lightrag:
                 # The LightRAG chunking step inserts the matching
                 # paragraphs into the storage
-                self.rag.insert_file(
+                await self.rag.insert_file(
                     doc, new_id, storage=self.storage, doc_hash=hash
                 )
             else:
@@ -216,7 +216,7 @@ class Database(Configurable):
                 self.retriever.remove_embeddings(uuids)
             self.storage.remove_document_paragraphs(hash=entry.hash)
 
-    def refresh(
+    async def refresh(
         self,
         doc_id: DocId,
         force: bool = False,
@@ -258,7 +258,7 @@ class Database(Configurable):
                 if self.lightrag:
                     # The LightRAG chunking step inserts the matching
                     # paragraphs into the storage
-                    self.rag.insert_file(
+                    await self.rag.insert_file(
                         doc,
                         doc_id,
                         storage=self.storage,
