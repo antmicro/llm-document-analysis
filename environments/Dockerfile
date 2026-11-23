@@ -1,3 +1,12 @@
+# syntax=docker/dockerfile:1
+
+FROM node:22 AS frontend
+WORKDIR /build
+COPY llm-interface/package.json llm-interface/package-lock.json llm-interface/
+RUN cd llm-interface && npm ci
+COPY llm-interface/ llm-interface/
+RUN cd llm-interface && npm run deploy
+
 FROM debian:bookworm
 
 ENV INST="env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends"
@@ -72,6 +81,8 @@ RUN $UVINST "opencv-python-headless==4.11.*"
 
 # Install the project without dependencies.
 COPY . /kenning-llm-document-analysis
+COPY --from=frontend /build/llm_document_analysis/website/frontend/ \
+    /kenning-llm-document-analysis/llm_document_analysis/website/frontend/
 RUN $UVINST --no-deps "/kenning-llm-document-analysis"
 RUN rm -rf /kenning-llm-document-analysis
 

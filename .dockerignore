@@ -1,4 +1,7 @@
 environments/*
+llm-interface/node_modules
+llm-interface/aesir/node_modules
+llm-interface/dist
 README.md
 .ci.yml
 .pre-commit-config.yaml
