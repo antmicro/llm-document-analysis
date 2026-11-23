@@ -1,4 +1,5 @@
 environments/*
+demo/*
 llm-interface/node_modules
 llm-interface/aesir/node_modules
 llm-interface/dist

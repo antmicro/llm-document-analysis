@@ -1,0 +1,51 @@
+[website]
+host = "0.0.0.0"
+port = 7777
+https = false
+server_resources = "./server_resources"
+
+[database]
+location = "/db"
+lightrag = true
+
+[logger]
+verbosity = "INFO"
+
+[llm]
+
+[llm.openai]
+model = "google/gemma-4-E2B-it"
+server = "vllm"
+port = 8000
+
+[lightragretriever]
+llm_model_name = "google/gemma-4-E2B-it"
+llm_base_url = "http://vllm:8000/v1"
+tokenizer = "sentence-transformers/all-MiniLM-L6-v2"
+embedding_model = "BAAI/bge-large-en-v1.5"
+embedding_dim = 1024
+workspace = "/db/lightrag"
+mode = "hybrid"
+entity_types = '''
+  Classify each entity using one of the following types. If no type fits, use `Other`.
+
+  - Device: Electronic components, integrated circuits, boards
+  - Project: Software tools, repositories
+  - Organization: Companies, institutions, government bodies, groups
+  - Concept: Abstract ideas, theories, principles, beliefs
+  - Method: Procedures, techniques, algorithms, workflows
+  - Data: Quantitative or structured information (statistics, datasets, measurements)
+  - Interface: Interfaces or pins of devices
+  - Feature: Functionalities of projects or devices
+  - Register: Hardware registers of devices
+  - Procedure: Functions, methods, implementations of features
+'''
+max_parallel_insert = 4
+llm_model_max_async = 8
+embedding_batch_num = 64
+embedding_func_max_async = 16
+llm_timeout = 1200
+llm_max_tokens = 9000
+
+[reranker.cross_encoder]
+name_or_path = "cross-encoder/ms-marco-MiniLM-L-12-v2"

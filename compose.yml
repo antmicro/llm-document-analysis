@@ -1,0 +1,39 @@
+services:
+  llm-analysis:
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+    restart: unless-stopped
+    runtime: nvidia
+    ports:
+      - "7777:7777"
+    volumes:
+      - llm-analysis-db:/db
+      - ./scripts/configs/compose.toml:/scripts/configs/compose.toml:ro
+    environment:
+      JWT_SECRET: 2ab843a883bc5ea1d19a0c699b909d2d72fe8d10dec0b7e8fe67d099e8846764
+    networks:
+      - llm-network
+    entrypoint: ["llm-analysis", "server", "--llm-model-name", "openai", "--config", "/scripts/configs/compose.toml"]
+
+  vllm:
+    image: vllm/vllm-openai:latest
+    restart: unless-stopped
+    runtime: nvidia
+    volumes:
+      - huggingface-cache:/root/.cache/huggingface
+    networks:
+      - llm-network
+    command: >
+      --model google/gemma-4-E2B-it
+      --host 0.0.0.0
+      --port 8000
+      --gpu-memory-utilization 0.7
+      --max_model_len 32768
+
+volumes:
+  llm-analysis-db:
+  huggingface-cache:
+
+networks:
+  llm-network:
