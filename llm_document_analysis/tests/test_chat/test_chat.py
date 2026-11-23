@@ -77,18 +77,18 @@ class TestChat:
                     flag in kwargs and kwargs[flag] is True
                 ), f"Expected to pass {flag} = True to chat model"
 
-    def test_start(self):
+    async def test_start(self):
         """Tests that `ntlk` is ensured and `ChatModel` is prepared."""
         nltk_func = "llm_document_analysis.chat.chat.ensure_nltk_corpus"
         _chat_func = "llm_document_analysis.chat.chat.Chat._chat"
 
         with patch(nltk_func) as nltk_func, patch(_chat_func) as _chat_func:
-            self.chat.start(self.mock_db)
+            await self.chat.start(self.mock_db)
             nltk_func.assert_called_once()
             self.mock_chat_model.prepare_model.assert_called_once()
             _chat_func.assert_called_once()
 
-    def test_chat(self, prompt_samples: List[str]):
+    async def test_chat(self, prompt_samples: List[str]):
         """
         Tests chatting with predefined prompts.
 
@@ -100,11 +100,11 @@ class TestChat:
         console_func = "llm_document_analysis.chat.chat.Chat.print_to_console"
 
         with patch(console_func):
-            self.chat.start(self.mock_db, prompt_samples)
+            await self.chat.start(self.mock_db, prompt_samples)
 
         self.validate_calls(prompt_samples)
 
-    def test_chat_raw(self, prompt_samples: List[str]):
+    async def test_chat_raw(self, prompt_samples: List[str]):
         """
         Tests chatting with predefined prompts in raw mode.
 
@@ -118,11 +118,11 @@ class TestChat:
         console_func = "llm_document_analysis.chat.chat.Chat.print_to_console"
 
         with patch(console_func):
-            self.chat.start(self.mock_db, prompt_samples)
+            await self.chat.start(self.mock_db, prompt_samples)
 
         self.validate_calls(prompt_samples, flag="raw")
 
-    def test_chat_streaming(self, prompt_samples: List[str]):
+    async def test_chat_streaming(self, prompt_samples: List[str]):
         """
         Tests chatting with predefined prompts in raw mode.
 
@@ -136,11 +136,11 @@ class TestChat:
         console_func = "llm_document_analysis.chat.chat.Chat.print_to_console"
 
         with patch(console_func):
-            self.chat.start(self.mock_db, prompt_samples)
+            await self.chat.start(self.mock_db, prompt_samples)
 
         self.validate_calls(prompt_samples, flag="stream")
 
-    def test_chat_stdin(self, monkeypatch, prompt_samples: List[str]):
+    async def test_chat_stdin(self, monkeypatch, prompt_samples: List[str]):
         """
         Tests chatting via standard input.
 
@@ -157,7 +157,7 @@ class TestChat:
 
         with patch(console_func):
             try:
-                self.chat.start(self.mock_db, prompt_samples)
+                await self.chat.start(self.mock_db, prompt_samples)
             except RuntimeError as error:
                 assert "StopIteration" in str(error), "Expected StopIteration"
 

@@ -7,7 +7,6 @@
 Module containing chatting mechanism.
 """
 
-import asyncio
 import re
 import readline  # noqa
 import time
@@ -103,7 +102,7 @@ class Chat:
         entries = db.get_chat_history_entries(chat_id=self.id)
         self.history = History(list(entries))
 
-    def start(
+    async def start(
         self,
         db: Database,
         prepared_questions: Optional[List[str]] = None,
@@ -126,11 +125,11 @@ class Chat:
             ensure_nltk_corpus()
             self.chat_model.prepare_model()
         try:
-            self._chat(db, prepared_questions)
+            await self._chat(db, prepared_questions)
         except KeyboardInterrupt:
             Logger.info("Chat interrupted with Keyboard exception")
 
-    def _chat(
+    async def _chat(
         self,
         db: Database,
         prepared_questions: Optional[List[str]] = None,
@@ -160,10 +159,8 @@ class Chat:
                 if prompt is None or len(prompt.strip()) == 0:
                     # Continue when prompt is empty
                     continue
-                entry = asyncio.run(
-                    self.process(
-                        prompt, db, stream=self.streaming, raw=self.process_raw
-                    )
+                entry = await self.process(
+                    prompt, db, stream=self.streaming, raw=self.process_raw
                 )
                 if (
                     not self.streaming

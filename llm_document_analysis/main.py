@@ -469,7 +469,7 @@ def chat(
         web_ui=False,
         streaming=streaming,
     )
-    chat.start(db, questions)
+    asyncio.run(chat.start(db, questions))
 
 
 def _run_server(llm_model_name, config):
