@@ -28,7 +28,7 @@ from llm_document_analysis.cli import (
     CLICommand,
     config_option_skip_non_existing,
 )
-from llm_document_analysis.config import Config, Recommended
+from llm_document_analysis.config import Config
 from llm_document_analysis.evaluation.metrics import (
     COMPARISON_METRICS,
     GRADES,
@@ -115,9 +115,7 @@ def ask_judge(judge: ChatModel, query: str) -> dict:
 
 @CLICommand([])
 def comparison(
-    judge_model_name: Annotated[
-        ModelNames, Recommended(ModelNames.MISTRAL)
-    ] = None,
+    judge_model_name: ModelNames = None,
     test_files: list[Path] = [],
     metric: ComparisonMetric = ComparisonMetric.correctness,
     result_file: Path = Path("result.json"),
@@ -130,7 +128,7 @@ def comparison(
 
     Parameters
     ----------
-    judge_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+    judge_model_name : ModelNames
         Name of the model used for evaluation
     test_files : list[Path]
         Paths to the files with test cases
@@ -185,9 +183,7 @@ def comparison(
 
 @CLICommand([])
 def grade(
-    judge_model_name: Annotated[
-        ModelNames, Recommended(ModelNames.MISTRAL)
-    ] = None,
+    judge_model_name: ModelNames = None,
     test_file: Path = Path("test.json"),
     result_file: Path = Path("grades.json"),
     config: Annotated[
@@ -199,7 +195,7 @@ def grade(
 
     Parameters
     ----------
-    judge_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+    judge_model_name : ModelNames
         Name of the model used for evaluation
     test_file : Path
         Path to the file with test cases

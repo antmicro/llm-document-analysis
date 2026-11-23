@@ -25,7 +25,7 @@ from llm_document_analysis.cli import (
     create_group_and_app,
     skipped_option,
 )
-from llm_document_analysis.config import Config, Configurable, Recommended
+from llm_document_analysis.config import Config, Configurable
 from llm_document_analysis.db import Database, DocumentInsertQueryDB
 from llm_document_analysis.extract.formats import ParserException
 from llm_document_analysis.extract.images import ImagePipelineStage
@@ -374,9 +374,7 @@ def query(
 
 @CLICommand([ChatModel, type(Logger)], configurable=True)
 def llm(
-    llm_model_name: Annotated[
-        ModelNames, Recommended(ModelNames.MISTRAL)
-    ] = None,
+    llm_model_name: ModelNames = None,
     question: Optional[str] = None,
     instructions: Optional[str] = None,
     config: Annotated[Config, config_option] = "llm-analysis.toml",
@@ -388,7 +386,7 @@ def llm(
 
     Parameters
     ----------
-    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+    llm_model_name : ModelNames
         Name of the model
     question : Optional[str]
         Question to be asked
@@ -427,9 +425,7 @@ def llm(
     configurable=True,
 )
 def chat(
-    llm_model_name: Annotated[
-        ModelNames, Recommended(ModelNames.MISTRAL)
-    ] = None,
+    llm_model_name: ModelNames = None,
     questions: Optional[List[str]] = None,
     with_history: bool = True,
     streaming: bool = False,
@@ -441,7 +437,7 @@ def chat(
 
     Parameters
     ----------
-    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+    llm_model_name : ModelNames
         Name of the model
     questions : Optional[List[str]]
         Question to ask model and exit,
@@ -551,9 +547,7 @@ def _run_server(llm_model_name, config):
     configurable=True,
 )
 def server(
-    llm_model_name: Annotated[
-        ModelNames, Recommended(ModelNames.MISTRAL)
-    ] = None,
+    llm_model_name: ModelNames = None,
     config: Annotated[Config, config_option] = "llm-analysis.toml",
     reload: Optional[bool] = False,
 ):
@@ -562,7 +556,7 @@ def server(
 
     Parameters
     ----------
-    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+    llm_model_name : ModelNames
         Name of the model
     config : Annotated[Config, config_option]
         Configuration.

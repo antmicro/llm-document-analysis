@@ -32,7 +32,7 @@ from llm_document_analysis.cli import (
     CLICommand,
     config_option_skip_non_existing,
 )
-from llm_document_analysis.config import Config, Recommended
+from llm_document_analysis.config import Config
 from llm_document_analysis.db import Database
 from llm_document_analysis.evaluation.dataset import (
     get_document,
@@ -237,9 +237,7 @@ def answer_from_image(db: Database, config: Config, entry: dict) -> dict:
 
 @CLICommand([Database])
 def run_inference(
-    llm_model_name: Annotated[
-        ModelNames, Recommended(ModelNames.MISTRAL)
-    ] = None,
+    llm_model_name: ModelNames = None,
     dataset: str = "all",
     test_file: Path = Path("test.json"),
     only_context: bool = False,
@@ -254,7 +252,7 @@ def run_inference(
 
     Parameters
     ----------
-    llm_model_name : Annotated[ModelNames, Recommended(ModelNames.MISTRAL)]
+    llm_model_name : ModelNames
         Name of the model used for generation
     dataset : str
         Name of the dataset
