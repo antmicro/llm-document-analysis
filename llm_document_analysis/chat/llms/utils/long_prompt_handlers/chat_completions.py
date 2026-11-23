@@ -97,7 +97,7 @@ class ChatCompletionsHandler(LongPromptHandler):
             )
             return "ERROR: Context is too long to process"
         Logger.warning("Chat context is too long, summarizing...")
-        _, kwargs["history"] = self._handle(
+        _, kwargs["history"] = await self._handle(
             prompt=prompt, history=messages[:-1]
         )
         return await self.model._generate(

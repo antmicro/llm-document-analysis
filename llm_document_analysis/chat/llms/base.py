@@ -163,7 +163,7 @@ class ChatModel(config.Configurable, ABC):
 
         torch.cuda.empty_cache()
 
-    def create_request(
+    async def create_request(
         self,
         prompt: str,
         instructions: Optional[str] = None,
@@ -210,7 +210,7 @@ class ChatModel(config.Configurable, ABC):
                 "LongPromptHandler is not prepared, but ensure_max_length is used"  # noqa: E501
             )
         elif ensure_max_length:
-            return self.long_prompt_handler.handle(
+            return await self.long_prompt_handler.handle(
                 prompt,
                 instructions,
                 context,
@@ -274,7 +274,7 @@ class ChatModel(config.Configurable, ABC):
                 **kwargs,
             ), None, None
         else:
-            request, summary = self.create_request(
+            request, summary = await self.create_request(
                 prompt=prompt,
                 instructions=instructions,
                 context=context,

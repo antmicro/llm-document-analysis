@@ -142,7 +142,7 @@ class TestSinglePromptHandler:
         chat_model.tokenizer = Mock()
         _ = SinglePromptHandler(chat_model)
 
-    def test_handle_short(self):
+    async def test_handle_short(self):
         """Tests `handle` method when length of tokens is valid."""
         self.setup_handle()
         for sample in self.samples:
@@ -150,12 +150,12 @@ class TestSinglePromptHandler:
 
             with patch.object(SinglePromptHandler, "_handle") as mock__handle:
                 handler = SinglePromptHandler(self.chat_model)
-                structure, summarized = handler.handle(None)
+                structure, summarized = await handler.handle(None)
                 assert structure == "structure"
                 assert not summarized
                 mock__handle.assert_not_called()
 
-    def test_handle_long(self):
+    async def test_handle_long(self):
         """Tests `handle` method when length of tokens is invalid."""
         self.setup_handle(valid=False)
         for sample in self.samples:
@@ -167,7 +167,7 @@ class TestSinglePromptHandler:
                 return_value=("summarized_prompt", "summary"),
             ) as mock__handle:
                 handler = SinglePromptHandler(self.chat_model)
-                structure, summarized = handler.handle(None)
+                structure, summarized = await handler.handle(None)
                 assert structure == "summarized_prompt"
                 assert summarized == "summary"
                 mock__handle.assert_called()
@@ -236,7 +236,7 @@ class TestSinglePromptHandler:
             (0.2, 2048, 512, (1.0, 0.2, 0.2, 0.2, 0.2), 5),
         ],
     )
-    def test__handle(
+    async def test__handle(
         self,
         decay: float,
         max_len: int,
@@ -305,7 +305,7 @@ class TestSinglePromptHandler:
             _tokenize, summarize_history
         )
 
-        summarize_history._handle(
+        await summarize_history._handle(
             prompt=prompt,
             history=history,
             historical_context=historical_context,

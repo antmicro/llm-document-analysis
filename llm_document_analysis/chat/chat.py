@@ -210,9 +210,7 @@ class Chat:
         if self.command_handler and self.command_handler.is_system_command(
             prompt
         ):
-            return HistoryEntry(
-                response=await self.command_handler.handle(prompt)
-            )
+            return HistoryEntry(response=self.command_handler.handle(prompt))
 
         if use_console_status and not stream:
             msg = "Generating response\n"
