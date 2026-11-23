@@ -9,7 +9,7 @@ Module for testing `SinglePromptHandler`.
 
 import types
 from typing import List, Optional, Tuple
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -293,9 +293,9 @@ class TestSinglePromptHandler:
 
         # Mock chat summarization
         chat_model = Mock()
-        chat_model._generate.side_effect = lambda input: input[
-            : int(len(input) * decay)
-        ]
+        chat_model._generate = AsyncMock(
+            side_effect=lambda input: input[: int(len(input) * decay)]
+        )
 
         # Initialize SinglePromptHandler
         summarize_history = SinglePromptHandler(chat_model, "")

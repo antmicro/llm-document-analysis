@@ -46,7 +46,7 @@ class LongPromptHandler(ABC):
         self.tokenizer = self.model.tokenizer
 
     @abstractmethod
-    def _handle(
+    async def _handle(
         self,
         prompt: str,
         instructions: Optional[str] = None,
@@ -83,7 +83,7 @@ class LongPromptHandler(ABC):
         """
         ...
 
-    def handle(
+    async def handle(
         self,
         prompt: str,
         instructions: Optional[str] = None,
@@ -139,7 +139,7 @@ class LongPromptHandler(ABC):
                 return request_tokens, None
             return structure, None
 
-        return self._handle(
+        return await self._handle(
             prompt,
             instructions,
             context,

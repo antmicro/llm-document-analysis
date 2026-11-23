@@ -42,7 +42,7 @@ class ChatCompletionsHandler(LongPromptHandler):
     ) -> Optional[str]:
         return None
 
-    def _handle(
+    async def _handle(
         self,
         prompt: str,
         instructions: Optional[str] = None,
@@ -53,7 +53,7 @@ class ChatCompletionsHandler(LongPromptHandler):
     ) -> Tuple[str, List[HistoryEntry]]:
         summary = []
         if history:
-            summarized_history = self.model._generate(
+            summarized_history = await self.model._generate(
                 prompt=self.summarize_prompt, history=history
             )
             summary = [
@@ -81,7 +81,7 @@ class ChatCompletionsHandler(LongPromptHandler):
                 )
         return messages
 
-    def _summarize_and_retry(
+    async def summarize_and_retry(
         self,
         prompt: str,
         messages: list[dict],
@@ -100,6 +100,6 @@ class ChatCompletionsHandler(LongPromptHandler):
         _, kwargs["history"] = self._handle(
             prompt=prompt, history=messages[:-1]
         )
-        return self.model._generate(
+        return await self.model._generate(
             prompt, stream, _retry=_retry + 1, **kwargs
         )

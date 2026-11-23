@@ -19,7 +19,7 @@ from llm_document_analysis.chat.llms.utils.long_prompt_handlers.base import (
 class DebugHandler(LongPromptHandler):
     """Internal class handling prompts longer than max response size."""
 
-    def _handle(
+    async def _handle(
         self,
         prompt: str,
         instructions: Optional[str] = None,

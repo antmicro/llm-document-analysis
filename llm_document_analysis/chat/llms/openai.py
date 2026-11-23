@@ -97,7 +97,7 @@ class OpenAIChat(ChatModel, config.Configurable):
                 temperature=kwargs.get("temperature"),
             )
         except BadRequestError:
-            response = self.long_prompt_handler.summarize_and_retry(
+            response = await self.long_prompt_handler.summarize_and_retry(
                 prompt=prompt,
                 messages=messages,
                 stream=stream,

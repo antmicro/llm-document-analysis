@@ -87,7 +87,7 @@ class SinglePromptHandler(LongPromptHandler):
             return to_summarize
         return None
 
-    def _handle(
+    async def _handle(
         self,
         prompt: str,
         instructions: Optional[str] = None,
@@ -143,7 +143,7 @@ class SinglePromptHandler(LongPromptHandler):
                     history = history[1:]
             Logger.info("History and context is too long, summarizing")
             Logger.debug(f"To summarize: {to_sum}")
-            summary = self.model._generate(to_sum)
+            summary = await self.model._generate(to_sum)
             Logger.debug(f"Summary: {summary}")
         used_context = context[:] if context else []
         # Make sure request is not too long
