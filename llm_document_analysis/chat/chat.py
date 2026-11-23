@@ -10,10 +10,17 @@ Module containing chatting mechanism.
 import re
 import readline  # noqa
 import time
-from typing import AsyncIterator, Iterator, List, Optional, Tuple, Union
+from typing import (
+    TYPE_CHECKING,
+    AsyncIterator,
+    Iterator,
+    List,
+    Optional,
+    Tuple,
+    Union,
+)
 from uuid import uuid4
 
-from llama_cpp.llama_types import CreateCompletionStreamResponse
 from rich.text import Text
 
 from llm_document_analysis.chat.commands.command_handler import CommandHandler
@@ -29,6 +36,9 @@ from llm_document_analysis.extract.formats import build_references
 from llm_document_analysis.extract.scraping import ensure_nltk_corpus
 from llm_document_analysis.retrieval.storage.entry import UserId
 from llm_document_analysis.utils.logger import Logger
+
+if TYPE_CHECKING:
+    from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 
 class Chat:
@@ -180,7 +190,7 @@ class Chat:
         stream: bool = False,
         raw: bool = False,
         user_id: UserId = LOCAL_ID,
-    ) -> Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]:
+    ) -> Union[HistoryEntry, AsyncIterator["CreateCompletionStreamResponse"]]:
         """
         Processes a prompt and saves the history entry.
 
@@ -334,12 +344,12 @@ class Chat:
 
     async def _update_history_on_stream_end(
         self,
-        stream: AsyncIterator[CreateCompletionStreamResponse],
+        stream: AsyncIterator["CreateCompletionStreamResponse"],
         history_entry: HistoryEntry,
         db: Database,
         user_id: UserId,
         paragraph_ids: list[int],
-    ) -> AsyncIterator[CreateCompletionStreamResponse]:
+    ) -> AsyncIterator["CreateCompletionStreamResponse"]:
         """
         Wraps a response stream, accumulating the full response text.
 

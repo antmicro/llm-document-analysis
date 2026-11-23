@@ -12,6 +12,7 @@ from __future__ import annotations
 import gc
 from abc import ABC, abstractmethod
 from typing import (
+    TYPE_CHECKING,
     Any,
     Dict,
     Generator,
@@ -25,7 +26,6 @@ from typing import (
 )
 
 import json_repair
-from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 from llm_document_analysis import config
 from llm_document_analysis.chat.history import HistoryEntry
@@ -43,6 +43,9 @@ from llm_document_analysis.chat.llms.utils.prompts import (
     EXTRACT_KEYWORDS,
     EXTRACT_KEYWORDS_EXAMPLES,
 )
+
+if TYPE_CHECKING:
+    from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 
 class ChatModel(config.Configurable, ABC):
@@ -121,7 +124,7 @@ class ChatModel(config.Configurable, ABC):
         prompt: str,
         stream: bool = False,
         **kwargs,
-    ) -> Union[str, Iterator[CreateCompletionStreamResponse]]:
+    ) -> Union[str, Iterator["CreateCompletionStreamResponse"]]:
         """
         Generates answer to given prompt with additional information.
 

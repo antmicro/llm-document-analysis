@@ -7,9 +7,7 @@
 Module with session mapping.
 """
 
-from typing import Any, AsyncIterator, Iterable, Optional, Union
-
-from llama_cpp.llama_types import CreateCompletionStreamResponse
+from typing import TYPE_CHECKING, Any, AsyncIterator, Iterable, Optional, Union
 
 from llm_document_analysis.chat.chat import Chat
 from llm_document_analysis.chat.history import HistoryEntry
@@ -33,6 +31,9 @@ from llm_document_analysis.utils.global_types import SourceTypes
 from llm_document_analysis.website.message_types import (
     Capabilities,
 )
+
+if TYPE_CHECKING:
+    from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 
 class SessionManager:
@@ -705,7 +706,7 @@ class SessionManager:
 
     async def request(
         self, id: str, chat_id: ChatId, content: str, stream: bool = False
-    ) -> Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]:
+    ) -> Union[HistoryEntry, AsyncIterator["CreateCompletionStreamResponse"]]:
         """
         Assigns an incoming query to a chat.
         This method should be called in worker_main.

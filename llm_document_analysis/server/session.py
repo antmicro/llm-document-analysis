@@ -7,9 +7,7 @@
 Module with session management.
 """
 
-from typing import Any, AsyncIterator, Iterable, Optional, Union
-
-from llama_cpp.llama_types import CreateCompletionStreamResponse
+from typing import TYPE_CHECKING, Any, AsyncIterator, Iterable, Optional, Union
 
 from llm_document_analysis.chat.chat import Chat
 from llm_document_analysis.chat.commands.command_handler import CommandHandler
@@ -40,6 +38,9 @@ from llm_document_analysis.utils.logger import Logger
 from llm_document_analysis.website.message_types import (
     Capabilities,
 )
+
+if TYPE_CHECKING:
+    from llama_cpp.llama_types import CreateCompletionStreamResponse
 
 
 class PermissionError(Exception):
@@ -409,7 +410,7 @@ class Session:
         prompt: str,
         stream: bool = False,
         raw: bool = False,
-    ) -> Union[HistoryEntry, AsyncIterator[CreateCompletionStreamResponse]]:
+    ) -> Union[HistoryEntry, AsyncIterator["CreateCompletionStreamResponse"]]:
         """
         Processes a request.
 
