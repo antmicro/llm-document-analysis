@@ -103,9 +103,6 @@ SHARED_DICT["current_uuid"] = ""
 read_stream_conn = None
 write_conn = None
 
-# Path to the directory for storing uploaded files
-server_resources = Path("./server_resources")
-
 # Amount of seconds between two server errors for the latter to be
 # handled. If time does not exceed the given interval, the server
 # stops

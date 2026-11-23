@@ -130,7 +130,12 @@ def scrap(
         from llm_document_analysis.website.backend import ServerWithWorker
 
         try:
-            sources = ServerWithWorker.share(name, sources, Logger)
+            sources = ServerWithWorker.share(
+                name,
+                sources,
+                Logger,
+                server_resources=config.get(Website).get("server_resources"),
+            )
         except ValueError:
             raise typer.BadParameter(f'Tag name "{name}"')
 
@@ -484,7 +489,6 @@ def _run_server(llm_model_name, config):
     import socketio
     from uvicorn import run
 
-    import llm_document_analysis.website.worker as worker
     from llm_document_analysis.utils.logger import ServerEndpointFilter
 
     if llm_model_name is None:
@@ -503,10 +507,10 @@ def _run_server(llm_model_name, config):
         expose_local_documents=config.get(Website).get(
             "expose_local_documents"
         ),
+        server_resources=config.get(Website).get("server_resources"),
         config=config,
     )
 
-    worker.server_resources = config.get(Website).get("server_resources")
     asgi_app = socketio.ASGIApp(sio, web_app)
     run(
         asgi_app,

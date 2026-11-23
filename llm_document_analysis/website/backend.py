@@ -92,7 +92,6 @@ from llm_document_analysis.website.worker import (
     WorkerFuncArgs,
     add_request,
     run_background_communication,
-    server_resources,
     stop_all,
 )
 
@@ -217,6 +216,8 @@ class ServerWithWorker(FastAPI):
     DEFAULT_APP = ""
     SESSION_APP = "/session"
     SHARED_RESOURCES = "shared"
+    # Default path to the directory for storing uploaded files
+    DEFAULT_SERVER_RESOURCES = Path("./server_resources")
 
     def __init__(
         self,
@@ -229,6 +230,7 @@ class ServerWithWorker(FastAPI):
         polling_time: float = 0.2,
         error_cooldown: int = 60 * ERROR_COOLDOWN_MINUTES,
         expose_local_documents: bool = False,
+        server_resources: Path = DEFAULT_SERVER_RESOURCES,
         config: Config | None = None,
     ):
         """
@@ -257,6 +259,8 @@ class ServerWithWorker(FastAPI):
             stops
         expose_local_documents : bool
             Adds documents with local user to web chat context
+        server_resources : Path
+            Path to the directory for storing uploaded files
         config : Config | None
             Configuration
         """
@@ -347,7 +351,10 @@ class ServerWithWorker(FastAPI):
         # to ensure it can catch all exceptions, from endpoints
         # and other middlewares
         self.app_session.middleware("http")(self.catch_exceptions)
-        server_resources.mkdir(parents=True, exist_ok=True)
+        self.server_resources = Path(
+            server_resources or self.DEFAULT_SERVER_RESOURCES
+        )
+        self.server_resources.mkdir(parents=True, exist_ok=True)
 
         self.register_endpoints(
             endpoints,
@@ -389,7 +396,11 @@ class ServerWithWorker(FastAPI):
 
     @classmethod
     def share(
-        cls, tag: str, sources: list[str], logger: logging.Logger
+        cls,
+        tag: str,
+        sources: list[str],
+        logger: logging.Logger,
+        server_resources: Path = DEFAULT_SERVER_RESOURCES,
     ) -> list[str]:
         """
         Create shared resources.
@@ -402,6 +413,8 @@ class ServerWithWorker(FastAPI):
             Sources to share
         logger : logging.Logger
             Object creating logs
+        server_resources : Path
+            Path to the directory for storing uploaded files
 
         Returns
         -------
@@ -416,6 +429,9 @@ class ServerWithWorker(FastAPI):
         if not cls._is_valid_tag(tag):
             raise ValueError
 
+        server_resources = Path(
+            server_resources or cls.DEFAULT_SERVER_RESOURCES
+        )
         shared_tag = server_resources / cls.SHARED_RESOURCES / tag
         shared_tag.mkdir(parents=True, exist_ok=True)
 
@@ -699,7 +715,7 @@ class ServerWithWorker(FastAPI):
         )
         self.create_background_task(future)
 
-        session_path = worker.server_resources / session_id
+        session_path = self.server_resources / session_id
         session_path.mkdir(parents=True, exist_ok=True)
 
         return token_item
@@ -1110,7 +1126,7 @@ class ServerWithWorker(FastAPI):
         ValueError
             Raised when a given tag does not exist
         """
-        shared_tag = server_resources / self.SHARED_RESOURCES / tag
+        shared_tag = self.server_resources / self.SHARED_RESOURCES / tag
         if not shared_tag.is_dir():
             raise SharedTagNotFound
 
