@@ -27,11 +27,26 @@
     <body>
         <llm-interface></llm-interface>
         <script>
+            const uuid4 = () =>
+                [...crypto.getRandomValues(new Uint8Array(16))]
+                    .map((b, i) =>
+                        (i === 6 ? (b & 0x0f) | 0x40 : i === 8 ? (b & 0x3f) | 0x80 : b)
+                            .toString(16)
+                            .padStart(2, '0')
+                    )
+                    .join('')
+                    .replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+
             customElements.whenDefined('llm-interface').then(() => {
                 const el = document.querySelector('llm-interface');
                 const params = new URLSearchParams(location.search);
+                let username = params.get('user');
+                if (!username) {
+                    username = sessionStorage.getItem('anonymous-user') || uuid4();
+                    sessionStorage.setItem('anonymous-user', username);
+                }
+                el.username = username;
                 el.apiRootUrl = window.location.origin;
-                el.username = params.get('user') || 'user';
                 el.devices = {};
                 el.gotoDevice = () => {};
                 el.autofocus = true;
