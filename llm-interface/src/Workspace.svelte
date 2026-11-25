@@ -329,21 +329,9 @@
                     const decoder = new TextDecoder();
                     let buffer = '';
 
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
-
-                        buffer += decoder.decode(value, { stream: !done });
-
-                        const lines = buffer.split('\n');
-                        buffer = lines.pop();
-                        let chunk = {};
-
-                        for (const line of lines) {
-                            if (!line.trim()) continue;
-                            chunk = JSON.parse(line);
-                        }
-
+                    const processLine = (line) => {
+                        if (!line.trim()) return;
+                        const chunk = JSON.parse(line);
                         if (currentMessage == '') {
                             addToChatHistory('', 'agent');
                         }
@@ -352,6 +340,31 @@
                         } else {
                             currentReferences = chunk.data;
                         }
+                    };
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+
+                        buffer += decoder.decode(value, { stream: !done });
+
+                        const lines = buffer.split('\n');
+                        buffer = lines.pop();
+
+                        for (const line of lines) {
+                            processLine(line);
+                        }
+
+                        chatHistory.update((curr) => {
+                            const updated = [...curr];
+                            updated[updated.length - 1].response = currentMessage;
+                            updated[updated.length - 1].references = currentReferences;
+                            return updated;
+                        });
+                    }
+
+                    if (buffer.trim()) {
+                        processLine(buffer);
                         chatHistory.update((curr) => {
                             const updated = [...curr];
                             updated[updated.length - 1].response = currentMessage;
