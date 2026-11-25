@@ -1,6 +1,7 @@
 <svelte:options customElement="llm-interface" />
 
 <script>
+    import DOMPurify from 'dompurify';
     import { AesirButton, AesirDialog, AesirDropdown, AesirInput, AesirIcon, AesirScrollArea, AesirSidebar } from '$aesir/src';
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
@@ -570,7 +571,7 @@
                                 </div>
                             {:else}
                                 <article class="assistant-message" aria-live="polite">
-                                    <div>{@html marked(msg.response ?? '')}</div>
+                                    <div>{@html DOMPurify.sanitize(marked(msg.response ?? ''))}</div>
                                     {#if msg.references}
                                         {@const groups = buildSourceGroups(msg.references)}
                                         {#if groups.length}
