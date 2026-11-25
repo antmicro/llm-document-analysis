@@ -1,0 +1,24 @@
+[website]
+host = "0.0.0.0"
+port = 7777
+https = false
+server_resources = "./server_resources"
+
+[database]
+location = "/db"
+
+[logger]
+verbosity = "INFO"
+
+[llm]
+
+[llm.openai]
+model = "gemma4:e2b"
+server = "ollama"
+port = 11434
+
+[encoder.bge_m3]
+name_or_path = "BAAI/bge-m3"
+
+[reranker.cross_encoder]
+name_or_path = "cross-encoder/ms-marco-MiniLM-L-12-v2"

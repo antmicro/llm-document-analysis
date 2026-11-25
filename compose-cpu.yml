@@ -2,37 +2,39 @@ services:
   llm-analysis:
     build:
       context: .
-      dockerfile: demo/Dockerfile
+      dockerfile: demo-cpu/Dockerfile
     restart: unless-stopped
-    runtime: nvidia
     ports:
       - "7777:7777"
     volumes:
       - llm-analysis-db:/db
-      - ./scripts/configs/compose.toml:/scripts/configs/compose.toml:ro
+      - huggingface-cache:/root/.cache/huggingface
+      - ./scripts/configs/compose-cpu.toml:/scripts/configs/compose.toml:ro
     environment:
       JWT_SECRET: 2ab843a883bc5ea1d19a0c699b909d2d72fe8d10dec0b7e8fe67d099e8846764
     networks:
       - llm-network
     entrypoint: ["llm-analysis", "server", "--llm-model-name", "openai", "--config", "/scripts/configs/compose.toml"]
 
-  vllm:
-    image: vllm/vllm-openai:latest
+  ollama:
     restart: unless-stopped
-    runtime: nvidia
+    image: docker.io/ollama/ollama:latest
+    ports:
+      - "11434:11434"
     volumes:
-      - huggingface-cache:/root/.cache/huggingface
+      - ./scripts/run_ollama.sh:/scripts/run_ollama.sh:ro
+      - ollama-cache:/root/.ollama
     networks:
       - llm-network
-    command: >
-      --model google/gemma-4-E2B-it
-      --host 0.0.0.0
-      --port 8000
-      --gpu-memory-utilization 0.7
-      --max_model_len 32768
+    environment:
+      OLLAMA_HOST: 0.0.0.0
+      OLLAMA_CONTEXT_LENGTH: 8192
+    tty: true
+    entrypoint: ["/bin/sh", "/scripts/run_ollama.sh", "gemma4:e2b"]
 
 volumes:
   llm-analysis-db:
+  ollama-cache:
   huggingface-cache:
 
 networks:
