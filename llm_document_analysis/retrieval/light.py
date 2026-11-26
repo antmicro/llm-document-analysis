@@ -13,11 +13,11 @@ from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
-from langchain_text_splitters import MarkdownHeaderTextSplitter
 from transformers import AutoModel, AutoTokenizer
 
 from llm_document_analysis.config import Config, Configurable
 from llm_document_analysis.extract.formats import (
+    BBox,
     Document,
     Paragraph,
     SourcedParagraph,
@@ -39,89 +39,6 @@ if TYPE_CHECKING:
 
 LLM_MODEL_NAME = None
 LLM_BASE_URL = None
-
-
-def chunking_func(
-    tokenizer: "Tokenizer",
-    content: str,
-    split_by_character: str | None = None,
-    split_by_character_only: bool = False,
-    chunk_overlap_token_size: int = 100,
-    chunk_token_size: int = 1200,
-) -> list[dict[str, Any]]:
-    """
-    Custom chunking function.
-    Joins paragraphs until chunk size is reached.
-
-    Parameters
-    ----------
-    tokenizer : Tokenizer
-        Tokenizer to use when counting tokens
-    content : str
-        Document text
-    split_by_character: str | None
-        Character used as chunk separator
-    split_by_character_only: bool
-        Do not split by token count
-    chunk_overlap_token_size : int
-        Number of overlapping tokens
-    chunk_token_size : int
-        Minimal size of a chunk
-
-    Returns
-    -------
-    list[dict[str, Any]]
-        Chunks in the format expected by LightRAG.
-    """
-    markdown_splitter = MarkdownHeaderTextSplitter(
-        [
-            ("#", "Header 1"),
-            ("##", "Header 2"),
-            ("###", "Header 3"),
-        ]
-    )
-    splits = markdown_splitter.split_text(content)
-
-    token_count = 0
-    index = 0
-    headings = []
-    paragraph = []
-    results = []
-
-    for split in splits:
-        current_headings = list(split.metadata.values())
-        headings.extend(current_headings)
-
-        current_paragraph = (
-            "\n".join(current_headings) + "\n" + split.page_content
-        )
-        paragraph.append(current_paragraph)
-
-        tokens = len(tokenizer.encode(current_paragraph))
-        token_count += tokens
-
-        if token_count >= chunk_token_size:
-            results.append(
-                {
-                    "tokens": token_count,
-                    "content": "\n".join(paragraph),
-                    "chunk_order_index": index,
-                }
-            )
-            token_count = tokens
-            headings = current_headings
-            paragraph = [current_paragraph]
-            index += 1
-
-    results.append(
-        {
-            "tokens": token_count,
-            "content": "\n".join(paragraph),
-            "chunk_order_index": index,
-        }
-    )
-
-    return results
 
 
 def chunk_paragraphs(
@@ -328,7 +245,6 @@ class LightRAGRetriever(Configurable):
                 ),
             ),
             tokenizer=self.tokenizer,
-            chunking_func=chunking_func,
             addon_params={"entity_types_guidance": self.entity_types}
             if self.entity_types
             else {},
@@ -496,6 +412,7 @@ class LightRAGRetriever(Configurable):
         question: str,
         documents: list[str] = [],
         keywords: dict[str, list[str]] = {},
+        storage: Optional[Storage] = None,
     ) -> tuple[str, list[SourcedParagraph]]:
         """
         Performs a query.
@@ -508,6 +425,9 @@ class LightRAGRetriever(Configurable):
             IDs of documents in chat context
         keywords : dict[str, list[str]]
             Keywords to use for filtering
+        storage : Optional[Storage]
+            SQL storage used to resolve the page and bounding box
+            of the returned paragraphs
 
         Returns
         -------
@@ -518,7 +438,7 @@ class LightRAGRetriever(Configurable):
 
         loop = always_get_an_event_loop()
         return loop.run_until_complete(
-            self.aquery(question, documents, keywords)
+            self.aquery(question, documents, keywords, storage)
         )
 
     async def get_metadata(self, results: list[Any]):
@@ -586,11 +506,61 @@ class LightRAGRetriever(Configurable):
             context_data=context,
         )
 
+    def _chunk_locations(
+        self,
+        doc_id: int,
+        storage: Storage,
+    ) -> list[tuple[Optional[int], Optional[BBox], Optional[int]]]:
+        """
+        Resolves the page and bounding box of every LightRAG chunk of a
+        document.
+
+        LightRAG splits chunks that exceed the embedding token limit
+        before embedding them and renumbers the chunk order indexes, so
+        a single stored paragraph can correspond to several chunks. The
+        split is replicated with the same function and tokenizer that
+        LightRAG uses, so the resulting list lines up with the chunk
+        order indexes.
+
+        Parameters
+        ----------
+        doc_id : int
+            Document ID
+        storage : Storage
+            SQL storage holding the document paragraphs
+
+        Returns
+        -------
+        list[tuple[Optional[int], Optional[BBox], Optional[int]]]
+            Page number and bounding box of each chunk, in chunk order
+        """
+        from lightrag.utils import split_text_by_token_limit
+
+        try:
+            entry = storage.get_document_entry(doc_id)
+        except Exception:
+            Logger.warning(
+                f"Could not resolve document {doc_id} for chunk locations"
+            )
+            return []
+
+        paragraphs = storage.get_document_paragraphs_by_hash(entry.hash)
+
+        locations = []
+        for p in paragraphs:
+            pieces = split_text_by_token_limit(
+                p.sentences[0], self.tokenizer, self.embedding_max_token_size
+            )
+            locations.extend([(p.page, p.bbox, p.par_id)] * len(pieces))
+
+        return locations
+
     async def aquery(
         self,
         question: str,
         documents: list[str] = [],
         keywords: dict[str, list[str]] = {},
+        storage: Optional[Storage] = None,
     ) -> tuple[str, list[SourcedParagraph]]:
         """
         Performs a query.
@@ -603,6 +573,9 @@ class LightRAGRetriever(Configurable):
             IDs of documents in chat context
         keywords : dict[str, list[str]]
             Keywords to use for filtering
+        storage : Optional[Storage]
+            SQL storage used to resolve the page and bounding box
+            of the returned paragraphs
 
         Returns
         -------
@@ -645,6 +618,15 @@ class LightRAGRetriever(Configurable):
         )
         references = [ref for ref in references if ref["file_path"] in files]
 
+        locations_by_doc = {}
+
+        def document_locations(
+            doc_id: int, store: Storage
+        ) -> list[tuple[Optional[int], Optional[BBox], Optional[int]]]:
+            if doc_id not in locations_by_doc:
+                locations_by_doc[doc_id] = self._chunk_locations(doc_id, store)
+            return locations_by_doc[doc_id]
+
         paragraphs = []
         for chunk in chunks:
             path = ""
@@ -652,13 +634,31 @@ class LightRAGRetriever(Configurable):
                 if ref["reference_id"] == chunk["reference_id"]:
                     path = ref["file_path"]
 
+            parts = chunk["chunk_id"].split("-chunk-")
+            if not (len(parts) == 2 and parts[0].isdigit()):
+                Logger.warning(
+                    f"Skipping chunk with malformed ID: {chunk['chunk_id']}"
+                )
+                continue
+            doc_id = int(parts[0])
+            page, bbox, par_id = None, None, None
+            if storage is not None:
+                index = chunk.get("chunk_order_index")
+                if isinstance(index, int):
+                    locations = document_locations(doc_id, storage)
+                    if index < len(locations):
+                        page, bbox, par_id = locations[index]
+
             paragraphs.append(
                 SourcedParagraph(
                     headings=[chunk["content"].split("\n")[0]],
                     sentences=[chunk["content"]],
                     source=path,
                     filename=Path(path).name,
-                    doc_id=int(chunk["chunk_id"].split("-chunk-")[0]),
+                    doc_id=doc_id,
+                    par_id=par_id,
+                    page=page,
+                    bbox=bbox,
                 )
             )
 
