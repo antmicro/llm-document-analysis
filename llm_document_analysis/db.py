@@ -882,7 +882,7 @@ class Database(Configurable):
         """
         ids = self.storage.get_chat_context_document_ids(chat_id=chat_id)
         documents = [str(id) for id in list(ids)]
-        return self.rag.query(text, documents, keywords)
+        return self.rag.query(text, documents, keywords, storage=self.storage)
 
     def _hash_document(self, content: bytes) -> str:
         """

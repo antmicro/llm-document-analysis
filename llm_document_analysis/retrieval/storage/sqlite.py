@@ -449,6 +449,31 @@ class SqliteStorage(Storage):
             hash,
         )
 
+    def get_document_paragraphs_by_hash(
+        self, hash: str
+    ) -> list[SourcedParagraph]:
+        rows = self._fetchall(
+            """SELECT s.content, p.page, p.bbox, p.id
+                FROM paragraphs p
+                JOIN sentences s ON s.paragraph_id = p.id
+                WHERE p.doc_hash = ?
+                ORDER BY p.id;""",
+            hash,
+        )
+        return [
+            SourcedParagraph(
+                headings=[],
+                sentences=[content],
+                source="",
+                filename="",
+                doc_id=0,
+                par_id=par_id,
+                page=page,
+                bbox=BBox(**json.loads(bbox_json)) if bbox_json else None,
+            )
+            for content, page, bbox_json, par_id in rows
+        ]
+
     def get_paragraph_document(self, par_id: ParagraphId) -> str:
         return self._fetchone(
             "SELECT doc_hash FROM paragraphs WHERE id = ?;", par_id

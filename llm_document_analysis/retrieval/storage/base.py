@@ -188,6 +188,29 @@ class Storage(ABC):
         ...
 
     @abstractmethod
+    def get_document_paragraphs_by_hash(
+        self, hash: str
+    ) -> list[SourcedParagraph]:
+        """
+        Retrieves a document's paragraphs, with content, page and
+        bounding box.
+
+        The entries are returned in the order in which the paragraphs were
+        added to the storage.
+
+        Parameters
+        ----------
+        hash : str
+            Document hash
+
+        Returns
+        -------
+        list[SourcedParagraph]
+            Paragraphs of the document
+        """
+        ...
+
+    @abstractmethod
     def get_paragraph_sentence_uuids(
         self, par_id: ParagraphId
     ) -> Iterable[str]:
