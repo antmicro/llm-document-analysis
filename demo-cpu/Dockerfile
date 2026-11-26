@@ -34,6 +34,22 @@ COPY ./pyproject.toml /kenning-llm-document-analysis/
 RUN $UVINST \
     "/kenning-llm-document-analysis[website]"
 
+# Download models from HuggingFace
+ENV HF_HOME=/opt/hf-cache
+RUN python3 - <<'EOF'
+import nltk
+from huggingface_hub import snapshot_download
+
+for repo in (
+    "BAAI/bge-m3",
+    "cross-encoder/ms-marco-MiniLM-L-12-v2",
+):
+    snapshot_download(repo)
+
+for corpus in ("punkt", "punkt_tab", "stopwords"):
+    nltk.download(corpus, quiet=True)
+EOF
+
 # Install the project without dependencies.
 COPY . /kenning-llm-document-analysis
 COPY --from=frontend /build/llm_document_analysis/website/frontend/ \
