@@ -2,7 +2,10 @@
 host = "0.0.0.0"
 port = 7777
 https = false
-server_resources = "./server_resources"
+server_resources = "/db/server_resources"
+
+[file_store]
+root = "/db/file_store"
 
 [database]
 location = "/db"
