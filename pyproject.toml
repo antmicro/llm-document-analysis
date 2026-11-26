@@ -43,7 +43,7 @@ dependencies = [
     "json-repair",
     "seaborn",
     "tabulate",
-    "openai",
+    "openai~=3.60",
     "watchfiles>=1.2.0",
     "requests>=2.32.5",
 ]

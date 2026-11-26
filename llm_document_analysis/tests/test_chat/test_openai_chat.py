@@ -8,6 +8,7 @@
 
 from unittest.mock import patch
 
+import httpx
 from openai import APIConnectionError
 from openai.types.chat import (
     ChatCompletion,
@@ -38,6 +39,15 @@ def _llm() -> OpenAIChat:
     )
     llm.prepare_model()
     return llm
+
+
+def _connection_error() -> APIConnectionError:
+    """Creates an APIConnectionError with a mock request attached."""
+    return APIConnectionError(
+        request=httpx.Request(
+            "POST", "http://localhost:1234/v1/chat/completions"
+        )
+    )
 
 
 def _chunk(content: str) -> ChatCompletionChunk:
@@ -100,7 +110,7 @@ def test_connection_error_returns_error_message():
     with patch(
         "openai.resources.chat.completions.Completions.create"
     ) as mock_create:
-        mock_create.side_effect = APIConnectionError(request=None)
+        mock_create.side_effect = _connection_error()
 
         llm = _llm()
         response, _, _ = llm.generate("A random question.")
@@ -112,7 +122,7 @@ def test_streaming_connection_error_returns_error_message():
     with patch(
         "openai.resources.chat.completions.Completions.create"
     ) as mock_create:
-        mock_create.side_effect = APIConnectionError(request=None)
+        mock_create.side_effect = _connection_error()
 
         llm = _llm()
         response, _, _ = llm.generate("A random question.", stream=True)
@@ -124,7 +134,7 @@ def test_streaming_survives_mid_stream_connection_error():
 
     def failing_stream():
         yield _chunk("partial ")
-        raise APIConnectionError(request=None)
+        raise _connection_error()
 
     with patch(
         "openai.resources.chat.completions.Completions.create"
@@ -141,7 +151,7 @@ def test_streaming_survives_mid_stream_connection_error():
 def test_get_models_with_unreachable_server():
     """Test that get_models returns an empty list on connection error."""
     with patch("openai.resources.models.Models.list") as mock_list:
-        mock_list.side_effect = APIConnectionError(request=None)
+        mock_list.side_effect = _connection_error()
 
         llm = _llm()
         assert llm.get_models() == []
