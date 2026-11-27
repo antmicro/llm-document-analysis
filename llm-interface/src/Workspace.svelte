@@ -237,7 +237,7 @@
             return;
         }
 
-        chatFiles.update((curr) => curr.filter((entry) => entry.id != selectedFile.id));
+        chatFiles.update((curr) => curr.filter((entry) => entry.doc_id != selectedFile.doc_id));
     }
 
     async function submitPrompt(promptText) {
