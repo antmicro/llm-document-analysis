@@ -101,7 +101,7 @@ class Paragraph(BaseModel):
         self,
         path: str,
         filename: str,
-        doc_id: int,
+        doc_id: Optional[int] = None,
         par_id: Optional[int] = None,
     ) -> "SourcedParagraph":
         return SourcedParagraph(
@@ -127,7 +127,7 @@ class SourcedParagraph(Paragraph):
 
     source: str
     filename: str
-    doc_id: int
+    doc_id: Optional[int] = None
     par_id: Optional[int] = None
 
 
@@ -211,7 +211,9 @@ def build_references(
             "page": paragraph.page,
             "bbox": paragraph.bbox.model_dump() if paragraph.bbox else {},
         }
-        if paragraph.doc_id in references:
+        if not paragraph.doc_id:
+            continue
+        elif paragraph.doc_id in references:
             references[paragraph.doc_id]["references"].append(reference)
         else:
             references[paragraph.doc_id] = {
