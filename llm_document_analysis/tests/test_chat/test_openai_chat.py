@@ -112,7 +112,7 @@ async def test_connection_error_returns_error_message():
     with patch(
         "openai.resources.chat.completions.AsyncCompletions.create",
         new_callable=AsyncMock,
-        side_effect=APIConnectionError(request=None),
+        side_effect=_connection_error(),
     ):
         llm = _llm()
         response, _, _ = await llm.generate("A random question.")
@@ -125,7 +125,7 @@ async def test_streaming_connection_error_returns_error_message():
     with patch(
         "openai.resources.chat.completions.AsyncCompletions.create",
         new_callable=AsyncMock,
-        side_effect=APIConnectionError(request=None),
+        side_effect=_connection_error(),
     ):
         llm = _llm()
         response, _, _ = await llm.generate("A random question.", stream=True)
@@ -156,7 +156,7 @@ async def test_streaming_survives_mid_stream_connection_error():
 async def test_get_models_with_unreachable_server():
     """Test that get_models returns an empty list on connection error."""
     with patch("openai.resources.models.AsyncModels.list") as mock_list:
-        mock_list.side_effect = APIConnectionError(request=None)
+        mock_list.side_effect = _connection_error()
 
         llm = _llm()
         assert await llm.get_models() == []
