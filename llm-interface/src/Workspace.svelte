@@ -286,19 +286,42 @@
         return ` \n * **${name}** > ${hyperlink}`;
     };
 
+    const uploadedDocumentUrl = (docId) => {
+        const chatId = api?.chat?.id;
+        if (!apiRootUrl || !chatId) return '';
+        const params = new URLSearchParams({ chat_id: chatId, document_id: String(docId) });
+        return `${apiRootUrl}/session/get_document_file?${params}`;
+    };
+
     const buildSourceGroups = (references) => {
         if (!references) return [];
         const groups = [];
-        for (const document of Object.values(references)) {
+        for (const [docId, document] of Object.entries(references)) {
+            const tiles = (url, mode) =>
+                (document.references ?? []).map((paragraph) => {
+                    const page = Math.max(1, paragraph.page ?? 1);
+                    let href;
+                    if (mode === 'datasheet') href = datasheetPageUrl(url, page, paragraph.bbox);
+                    else if (mode === 'zoom') href = `${url}#${pageZoomHash(page, paragraph.bbox)}`;
+                    else href = `${url}#page=${page}`;
+                    return { page, bbox: paragraph.bbox, href };
+                });
+
             const device = (document.components ?? []).find((item) => availableDevices.includes(item));
-            if (!device) continue;
-            const url = urls.get(device);
-            const name = devices[device]?.name ?? device;
-            const tiles = (document.references ?? []).map((paragraph) => {
-                const page = Math.max(1, paragraph.page ?? 1);
-                return { page, bbox: paragraph.bbox, href: datasheetPageUrl(url, page, paragraph.bbox) };
-            });
-            groups.push({ device, name, url, tiles });
+            if (device) {
+                const url = urls.get(device);
+                const name = devices[device]?.name ?? device;
+                groups.push({ device, name, url, tiles: tiles(url, 'datasheet') });
+                continue;
+            }
+
+            const uploaded = ($chatFiles ?? []).find((file) => String(file.doc_id) === String(docId));
+            if (uploaded || !(document.components ?? []).length) {
+                const url = uploadedDocumentUrl(docId);
+                if (!url) continue;
+                const name = document.name ?? uploaded?.name ?? 'Uploaded document';
+                groups.push({ device: `document:${docId}`, name, url, tiles: tiles(url, 'zoom') });
+            }
         }
         return groups;
     };
@@ -415,22 +438,25 @@
 
     const escapeHtml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+    const pageZoomHash = (page, bbox) => {
+        let hash = `page=${page}`;
+        if (bbox) {
+            const width = bbox.right - bbox.left;
+            if (width > 0) {
+                const scale = Math.round(Math.min(400, Math.max(100, (420 / width) * 100)));
+                const x = Math.round(Math.min(bbox.left, bbox.right) * 100) / 100;
+                const y = Math.round(Math.max(bbox.top, bbox.bottom) * 100) / 100;
+                hash += `&zoom=${scale},${x},${y}`;
+            }
+        }
+        return hash;
+    };
+
     const datasheetPageUrl = (url, page, bbox) => {
         try {
             const parsed = new URL(url);
             if (!parsed.pathname.toLowerCase().endsWith('.pdf')) return parsed.toString();
-
-            let hash = `page=${page}`;
-            if (bbox) {
-                const width = bbox.right - bbox.left;
-                if (width > 0) {
-                    const scale = Math.round(Math.min(400, Math.max(100, (420 / width) * 100)));
-                    const x = Math.round(Math.min(bbox.left, bbox.right) * 100) / 100;
-                    const y = Math.round(Math.max(bbox.top, bbox.bottom) * 100) / 100;
-                    hash += `&zoom=${scale},${x},${y}`;
-                }
-            }
-            parsed.hash = hash;
+            parsed.hash = pageZoomHash(page, bbox);
             return parsed.toString();
         } catch {
             return url;
