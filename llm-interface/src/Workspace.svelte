@@ -76,6 +76,7 @@
     let copiedMessage = $state(false);
     let filesOpen = $state(false);
     const conversationFiles = $derived([]);
+    const hasActivity = $derived(($chatHistory?.length ?? 0) > 0 || phase === 'uploading');
     const messageContexts = $derived([]);
     const contextEntries = $derived(($chatContext ?? []).filter(Boolean));
     let copyTimer;
@@ -583,8 +584,8 @@
             </AesirButton>
         </header>
 
-        <div class="conversation__main" class:conversation__main--new={!$chatHistory || !$chatHistory.length}>
-            {#if $chatHistory?.length}
+        <div class="conversation__main" class:conversation__main--new={!hasActivity}>
+            {#if hasActivity}
                 <AesirScrollArea class="conversation-scroll" bind:viewportRef={conversationViewport}>
                     <div class="conversation__thread">
                         {#each $chatHistory as msg}
@@ -671,7 +672,7 @@
                 </AesirScrollArea>
             {/if}
             <div class="conversation__composer">
-                {#if !$chatHistory?.length}
+                {#if !hasActivity}
                     <div class="welcome-title">
                         <h1>What would you like to explore?</h1>
                     </div>
