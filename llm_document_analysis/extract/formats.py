@@ -217,6 +217,7 @@ def build_references(
             references[paragraph.doc_id]["references"].append(reference)
         else:
             references[paragraph.doc_id] = {
+                "name": paragraph.filename,
                 "references": [reference],
                 "components": get_components(paragraph.doc_id),
             }

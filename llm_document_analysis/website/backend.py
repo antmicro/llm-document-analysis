@@ -10,6 +10,7 @@ import asyncio
 import io
 import json
 import logging
+import mimetypes
 import os
 import queue
 import shutil
@@ -52,7 +53,7 @@ from pydantic import BaseModel
 import llm_document_analysis.website.worker as worker
 from llm_document_analysis.config import Config
 from llm_document_analysis.extract.parsers.base import Parser
-from llm_document_analysis.retrieval.storage.entry import ChatId
+from llm_document_analysis.retrieval.storage.entry import ChatId, DocId
 from llm_document_analysis.utils.global_types import ModelNames
 from llm_document_analysis.website.events import sio
 from llm_document_analysis.website.file_store import FileStore
@@ -1711,6 +1712,53 @@ class ServerWithWorker(FastAPI):
         session_id = request.cookies.get(SESSION_KEY)
         return await self.add_request(
             TaskType.CHAT_DOCUMENTS_INFO, session_id, body.id
+        )
+
+    @server_endpoints.register_method("/get_document_file", SESSION_APP)
+    async def get_document_file(
+        self, request: Request, chat_id: ChatId, document_id: DocId
+    ) -> FileResponse:
+        """
+        Endpoint returning the original file of a document associated
+        with the chat, so the client can present it (e.g. render PDF
+        page previews for documents that are not hosted online).
+
+        Parameters
+        ----------
+        request : Request
+            Object containing request metadata
+        chat_id : ChatId
+            ID of the chat the document belongs to
+        document_id : DocId
+            ID of the document
+
+        Returns
+        -------
+        FileResponse
+            Response with the original file of the document
+
+        Raises
+        ------
+        HTTPException
+            Raised when the stored file cannot be found on the server
+        """
+        session_id = request.cookies.get(SESSION_KEY)
+        file_info = await self.add_request(
+            TaskType.GET_DOCUMENT_FILE, session_id, (chat_id, document_id)
+        )
+
+        if not Path(file_info.path).is_file():
+            raise HTTPException(
+                status_code=Status.HTTP_404_NOT_FOUND,
+                detail="Requested document does not exist on the server",
+            )
+
+        media_type, _ = mimetypes.guess_type(file_info.name)
+        return FileResponse(
+            path=file_info.path,
+            media_type=media_type or "application/octet-stream",
+            filename=file_info.name,
+            content_disposition_type="inline",
         )
 
     @server_endpoints.register_method("/type_options", DEFAULT_APP)

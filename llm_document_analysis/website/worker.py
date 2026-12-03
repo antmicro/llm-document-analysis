@@ -70,6 +70,7 @@ from llm_document_analysis.website.message_types import (
     ManageUserDocs,
     NewFileDescription,
     ResponseChatDocumentInfo,
+    ResponseDocumentFile,
     ResponseFileActions,
     ResponseHistoryEntry,
     ResponseItem,
@@ -162,6 +163,8 @@ class TaskType(Enum):
     SAVE_FEEDBACK = auto()
     # Request information about a chat
     CHAT_CONTENT = auto()
+    # Request the original file of a chat document
+    GET_DOCUMENT_FILE = auto()
     # Switch model
     SWITCH_MODEL = auto()
     # Export chat history
@@ -210,6 +213,7 @@ WorkerFuncArgs = (
     | tuple[list[NewFileDescription], ChatId | None]
     | tuple[str, Config]
     | tuple[ChatId, list[str]]
+    | tuple[ChatId, DocId]
     | tuple[str, ChatId | None]
     | tuple[str, ChatId]
     | (str | None)
@@ -1465,6 +1469,47 @@ def chat_content(
         documents=document_infos,
         components=components,
     )
+
+
+@worker_task(TaskType.GET_DOCUMENT_FILE)
+def get_document_file(
+    session_id: str,
+    content: tuple[ChatId, DocId],
+    logger: logging.Logger,
+) -> ResponseDocumentFile:
+    """
+    Retrieves the location of the original file of a chat document.
+
+    Parameters
+    ----------
+    session_id : str
+        Session ID
+    content : tuple[ChatId, DocId]
+        Chat ID and ID of the document
+    logger : logging.Logger
+        Object creating logs
+
+    Returns
+    -------
+    ResponseDocumentFile
+        Response with the path and the name of the stored file
+
+    Raises
+    ------
+    DocumentNotFoundError
+        Raised when the document does not exist or is not accessible
+        in the given chat
+    """
+    chat_id, doc_id = content
+
+    for doc_info in manager.get_chat_document_entries(session_id, chat_id):
+        if doc_info.document.id == doc_id:
+            return ResponseDocumentFile(
+                path=doc_info.document.path,
+                name=doc_info.document.name,
+            )
+
+    raise DocumentNotFoundError(id=doc_id)
 
 
 @worker_task(TaskType.TAG_OPTIONS)

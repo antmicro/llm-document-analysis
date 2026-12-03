@@ -220,6 +220,18 @@ class NewFileDescription(FileDescription):
     path: Path
 
 
+class ResponseDocumentFile(ResponseItem):
+    """
+    The format of the response that points to the original file
+    of a document stored on the server.
+    """
+
+    type: SystemMessageType = SystemMessageType.INFO
+    message: str = ""
+    path: Path
+    name: str
+
+
 class ManageUserDocs(BaseModel):
     """
     The format for managing user documents.
