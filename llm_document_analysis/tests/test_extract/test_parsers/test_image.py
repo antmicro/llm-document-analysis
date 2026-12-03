@@ -7,6 +7,7 @@
 Module for testing `image.py`.
 """
 
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 from unittest.mock import MagicMock, patch
@@ -22,14 +23,38 @@ CONFIG = """
 classifier = "StaticClassifier"
 extractor = "PromptExtractor"
 
-[image.classifier.staticclassifier]
-label = "pinout"
-
 [image.extractor.promptextractor]
 model_url = "http://127.0.0.1:8000/v1/"
 model_name = "vlm"
 prompt = "Describe the image."
 """
+
+
+@contextmanager
+def mock_client(module: str, answer: str) -> Iterator[MagicMock]:
+    """
+    Mocks the OpenAI client used by an image pipeline stage.
+
+    Parameters
+    ----------
+    module : str
+        Module of the stage, in which the client is replaced
+    answer : str
+        Response of the mocked model
+
+    Yields
+    ------
+    MagicMock
+        Mocked client returning the answer
+    """
+    with patch(
+        f"llm_document_analysis.extract.images.{module}.OpenAI"
+    ) as openai:
+        client = openai.return_value
+        response = client.chat.completions.create.return_value
+        response.choices = [MagicMock()]
+        response.choices[0].message.content = answer
+        yield client
 
 
 @pytest.fixture()
@@ -42,13 +67,7 @@ def client() -> Iterator[MagicMock]:
     MagicMock
         Mocked client returning "a pinout"
     """
-    with patch(
-        "llm_document_analysis.extract.images.extractors.OpenAI"
-    ) as openai:
-        client = openai.return_value
-        response = client.chat.completions.create.return_value
-        response.choices = [MagicMock()]
-        response.choices[0].message.content = "a pinout"
+    with mock_client("extractors", "a pinout") as client:
         yield client
 
 
