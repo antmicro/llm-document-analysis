@@ -620,8 +620,9 @@ async def stream_response(
                 text = choice.delta.content
                 if text:
                     _stream_item(session_id, chat_id, "text", text)
-                if choice.finish_reason == "stop":
-                    break
+                # Do not stop on finish_reason: the wrapped generator still
+                # has to run its post-stream logic (history save + yielding
+                # references) which happens after the upstream ends.
                 continue
             if text:
                 _stream_item(session_id, chat_id, "text", text)
