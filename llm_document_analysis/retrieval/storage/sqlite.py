@@ -483,6 +483,15 @@ class SqliteStorage(Storage):
         res = self._fetchone("SELECT id FROM documents WHERE hash = ?;", hash)
         return res is not None
 
+    def contains_shared_document(self, doc_id: DocId, user_id: UserId) -> bool:
+        res = self._fetchone(
+            """SELECT id FROM sharedDocuments
+                WHERE doc_id = ? AND user_id = ?;""",
+            doc_id,
+            user_id,
+        )
+        return res is not None
+
     def contains_document(self, doc_id: DocId) -> bool:
         query = "SELECT id FROM documents WHERE id = ?;"
         return self._fetchone(query, doc_id) is not None
@@ -913,8 +922,9 @@ class SqliteStorage(Storage):
             source, name, doc_id = self._fetchone(
                 """SELECT chatContext.path, documents.name, documents.id
                     FROM chatContext
-                    NATURAL JOIN documents
-                    WHERE chat_id = ? AND paragraph_id = ?""",
+                    JOIN documents ON documents.id = chatContext.doc_id
+                    WHERE chat_id = ? AND paragraph_id = ?
+                    ORDER BY documents.id""",
                 chat_id,
                 paragraph_id,
             )
@@ -1068,8 +1078,13 @@ class SqliteStorage(Storage):
         )
 
     def get_history_entry_paragraphs(
-        self, entry_id: int
+        self,
+        entry_id: int,
+        user_id: Optional[UserId] = None,
+        chat_id: Optional[ChatId] = None,
     ) -> list[RankedParagraph]:
+        # Resolve a single document per paragraph that the user can fetch:
+        # attached to the chat, owned by the user or shared with them
         rows = self._fetchall(
             """SELECT paragraphEntries.paragraph_id,
                 paragraphEntries.query_score,
@@ -1077,8 +1092,31 @@ class SqliteStorage(Storage):
                 documents.path, documents.name, documents.id
             FROM paragraphEntries
             JOIN paragraphs ON paragraphEntries.paragraph_id = paragraphs.id
-            JOIN documents ON paragraphs.doc_hash = documents.hash
+            JOIN documents ON documents.id = (
+                SELECT copies.id
+                FROM documents AS copies
+                LEFT JOIN chatDocuments AS cd
+                    ON cd.doc_id = copies.id AND cd.chat_id = ?
+                LEFT JOIN sharedDocuments AS sd
+                    ON sd.doc_id = copies.id AND sd.user_id = ?
+                WHERE copies.hash = paragraphs.doc_hash
+                    AND (
+                        cd.doc_id IS NOT NULL
+                        OR copies.owner_id = ?
+                        OR sd.doc_id IS NOT NULL
+                    )
+                ORDER BY
+                    cd.doc_id IS NOT NULL DESC,
+                    copies.owner_id = ? DESC,
+                    sd.doc_id IS NOT NULL DESC,
+                    copies.id
+                LIMIT 1
+            )
             WHERE paragraphEntries.history_entry_id = ?;""",
+            chat_id,
+            user_id,
+            user_id,
+            user_id,
             entry_id,
         )
         return [
