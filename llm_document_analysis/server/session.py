@@ -647,6 +647,25 @@ class Session:
         """
         return self.db.get_document_entry(doc_id)
 
+    def can_view_document(self, doc_id: DocId) -> bool:
+        """
+        Checks whether the user is allowed to view the document.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        bool
+            True if the document is owned by or shared with the user
+        """
+        entry = self.db.get_document_entry(doc_id)
+        if entry.owner_id == self.user_id:
+            return True
+        return self.db.contains_shared_document(doc_id, self.user_id)
+
     def get_component_datasheet(self, component: str) -> DocId:
         """
         Retrieves document ID associated with the given component.
@@ -741,7 +760,9 @@ class Session:
         Iterable[HistoryEntry]
             Prompts and responses in the chat
         """
-        return self.db.get_chat_history_entries(chat_id=chat_id)
+        return self.db.get_chat_history_entries(
+            chat_id=chat_id, user_id=self.user_id
+        )
 
     def clear(self, chat_id: ChatId):
         """

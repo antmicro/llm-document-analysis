@@ -1499,7 +1499,8 @@ def get_document_file(
     ------
     DocumentNotFoundError
         Raised when the document does not exist or is not accessible
-        in the given chat
+        in the given chat and is neither owned by nor shared with
+        the session user
     """
     chat_id, doc_id = content
 
@@ -1509,6 +1510,13 @@ def get_document_file(
                 path=doc_info.document.path,
                 name=doc_info.document.name,
             )
+
+    # Sources may point to copies which were removed from the chat after
+    # the response was generated, so also allow documents the user can
+    # view directly: owned or shared with them
+    if manager.can_view_document(session_id, doc_id):
+        entry = manager.get_document_entry(session_id, doc_id)
+        return ResponseDocumentFile(path=entry.path, name=entry.name)
 
     raise DocumentNotFoundError(id=doc_id)
 

@@ -341,6 +341,24 @@ class SessionManager:
         """
         return self.session_mapping[id].get_document_entry(doc_id)
 
+    def can_view_document(self, id: str, doc_id: DocId) -> bool:
+        """
+        Checks whether the user is allowed to view the document.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        doc_id : DocId
+            Document ID
+
+        Returns
+        -------
+        bool
+            True if the document is owned by or shared with the user
+        """
+        return self.session_mapping[id].can_view_document(doc_id)
+
     def get_component_datasheet(self, id: str, component: str) -> DocId:
         """
         Retrieves document ID associated with the given component.
