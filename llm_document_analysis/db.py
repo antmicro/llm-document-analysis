@@ -286,6 +286,24 @@ class Database(Configurable):
         """
         self.storage.share_document(doc_id=doc_id, user_id=user_id)
 
+    def contains_shared_document(self, doc_id: DocId, user_id: UserId) -> bool:
+        """
+        Checks whether a document was shared with the given user.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        user_id : UserId
+            ID of the user the document could have been shared with
+
+        Returns
+        -------
+        bool
+            True if the document was shared with the user
+        """
+        return self.storage.contains_shared_document(doc_id, user_id)
+
     def add_component(self, name: str, doc_id: DocId, url: str):
         """
         Adds component associated with the document to the database.
@@ -786,7 +804,7 @@ class Database(Configurable):
         return self.storage.get_chat_document(chat_id=chat_id, doc_id=doc_id)
 
     def get_chat_history_entries(
-        self, chat_id: ChatId
+        self, chat_id: ChatId, user_id: Optional[UserId] = None
     ) -> Iterable[HistoryEntry]:
         """
         Retrieves history entries from a given chat.
@@ -795,6 +813,10 @@ class Database(Configurable):
         ----------
         chat_id : ChatId
             Chat ID
+        user_id : Optional[UserId]
+            When provided, sources referencing documents uploaded
+            by multiple users are attributed to this user's own copy
+            (if one exists)
 
         Returns
         -------
@@ -804,7 +826,7 @@ class Database(Configurable):
         ids, entries = self.storage.get_chat_history_entries(chat_id=chat_id)
         for id, entry in zip(ids, entries):
             entry.paragraphs = self.storage.get_history_entry_paragraphs(
-                entry_id=id
+                entry_id=id, user_id=user_id, chat_id=chat_id
             )
         return entries
 

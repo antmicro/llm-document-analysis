@@ -8,7 +8,7 @@ Module with abstract class definition for document storage wrappers.
 """
 
 from abc import ABC, abstractmethod
-from typing import Iterable
+from typing import Iterable, Optional
 
 from llm_document_analysis.chat.history import HistoryEntry
 from llm_document_analysis.extract.formats import (
@@ -781,7 +781,10 @@ class Storage(ABC):
 
     @abstractmethod
     def get_history_entry_paragraphs(
-        self, entry_id: int
+        self,
+        entry_id: int,
+        user_id: Optional[UserId] = None,
+        chat_id: Optional[ChatId] = None,
     ) -> Iterable[RankedParagraph]:
         """
         Retrieves paragraphs used as sources in a given history entry.
@@ -790,11 +793,37 @@ class Storage(ABC):
         ----------
         entry_id : int
             History entry ID
+        user_id : Optional[UserId]
+            When provided, paragraphs referencing documents uploaded
+            by multiple users are attributed to this user's own copy
+            (if one exists)
+        chat_id : Optional[ChatId]
+            When provided, copies attached to this chat are preferred
+            when attributing paragraphs to documents
 
         Returns
         -------
         Iterable[RankedParagraph]
             History entry IDs along with prompts and responses
+        """
+        ...
+
+    @abstractmethod
+    def contains_shared_document(self, doc_id: DocId, user_id: UserId) -> bool:
+        """
+        Checks whether a document was shared with the given user.
+
+        Parameters
+        ----------
+        doc_id : DocId
+            Document ID
+        user_id : UserId
+            ID of the user the document could have been shared with
+
+        Returns
+        -------
+        bool
+            True if the document was shared with the user
         """
         ...
 
