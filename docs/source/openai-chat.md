@@ -1,13 +1,13 @@
 # OpenAI-compliant chat
 
-The *Kenning LLM Document Analysis* supports chatting with LLMs, handled by servers compliant with [OpenAI API](https://platform.openai.com/docs/api-reference/introduction).
+The {{ project }} supports chatting with LLMs, handled by servers compliant with [OpenAI API](https://platform.openai.com/docs/api-reference/introduction).
 These servers may be either local or remote.
 
 ## Example setup
 
-An example shows how to configure a server and the *Kenning LLM Document Analysis* project to work together.
+An example shows how to configure a server and {{ project }} to work together.
 In the example, a local OpenAI-compliant [ollama](https://ollama.com/) server with Llama 3.2 1B model is used.
-Also, we assume the *Kenning LLM Document Analysis* project is cloned.
+Also, we assume {{ project }} is cloned.
 
 ### I. Server setup
 
