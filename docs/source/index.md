@@ -14,5 +14,6 @@ openai-chat
 web-ui
 toml-config
 dataset-loader
-evaluation
+llm-evaluation
+image-evaluation
 ```
