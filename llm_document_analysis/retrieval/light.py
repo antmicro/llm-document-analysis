@@ -676,10 +676,16 @@ class LightRAGRetriever(Configurable):
                 )
                 continue
             doc_id = int(parts[0])
+            if documents and str(doc_id) not in documents:
+                continue
             page, bbox, par_id = None, None, None
             if storage is not None:
-                index = chunk.get("chunk_order_index")
-                if isinstance(index, int):
+                index = None
+                if parts[1].isdigit():
+                    index = int(parts[1])
+                elif isinstance(chunk.get("chunk_order_index"), int):
+                    index = chunk["chunk_order_index"]
+                if index is not None:
                     locations = document_locations(doc_id, storage)
                     if index < len(locations):
                         page, bbox, par_id = locations[index]
