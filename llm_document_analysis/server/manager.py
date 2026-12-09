@@ -102,7 +102,7 @@ class SessionManager:
             raise ValueError("Trying to use uninitialized database")
         return self.db.get_components()
 
-    def get_models(self) -> list[str]:
+    async def get_models(self) -> list[str]:
         """
         Gets a list of available models.
 
@@ -122,7 +122,7 @@ class SessionManager:
         if type(self.chat_model) is not OpenAIChat:
             return []
 
-        return self.chat_model.get_models()
+        return await self.chat_model.get_models()
 
     def reload(self):
         """

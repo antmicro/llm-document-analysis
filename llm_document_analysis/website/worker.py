@@ -23,6 +23,7 @@ from time import sleep, time
 from typing import (
     Any,
     AsyncIterator,
+    Awaitable,
     Callable,
     Dict,
     Iterable,
@@ -238,9 +239,14 @@ ManageUserDocsArgs = ManageUserDocs
 
 # Manage tasks
 T = TypeVar("T", bound=(ManageChatDocArgs | ManageUserDocArgs))
-ManageDocTask = Callable[[str, T, logging.Logger], FileActionCode]
+ManageDocTask = Callable[
+    [str, T, logging.Logger], FileActionCode | Awaitable[FileActionCode]
+]
 T_b = TypeVar("T_b", bound=(ManageChatDocsArgs | ManageUserDocsArgs))
-ManageDocsTask = Callable[[str, T_b, logging.Logger], ResponseFileActions]
+ManageDocsTask = Callable[
+    [str, T_b, logging.Logger],
+    ResponseFileActions | Awaitable[ResponseFileActions],
+]
 
 
 class RecoverableException(Exception):
@@ -723,7 +729,7 @@ def switch_model(
 
 
 @worker_task(TaskType.MODEL_LIST)
-def get_models(
+async def get_models(
     _session_id: None,
     _content: None,
     logger: logging.Logger,
@@ -745,7 +751,7 @@ def get_models(
     list[str]
         List of models
     """
-    return manager.get_models()
+    return await manager.get_models()
 
 
 @worker_task(TaskType.SAVE_FEEDBACK)
@@ -867,7 +873,7 @@ def _manage_task(
     """
 
     def _inner_func(func: ManageDocTask[T]) -> ManageDocsTask[T_b]:
-        def _wrapper(
+        async def _wrapper(
             session_id: str,
             content: T_b,
             logger: logging.Logger,
@@ -880,6 +886,8 @@ def _manage_task(
                         session_id, doc_id
                     )
                     code = func(session_id, x, logger)
+                    if inspect.isawaitable(code):
+                        code = await code
                     name = document_entry.name
                     tag = document_entry.tag
                 except DocumentNotFoundError:
