@@ -75,7 +75,8 @@
     let currentMessage = $state('');
     let phase = $state('complete');
     let conversationViewport = $state();
-    let copiedMessage = $state(false);
+    let nextMessageId = 0;
+    let copiedMessage = $state(null);
     let filesOpen = $state(false);
     const conversationFiles = $derived([]);
     const hasActivity = $derived(($chatHistory?.length ?? 0) > 0 || phase === 'uploading');
@@ -150,10 +151,12 @@
         const newChatHistory = [];
         for (const entry of chatContent?.history) {
             newChatHistory.push({
+	    	id: nextMessageId++,
                 type: 'user',
                 response: entry.prompt
             });
             newChatHistory.push({
+	    	id: nextMessageId++,
                 type: 'agent',
                 response: entry.response,
                 references: entry.references
@@ -165,14 +168,14 @@
         for (const entry of chatContent?.components) {
             const selectedDevice = devices[entry] ?? { id: entry, name: entry };
             newChatContext.push(selectedDevice);
-            chatHistory.update((curr) => [...(curr || []), { type: 'context-update', device: selectedDevice }]);
+            chatHistory.update((curr) => [...(curr || []), { id: nextMessageId++, type: 'context-update', device: selectedDevice }]);
         }
         chatContext.set(newChatContext);
 
         const newChatFiles = [];
         for (const entry of chatContent?.documents) {
             newChatFiles.push(entry);
-            chatHistory.update((curr) => [...(curr || []), { type: 'document-upload', document: entry.name }]);
+            chatHistory.update((curr) => [...(curr || []), { id: nextMessageId++, type: 'document-upload', document: entry.name }]);
         }
         chatFiles.set(newChatFiles);
 
@@ -199,6 +202,7 @@
         chatHistory.update((curr) => [
             ...(curr || []),
             {
+	    	id: nextMessageId++,
                 type: type,
                 response: text
             }
@@ -406,14 +410,14 @@
         }
     };
 
-    const copyMessage = async (message) => {
+    const copyMessage = async (message, id) => {
         try {
             await navigator.clipboard.writeText(message);
-            copiedMessage = true;
+            copiedMessage = id;
             clearTimeout(copyTimer);
-            copyTimer = setTimeout(() => (copiedMessage = false), 1600);
+            copyTimer = setTimeout(() => (copiedMessage = null), 1600);
         } catch {
-            copiedMessage = false;
+            copiedMessage = null;
         }
     };
 
