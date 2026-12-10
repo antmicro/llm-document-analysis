@@ -83,7 +83,7 @@ class CommandHandler(Configurable):
         self,
         session: "Session",
         chat_id: ChatId,
-        prefix: str = "!",
+        prefix: str = "/",
         web_ui: bool = True,
         whitelist: list[str] | None = None,
         blacklist: list[str] | None = None,
