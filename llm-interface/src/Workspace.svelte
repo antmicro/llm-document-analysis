@@ -6,6 +6,8 @@
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
     import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
+    import Copy from '@lucide/svelte/icons/copy';
+    import Check from '@lucide/svelte/icons/check';
     import { onDestroy } from 'svelte';
     import { marked } from 'marked';
     import { get } from 'svelte/store';
@@ -632,6 +634,16 @@
                                             </div>
                                         {/if}
                                     {/if}
+				    <div class="assistant-message-actions">
+					<AesirButton
+					    variant="ghost"
+					    size="icon-sm"
+					    aria-label="Copy message"
+					    onclick={() => copyMessage(msg.response ?? '', msg.id)}
+					>
+					    <AesirIcon icon={copiedMessage === msg.id ? Check : Copy} size={15} />
+					</AesirButton>
+				    </div>
                                 </article>
                             {/if}
                         {/each}
