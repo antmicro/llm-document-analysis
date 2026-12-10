@@ -109,8 +109,8 @@ JWT_SECRET="<jwt-secret-string>" llm-analysis server --llm-model-name llama-llam
 
 ## Chat functionality
 
-In CLI chat and web UI alike, you can use special commands preceded by `!`.
-Type `!help` to check the list of available options.
+In CLI chat and web UI alike, you can use special commands preceded by `/`.
+Type `/help` to check the list of available options.
 
 ## Configuration
 

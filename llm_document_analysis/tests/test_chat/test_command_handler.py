@@ -88,7 +88,7 @@ class TestCommandHandler:
 
     def test_extract_command(self):
         """Test for utility method `extract_command`."""
-        prompt = "  !command   "
+        prompt = "  /command   "
 
         result = self.commandHandler.extract_command(prompt)
 
@@ -129,7 +129,7 @@ class TestCommandHandler:
         def test_command(arg1, arg2):
             return f"{arg1} {arg2}"
 
-        prompt = "!test-command first_arg second_arg"
+        prompt = "/test-command first_arg second_arg"
         result = self.commandHandler.handle(prompt)
 
         assert (
@@ -146,7 +146,7 @@ class TestCommandHandler:
         def test_command_no_value(arg1, arg2):
             ...
 
-        prompt = "!test-command-no-value first_arg second_arg"
+        prompt = "/test-command-no-value first_arg second_arg"
 
         result = self.commandHandler.handle(prompt)
 
@@ -157,7 +157,7 @@ class TestCommandHandler:
         Test for the utility method `handle`
         when there is no such command.
         """
-        prompt = "!command"
+        prompt = "/command"
 
         result = self.commandHandler.handle(prompt)
 
@@ -180,7 +180,7 @@ class TestCommandHandler:
 
     def test_ctx_document_add_empty_database(self):
         """
-        Test for command `!ctx_document_add`
+        Test for command `/ctx_document_add`
         when the documents are not in the database.
         """
         self.commandHandler.ctx_document_add(self.sources)
@@ -188,7 +188,7 @@ class TestCommandHandler:
 
     def test_ctx_document_add_already_added(self):
         """
-        Test for command `!ctx_document_add`
+        Test for command `/ctx_document_add`
         when the documents are already in the context.
         """
         self.commandHandler.ctx_document_add(self.sources)
@@ -196,7 +196,7 @@ class TestCommandHandler:
 
     def test_document_remove(self):
         """
-        Test for command `!document_remove`.
+        Test for command `/document_remove`.
         """
         self.add_documents(context=True)
         self.commandHandler.document_remove(self.sources)
@@ -204,7 +204,7 @@ class TestCommandHandler:
 
     def test_document_remove_empty_context(self):
         """
-        Test for command `!document_remove`
+        Test for command `/document_remove`
         when the documents are not in the context.
         """
         self.add_documents(context=False)
@@ -215,7 +215,7 @@ class TestCommandHandler:
 
     def test_document_remove_purge(self):
         """
-        Test for command `!document_remove --purge`.
+        Test for command `/document_remove --purge`.
         """
         self.add_documents()
         self.commandHandler.document_remove(self.sources, purge=True)
@@ -224,7 +224,7 @@ class TestCommandHandler:
 
     def test_document_remove_purge_empty_database(self):
         """
-        Test for command `!document_remove --purge`.
+        Test for command `/document_remove --purge`.
         when the documents are not in the database.
         """
         self.commandHandler.document_remove(self.sources, purge=True)
@@ -232,13 +232,13 @@ class TestCommandHandler:
         self.assert_calls("remove_from_database", 0)
 
     def test_document_add(self):
-        """Test for command `!document_add`."""
+        """Test for command `/document_add`."""
         self.commandHandler.document_add(self.sources)
         self.assert_calls("add_to_database")
         self.assert_calls("add_to_chat")
 
     def test_document_add_already_added(self):
-        """Test for command `!document_add`
+        """Test for command `/document_add`
         when the documents are already in the database and context.
         """
         entries = self.add_documents()
@@ -258,7 +258,7 @@ class TestCommandHandler:
 
     def test_document_force(self):
         """
-        Test for command `!document_add --force`.
+        Test for command `/document_add --force`.
         """
         entries = self.add_documents()
         path_to_id = {
@@ -274,22 +274,22 @@ class TestCommandHandler:
         self.assert_calls("refresh")
 
     def test_document_refresh(self):
-        """Test for command `!document_refresh`."""
+        """Test for command `/document_refresh`."""
         self.add_documents()
         self.commandHandler.document_refresh(self.sources)
         self.assert_calls("refresh")
 
     def test_ctx_clean(self):
-        """Test for command `!ctx_clean`."""
+        """Test for command `/ctx_clean`."""
         self.commandHandler.ctx_clean()
         self.mock_session.clear.assert_called_once()
 
     def test_help(self):
-        """Test for command `!help`."""
-        self.commandHandler.handle("!help")
+        """Test for command `/help`."""
+        self.commandHandler.handle("/help")
 
     def test_print_paragraph(self):
-        """Test for command `!print_paragraph`."""
+        """Test for command `/print_paragraph`."""
         samples = history_entry_samples()
         self.mock_history.last.return_value = samples[0]
         paragraphs = samples[0].paragraphs
@@ -313,7 +313,7 @@ class TestCommandHandler:
         ), "Expected the result to match the sample"
 
     def test_print_paragraph_wrong_index(self):
-        """Test for command `!print_paragraph --indices."""
+        """Test for command `/print_paragraph --indices."""
         self.mock_history.last.return_value = history_entry_samples()[0]
 
         result = self.commandHandler.print_paragraph(indices=[2])
@@ -324,7 +324,7 @@ class TestCommandHandler:
 
     def test_print_paragraph_empty_history(self):
         """
-        Test for command `!print_paragraph`
+        Test for command `/print_paragraph`
         when the chat history is empty.
         """
         self.mock_history.last.return_value = None
@@ -336,7 +336,7 @@ class TestCommandHandler:
         ), "Expected the result to match the sample"
 
     def test_list(self, stored_documents: list[StoredDocument]):
-        """Test for command `!list`."""
+        """Test for command `/list`."""
         lines = [
             line
             for line in self.commandHandler.list().split("\n")
@@ -349,7 +349,7 @@ class TestCommandHandler:
         ), f"Expected number of documents: {len(stored_documents)}"
 
     def test_list_context_only(self):
-        """Test for command `!list --context_only`."""
+        """Test for command `/list --context_only`."""
         entries = self.add_documents(context=True)
         entries[0].chat.context = False  # noqa: E501
         n_context = len(list(filter(lambda x: x.chat.context, entries)))
@@ -359,7 +359,7 @@ class TestCommandHandler:
         ), f"Expected number of documents in context: {n_context}"
 
     def test_print_last(self):
-        """Test for command `!print_last`."""
+        """Test for command `/print_last`."""
         self.mock_history.last.return_value = history_entry_samples()[0]
         samples = history_entry_samples()
         expected_result = (
@@ -373,7 +373,7 @@ class TestCommandHandler:
         ), "Expected the result to match the history sample"
 
     def test_print_last_brief(self):
-        """Test for command `!print_last --brief`."""
+        """Test for command `/print_last --brief`."""
         self.mock_history.last.return_value = history_entry_samples()[0]
         samples = history_entry_samples()
         expected_result = (
@@ -389,7 +389,7 @@ class TestCommandHandler:
 
     def test_print_last_empty_history(self):
         """
-        Test for command `!print_last`
+        Test for command `/print_last`
         when the chat history is empty.
         """
         self.mock_history.last.return_value = None
@@ -401,7 +401,7 @@ class TestCommandHandler:
         ), "Expected the result to match the sample"
 
     def test_stats(self):
-        """Test for command `!stats`."""
+        """Test for command `/stats`."""
         self.mock_history.last.return_value = history_entry_samples()[0]
         samples = history_entry_samples()
         expected_result = (
@@ -419,7 +419,7 @@ class TestCommandHandler:
 
     def test_stats_empty_history(self):
         """
-        Test for command `!stats`
+        Test for command `/stats`
         when the chat history is empty.
         """
         self.mock_history.last.return_value = None
@@ -432,7 +432,7 @@ class TestCommandHandler:
         ), "Expected the result to match the sample"
 
     def test_print_full_error(self):
-        """Test for command `!print_full_error`."""
+        """Test for command `/print_full_error`."""
         self.mock_session.exception = "Test exception"
         self.mock_session.trace = "Test stack trace"
 
@@ -447,7 +447,7 @@ class TestCommandHandler:
 
     def test_print_full_error_no_error(self):
         """
-        Test for command `!print_full_error`
+        Test for command `/print_full_error`
         when no errors have occurred.
         """
         self.mock_session.exception = None

@@ -332,7 +332,7 @@
             phase = 'thinking';
             addToChatHistory(input, 'user');
 
-            if (input[0] === '!') {
+            if (input[0] === '/') {
                 const res = await submitCommand(`${input}`);
                 if (res.status != 200) {
                     addToChatHistory('An error occurred while generating the response', 'agent');

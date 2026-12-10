@@ -25,7 +25,7 @@ The chat interface contains features like:
    - ../docs/kenning-txt/cmd-usage.txt: Using Kenning via command line arguments > Running inference
    - ../docs/kenning-txt/project-readme.txt: Kenning > Kenning installation > Module installation with pip
   ```
-* custom commands - to use them command has to start with `!`, e.g. calling `!help` returns available commands:
+* custom commands - to use them command has to start with `/`, e.g. calling `/help` returns available commands:
 
   {{chat_help}}
 
