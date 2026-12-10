@@ -198,15 +198,23 @@
         chatList.update((curr) => curr.filter((entry) => entry.id != chat.id));
     }
 
-    function addToChatHistory(text, type) {
+    function addToChatHistory(text, type, pending = false) {
+    	const id = nextMessageId++;
         chatHistory.update((curr) => [
             ...(curr || []),
             {
-	    	id: nextMessageId++,
+	    	id: id,
                 type: type,
-                response: text
+                response: text,
+		pending: pending
             }
         ]);
+
+	return id;
+    }
+
+    function updateMessage(id, changes) {
+        chatHistory.update((curr) => curr.map((m) => (m.id === id ? { ...m, ...changes } : m)));
     }
 
     async function addFiles(files) {
@@ -334,6 +342,7 @@
     };
 
     const sendMessage = async () => {
+        let lastAgentMessageId = null;
         try {
             phase = 'thinking';
             addToChatHistory(input, 'user');
@@ -344,7 +353,7 @@
                     addToChatHistory('An error occurred while generating the response', 'agent');
                 } else {
                     const content = await res.json();
-                    addToChatHistory(content.response, 'agent');
+                    lastAgentMessageId = addToChatHistory(content.response, 'agent', true);
                 }
             } else {
                 console.log('[llm] Submitting prompt', input);
@@ -363,7 +372,7 @@
                         if (!line.trim()) return;
                         const chunk = JSON.parse(line);
                         if (currentMessage == '') {
-                            addToChatHistory('', 'agent');
+                            lastAgentMessageId = addToChatHistory('', 'agent', true);
                         }
                         if (chunk.type === 'text') {
                             currentMessage += chunk.data;
@@ -405,6 +414,9 @@
                 }
             }
         } finally {
+	    if (lastAgentMessageId !== null) {
+	        updateMessage(lastAgentMessageId, { pending: false });
+	    }
             phase = 'complete';
             currentMessage = '';
         }
@@ -638,16 +650,18 @@
                                             </div>
                                         {/if}
                                     {/if}
-				    <div class="assistant-message-actions">
-					<AesirButton
-					    variant="ghost"
-					    size="icon-sm"
-					    aria-label="Copy message"
-					    onclick={() => copyMessage(msg.response ?? '', msg.id)}
-					>
-					    <AesirIcon icon={copiedMessage === msg.id ? Check : Copy} size={15} />
-					</AesirButton>
-				    </div>
+				    {#if !msg.pending}
+				        <div class="assistant-message-actions">
+				            <AesirButton
+				                variant="ghost"
+				                size="icon-sm"
+				                aria-label="Copy message"
+				                onclick={() => copyMessage(msg.response ?? '', msg.id)}
+				            >
+				                <AesirIcon icon={copiedMessage === msg.id ? Check : Copy} size={15} />
+				            </AesirButton>
+				        </div>
+				    {/if}
                                 </article>
                             {/if}
                         {/each}
