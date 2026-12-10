@@ -97,24 +97,12 @@ class LlamaCppModel(ChatModel):
         self.lock = asyncio.Lock()
 
     def prepare_model(self):
-        if len(self.model_path) > 2:
-            # load chat handler for analyzing images
-            from llama_cpp.llama_chat_format import Qwen25VLChatHandler
-
-            chat_handler = Qwen25VLChatHandler.from_pretrained(
-                repo_id=self.model_path[0],
-                filename=self.model_path[2],
-            )
-        else:
-            chat_handler = None
-
         if len(self.model_path) > 1:
             # load model from huggingface
             self.model = Llama.from_pretrained(
                 repo_id=self.model_path[0],
                 filename=self.model_path[1],
                 n_ctx=self.max_len,
-                chat_handler=chat_handler,
                 **self.model_config,
             )
         else:
@@ -122,7 +110,6 @@ class LlamaCppModel(ChatModel):
             self.model = Llama(
                 model_path=self.model_path[0],
                 n_ctx=self.max_len,
-                chat_handler=chat_handler,
                 **self.model_config,
             )
             self.model_path = self.model_path[0].split("/")
