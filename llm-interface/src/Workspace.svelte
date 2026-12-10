@@ -1030,7 +1030,7 @@
     }
 
     .user-message,
-    .assistant-message p {
+    .assistant-message :global(p) {
         margin: 0;
     }
 
@@ -1095,7 +1095,7 @@
 
     .assistant-message {
         display: grid;
-        gap: var(--ds-spacing-4);
+        gap: var(--ds-spacing-1);
         min-width: 0;
         font-size: var(--ds-font-size-sm);
         line-height: var(--ds-font-line-height-base);
