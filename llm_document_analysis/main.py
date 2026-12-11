@@ -123,8 +123,6 @@ def scrap(
         sources = expand_patterns(sources)
 
     db = Database(**config.get(Database), config=config)
-    if db.lightrag:
-        asyncio.run(db.initialize_lightrag())
 
     if name:
         from llm_document_analysis.website.backend import ServerWithWorker
@@ -139,11 +137,15 @@ def scrap(
         except ValueError:
             raise typer.BadParameter(f'Tag name "{name}"')
 
-    # calculate embeddings and insert them
-    for source in tqdm.tqdm(sources):
-        try:
-            doc_id = asyncio.run(
-                db.add_document(
+    async def scrap_all():
+        # LightRAG needs to run everything in one event loop
+        if db.lightrag:
+            await db.initialize_lightrag()
+
+        # calculate embeddings and insert them
+        for source in tqdm.tqdm(sources):
+            try:
+                doc_id = await db.add_document(
                     DocumentInsertQueryDB(
                         path=str(source),
                         name=source.name,
@@ -152,24 +154,25 @@ def scrap(
                         owner_id=LOCAL_ID,
                     )
                 )
-            )
-            db.add_chat_document(
-                ChatDocumentInsertQuery(
-                    doc_id=doc_id,
-                    chat_id=LOCAL_ID,
-                    added_by=LOCAL_ID,
-                    context=True,
+                db.add_chat_document(
+                    ChatDocumentInsertQuery(
+                        doc_id=doc_id,
+                        chat_id=LOCAL_ID,
+                        added_by=LOCAL_ID,
+                        context=True,
+                    )
                 )
-            )
-        except ParserException as error:
-            Logger.warning(error)
-        except DocumentAlreadyExistsError:
-            Logger.warning(f"Document already exists: {source}")
-        except ValueError as error:
-            Logger.warning(
-                "Could not add the document to the database "
-                f"{source}: {error}"
-            )
+            except ParserException as error:
+                Logger.warning(error)
+            except DocumentAlreadyExistsError:
+                Logger.warning(f"Document already exists: {source}")
+            except ValueError as error:
+                Logger.warning(
+                    "Could not add the document to the database "
+                    f"{source}: {error}"
+                )
+
+    asyncio.run(scrap_all())
 
 
 @CLICommand(
@@ -300,8 +303,6 @@ def refresh(
 
     Logger.setLevel(config.get(type(Logger)).get("verbosity", "WARN"))
     db = Database(**config.get(Database), config=config)
-    if db.lightrag:
-        asyncio.run(db.initialize_lightrag())
 
     fetched_entries = {
         entry.path: entry for entry in db.get_user_document_entries(LOCAL_ID)
@@ -313,20 +314,27 @@ def refresh(
                 return entry
             raise DocumentNotFoundError(f"Could not find the document: {path}")
 
-        entries = map(ensure, sources)
+        entries = list(map(ensure, sources))
     else:
-        entries = fetched_entries.values()
+        entries = list(fetched_entries.values())
 
-    for entry in tqdm.tqdm(entries):
-        assert entry.id
-        try:
-            asyncio.run(db.refresh(entry.id, force))
-        except (ParserException, DocumentNotFoundError) as error:
-            Logger.warning(error)
-        except ValueError as error:
-            Logger.warning(
-                f"Could not refresh the document {entry.path}: {error}"
-            )
+    async def refresh_all():
+        # LightRAG needs to run everything in one event loop
+        if db.lightrag:
+            await db.initialize_lightrag()
+
+        for entry in tqdm.tqdm(entries):
+            assert entry.id
+            try:
+                await db.refresh(entry.id, force)
+            except (ParserException, DocumentNotFoundError) as error:
+                Logger.warning(error)
+            except ValueError as error:
+                Logger.warning(
+                    f"Could not refresh the document {entry.path}: {error}"
+                )
+
+    asyncio.run(refresh_all())
 
 
 @CLICommand(
