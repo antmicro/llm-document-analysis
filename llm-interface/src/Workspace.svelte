@@ -626,6 +626,16 @@
                             {:else if msg.type == 'user'}
                                 <div class="user-message-row">
                                     <div class:user-message--generated={msg.response} class="user-message">{msg.response}</div>
+				    <div class="user-message-actions">
+				        <AesirButton
+				    	    variant="ghost"
+				    	    size="icon-sm"
+				    	    aria-label="Copy message"
+				    	    onclick={() => copyMessage(msg.response ?? '', msg.id)}
+				        >
+				    	    <AesirIcon icon={copiedMessage === msg.id ? Check : Copy} size={15} />
+				        </AesirButton>
+				    </div>
                                 </div>
                             {:else}
                                 <article class="assistant-message" aria-live="polite">
