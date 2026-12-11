@@ -39,11 +39,16 @@ n_gpu_layers = -1
 model_path = "/dev/null"
 
 [lightragretriever]
-llm_model_name = "qwen3:4b-instruct "
+llm_model_name = "qwen3:4b-instruct"
 llm_base_url = "http://localhost:11434/v1"
 tokenizer = "sentence-transformers/all-MiniLM-L6-v2"
-embedding_model = "BAAI/bge-large-en-v1.5"
 embedding_dim = 1024
+embedding_provider = "local" # or "openai"
+# Local embedding model
+embedding_model = "BAAI/bge-large-en-v1.5"
+# OpenAI API embedding model
+embedding_base_url = "http://localhost:3000/v1"
+embedding_model_name = "BAAI/bge-m3"
 workspace = "db/lightrag"
 mode = "hybrid"
 entity_types = '''
