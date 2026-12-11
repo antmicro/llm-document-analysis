@@ -671,6 +671,7 @@
 				                <AesirIcon icon={copiedMessage === msg.id ? Check : Copy} size={15} />
 				            </AesirButton>
                                             <AesirButton
+					    	class="feedback-button"
                                                 variant="ghost"
                                                 size="icon-sm"
                                                 aria-label="Helpful"
@@ -680,6 +681,7 @@
                                                 <AesirIcon icon={ThumbsUp} size={15} />
                                             </AesirButton>
                                             <AesirButton
+					    	class="feedback-button"
                                                 variant="ghost"
                                                 size="icon-sm"
                                                 aria-label="Not helpful"
@@ -1125,6 +1127,11 @@
         overflow-wrap: break-word;
     }
 
+    .message-toolbar :global(.feedback-button[aria-pressed='true']) {
+        color: var(--ds-accent);
+        transition: color var(--ds-motion-duration-fast);
+    }
+
     .sources {
         display: grid;
         gap: var(--ds-spacing-4);
@@ -1237,15 +1244,6 @@
         transition: transform var(--ds-motion-duration-fast) var(--ds-motion-easing-out);
     }
 
-    .feedback-confirmation {
-        margin-left: var(--ds-spacing-1);
-        opacity: 1;
-        transform: translateX(0);
-        transition:
-            opacity var(--ds-motion-duration-moderate) var(--ds-motion-easing-out),
-            transform var(--ds-motion-duration-moderate) var(--ds-motion-easing-out);
-    }
-
     .conversation__composer {
         width: min(85%, 58rem);
         margin: 0 auto;
@@ -1323,13 +1321,6 @@
         }
     }
 
-    @container (max-width: 32rem) {
-        .feedback-confirmation {
-            flex-basis: 100%;
-            margin-left: 0;
-        }
-    }
-
     @starting-style {
         .user-message--generated {
             opacity: 0;
@@ -1340,22 +1331,9 @@
             opacity: 0;
             transform: translateY(var(--ds-spacing-2));
         }
-
-        .feedback-confirmation {
-            opacity: 0;
-            transform: translateX(calc(var(--ds-spacing-1) * -1));
-        }
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .user-message--generated,
-        .activity-item--generated,
-        .feedback-confirmation {
-            transform: none;
-            transition-duration: var(--ds-motion-duration-instant);
-            transition-delay: 0ms;
-        }
-
         .response-actions :global(svg),
         .response-actions :global([aria-pressed='true'] svg) {
             transform: none;
