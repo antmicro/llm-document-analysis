@@ -670,6 +670,25 @@
 				            >
 				                <AesirIcon icon={copiedMessage === msg.id ? Check : Copy} size={15} />
 				            </AesirButton>
+                                            <AesirButton
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                aria-label="Helpful"
+                                                aria-pressed={feedback === 'positive'}
+                                                onclick={() => submitFeedback(true)}
+                                            >
+                                                <AesirIcon icon={ThumbsUp} size={15} />
+                                            </AesirButton>
+                                            <AesirButton
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                aria-label="Not helpful"
+                                                aria-pressed={feedback === 'negative'}
+                                                onclick={() => submitFeedback(false)}
+                                            >
+                                                <AesirIcon icon={ThumbsDown} size={15} />
+                                            </AesirButton>
+
 				        </div>
 				    {/if}
                                 </article>
@@ -685,29 +704,7 @@
                                 <span class="thinking__dot"></span>
                                 <span>Uploading file…</span>
                             </div>
-                        {:else if phase === 'complete' && $chatHistory.at(-1).type == 'assistant-message'}
-                            <footer class="response-actions" aria-label="Response actions">
-                                <span>Was this response helpful?</span>
-                                <AesirButton
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Helpful"
-                                    aria-pressed={feedback === 'positive'}
-                                    onclick={() => submitFeedback(true)}
-                                >
-                                    <AesirIcon icon={ThumbsUp} size={15} />
-                                </AesirButton>
-                                <AesirButton
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Not helpful"
-                                    aria-pressed={feedback === 'negative'}
-                                    onclick={() => submitFeedback(false)}
-                                >
-                                    <AesirIcon icon={ThumbsDown} size={15} />
-                                </AesirButton>
-                            </footer>
-                        {/if}
+			{/if}
                     </div>
                 </AesirScrollArea>
             {/if}
