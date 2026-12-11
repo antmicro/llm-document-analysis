@@ -166,7 +166,7 @@ def scrap(
                 Logger.warning(error)
             except DocumentAlreadyExistsError:
                 Logger.warning(f"Document already exists: {source}")
-            except ValueError as error:
+            except (ValueError, RuntimeError) as error:
                 Logger.warning(
                     "Could not add the document to the database "
                     f"{source}: {error}"
@@ -329,7 +329,7 @@ def refresh(
                 await db.refresh(entry.id, force)
             except (ParserException, DocumentNotFoundError) as error:
                 Logger.warning(error)
-            except ValueError as error:
+            except (ValueError, RuntimeError) as error:
                 Logger.warning(
                     f"Could not refresh the document {entry.path}: {error}"
                 )
