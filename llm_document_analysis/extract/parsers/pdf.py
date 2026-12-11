@@ -36,6 +36,9 @@ FileOrPath = str | os.PathLike[str] | io.BufferedReader
 class PDFParser(Parser, source_type="pdf", extensions=[Extension(text="pdf")]):
     """docling-based PDF parser."""
 
+    # Reuse DocumentConverter with loaded models across documents
+    _converter_cache: dict = {}
+
     def __init__(
         self,
         chunk_size: int = 400,
@@ -62,23 +65,28 @@ class PDFParser(Parser, source_type="pdf", extensions=[Extension(text="pdf")]):
             DocItemLabel.TITLE,
         }
 
-        format_options = (
-            {
-                InputFormat.PDF: PdfFormatOption(
-                    pipeline_options=PdfPipelineOptions(
-                        generate_picture_images=True,
-                        do_picture_description=True,
-                        picture_description_options=PictureDescriptionVlmOptions(
-                            repo_id=description_model,
-                            prompt=description_prompt,
-                        ),
-                    )
-                ),
-            }
-            if describe_images
-            else None
-        )
-        self.pdf_converter = DocumentConverter(format_options=format_options)
+        cache_key = (describe_images, description_model, description_prompt)
+        converter = PDFParser._converter_cache.get(cache_key)
+        if converter is None:
+            format_options = (
+                {
+                    InputFormat.PDF: PdfFormatOption(
+                        pipeline_options=PdfPipelineOptions(
+                            generate_picture_images=True,
+                            do_picture_description=True,
+                            picture_description_options=PictureDescriptionVlmOptions(
+                                repo_id=description_model,
+                                prompt=description_prompt,
+                            ),
+                        )
+                    ),
+                }
+                if describe_images
+                else None
+            )
+            converter = DocumentConverter(format_options=format_options)
+            PDFParser._converter_cache[cache_key] = converter
+        self.pdf_converter = converter
 
     def _prepare_content(self, raw: io.BufferedReader) -> Any:
         return raw
