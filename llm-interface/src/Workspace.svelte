@@ -626,7 +626,7 @@
                             {:else if msg.type == 'user'}
                                 <div class="user-message-row">
                                     <div class:user-message--generated={msg.response} class="user-message">{msg.response}</div>
-				    <div class="user-message-actions">
+				    <div class="message-toolbar">
 				        <AesirButton
 				    	    variant="ghost"
 				    	    size="icon-sm"
@@ -661,7 +661,7 @@
                                         {/if}
                                     {/if}
 				    {#if !msg.pending}
-				        <div class="assistant-message-actions">
+				        <div class="message-toolbar">
 				            <AesirButton
 				                variant="ghost"
 				                size="icon-sm"
@@ -1095,14 +1095,16 @@
             transform var(--ds-motion-duration-fast) var(--ds-motion-easing-out);
     }
 
-    .user-message-row:focus-within .message-toolbar {
+    .user-message-row:focus-within .message-toolbar,
+    .assistant-message:focus-within .message-toolbar {
         opacity: 1;
         pointer-events: auto;
         transform: translateY(0);
     }
 
     @media (hover: hover) and (pointer: fine) {
-        .user-message-row:hover .message-toolbar {
+        .user-message-row:hover .message-toolbar,
+        .assistant-message:hover .message-toolbar {
             opacity: 1;
             pointer-events: auto;
             transform: translateY(0);
@@ -1369,7 +1371,9 @@
 
         .message-toolbar,
         .user-message-row:hover .message-toolbar,
-        .user-message-row:focus-within .message-toolbar {
+        .user-message-row:focus-within .message-toolbar,
+        .assistant-message:hover .message-toolbar,
+        .assistant-message:focus-within .message-toolbar {
             transform: none;
             transition-duration: var(--ds-motion-duration-instant);
         }
