@@ -361,7 +361,7 @@
                         }
                         if (chunk.type === 'text') {
                             currentMessage += chunk.data;
-                        } else {
+                        } else if (chunk.type === 'sources') {
                             currentReferences = chunk.data;
                         }
                     };
