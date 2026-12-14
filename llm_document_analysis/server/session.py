@@ -163,6 +163,9 @@ class Session:
             self.db.add_chat(new_chat.id, self.user_id)
         except ChatAlreadyExistsError:
             Logger.warning("Chat already exists")
+            model = self.db.get_chat_entry(new_chat.id).model
+            if model and type(chat_model) is OpenAIChat:
+                chat_model.switch_model(model)
 
         new_chat.set_chat_history(self.db)
 
@@ -214,6 +217,26 @@ class Session:
             )
 
         self.chat_mapping[chat_id].chat_model.switch_model(model)
+        self.db.set_chat_model(chat_id, model)
+
+    def get_model(self, chat_id: ChatId) -> Optional[str]:
+        """
+        Gets the name of the model used in the chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Optional[str]
+            Name of the model
+        """
+        chat = self._ensure_chat(chat_id, self.get_model.__qualname__)
+        if type(chat.chat_model) is not OpenAIChat:
+            return None
+        return chat.chat_model.model
 
     def save_chat_feedback(self, chat_id: ChatId, feedback: Optional[bool]):
         """
