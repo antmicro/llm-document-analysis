@@ -500,6 +500,24 @@ class SessionManager:
         """
         self.session_mapping[id].switch_model(chat_id, model)
 
+    def get_model(self, id: str, chat_id: ChatId) -> Optional[str]:
+        """
+        Gets the name of the model used in the chat.
+
+        Parameters
+        ----------
+        id : str
+            Session ID
+        chat_id : ChatId
+            Chat ID
+
+        Returns
+        -------
+        Optional[str]
+            Name of the model
+        """
+        return self.session_mapping[id].get_model(chat_id)
+
     def save_chat_feedback(
         self, id: str, chat_id: ChatId, feedback: Optional[bool]
     ):

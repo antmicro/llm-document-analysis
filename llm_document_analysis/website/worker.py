@@ -1477,6 +1477,7 @@ def chat_content(
         history=history_entries,
         documents=document_infos,
         components=components,
+        model=manager.get_model(session_id, chat_id),
     )
 
 

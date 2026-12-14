@@ -399,6 +399,7 @@ class ChatContent(BaseModel):
     history: list[ResponseHistoryEntry]
     documents: list[ResponseChatDocumentInfo]
     components: list[str]
+    model: Optional[str] = None
 
 
 class ChatData(BaseModel):
