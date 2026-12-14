@@ -124,6 +124,7 @@
         chatContext.set([]);
         chatFiles.set([]);
         chatHistory.set([]);
+        selectedModel = models[0]?.value ?? '';
 
         let chat = undefined;
         if (session) {
@@ -180,6 +181,7 @@
         }
         chatFiles.set(newChatFiles);
 
+        selectedModel = chatContent?.model ?? models[0]?.value ?? '';
         api.chat.id = chatId;
     }
 
