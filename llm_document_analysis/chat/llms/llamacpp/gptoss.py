@@ -48,8 +48,7 @@ class GPTOSSLlamaCpp(LlamaCppModel):
             "eos_token": "<|return|>",
             "bop_token": "<|start|>",
             "eop_token": "<|end|>",
-            "context_prefix": CONTEXT[0],
-            "context_suffix": CONTEXT[1],
+            **CONTEXT,
         },
         max_len: int = 32 * 1024,  # 32k
         max_response_len: int = 4096,

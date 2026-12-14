@@ -52,8 +52,7 @@ class DebugModel(ChatModel):
                 "eos_token": "",
                 "bop_token": "[instruction] ",
                 "eop_token": " [/instruction]",
-                "context_prefix": CONTEXT[0],
-                "context_suffix": CONTEXT[1],
+                **CONTEXT,
             }
         large_value = 9999999
         super().__init__(

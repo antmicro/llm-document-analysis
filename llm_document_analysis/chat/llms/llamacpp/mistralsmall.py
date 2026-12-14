@@ -39,8 +39,7 @@ class MistralLlamaCpp(LlamaCppModel):
             "eos_token": "</s>",
             "bop_token": "[INST] ",
             "eop_token": " [/INST]",
-            "context_prefix": CONTEXT[0],
-            "context_suffix": CONTEXT[1],
+            **CONTEXT,
         },
         max_len: int = 32 * 1024,  # 32k
         max_response_len: int = 4096,

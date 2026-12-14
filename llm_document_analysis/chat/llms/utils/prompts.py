@@ -14,18 +14,36 @@ You are given a list of messages between the user and the assistant.
 Provide a brief summary of the conversation.
 """
 
-CONTEXT = (
-    "Context information is below.\n------------\n",
-    "------------\nThis is end of context. Using given context and not prior knowledge answer the question.",  # noqa: E501
-)
+CONTEXT = {
+    "context_prefix": "Context information is below.\n------------\n",
+    "context_suffix": (
+        "------------\n"
+        "This is the end of the context. Answer the question using only "
+        "the context above and the conversation so far, not prior "
+        "knowledge. If they do not contain the answer, do not guess: say "
+        "that the provided documents do not contain this information and "
+        "that the user needs to add documents that do."
+    ),
+    "no_context": (
+        "No information from the user's documents is available for this "
+        "question. Do not answer it and do not state any facts from prior "
+        "knowledge. Instead, briefly tell the user that the loaded "
+        "documents do not contain information about this and that they "
+        "should add documents covering it to the chat context."
+    ),
+}
 
 MISTRAL_CHAT_TEMPLATE = """\
 {{ bos_token }}\
+{% if context %}\
 {{ context_prefix if context_prefix else '' }}\
 {% for c in context %}\
 {{ c }}
 {% endfor %}\
 {{ context_suffix if context_suffix else '' }}
+{% else %}\
+{{ no_context if no_context else '' }}
+{% endif %}\
 {% if instruction %}\
 {{ instruction_prefix if instruction_prefix else '' }}\
 {{ instruction }}\
@@ -47,11 +65,15 @@ MISTRAL_CHAT_TEMPLATE = """\
 LLAMA_CHAT_TEMPLATE = """\
 {{ bot_token }}\
 {{ bos_token }}
+{% if context %}\
 {{ context_prefix if context_prefix else '' }}\
 {% for c in context %}\
 {{ c }}
 {% endfor %}\
 {{ context_suffix if context_suffix else '' }}
+{% else %}\
+{{ no_context if no_context else '' }}
+{% endif %}\
 {% if instruction %}\
 {{ instruction }}
 {% endif %}\
@@ -76,11 +98,15 @@ LLAMA_CHAT_TEMPLATE = """\
 
 SMOLLM_CHAT_TEMPLATE = """\
 {{ bos_token }}
+{% if context %}\
 {{ context_prefix if context_prefix else '' }}\
 {% for c in context %}\
 {{ c }}
 {% endfor %}\
 {{ context_suffix if context_suffix else '' }}
+{% else %}\
+{{ no_context if no_context else '' }}
+{% endif %}\
 {% if instruction %}\
 {{ instruction_prefix if instruction_prefix else '' }}\
 {{ instruction }}\
