@@ -24,7 +24,10 @@ from llm_document_analysis.chat.llms.model_registry import register_model
 from llm_document_analysis.chat.llms.utils.long_prompt_handlers.chat_completions import (  # noqa: E501
     ChatCompletionsHandler,
 )
-from llm_document_analysis.chat.llms.utils.prompts import MISTRAL_CHAT_TEMPLATE
+from llm_document_analysis.chat.llms.utils.prompts import (
+    CONTEXT,
+    MISTRAL_CHAT_TEMPLATE,
+)
 from llm_document_analysis.utils.logger import Logger
 
 CONNECTION_ERROR = "ERROR: Failed to connect to the model"
@@ -64,7 +67,12 @@ class OpenAIChat(ChatModel, config.Configurable):
         super().__init__(
             model_path=None,
             chat_template=MISTRAL_CHAT_TEMPLATE,
-            tokens={"bop_token": "", "eop_token": "", "eos_token": ""},
+            tokens={
+                "bop_token": "",
+                "eop_token": "",
+                "eos_token": "",
+                **CONTEXT,
+            },
             max_len=8192,
             max_response_len=4096,
             long_prompt_handler_type=ChatCompletionsHandler,
