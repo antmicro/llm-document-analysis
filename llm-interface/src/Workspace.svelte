@@ -1,6 +1,7 @@
 <svelte:options customElement="llm-interface" />
 
 <script>
+    import { tick } from 'svelte';
     import DOMPurify from 'dompurify';
     import { AesirButton, AesirDialog, AesirDropdown, AesirInput, AesirIcon, AesirScrollArea, AesirSidebar } from '$aesir/src';
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -498,12 +499,18 @@
 
     const lastMessageReferences = $derived($chatHistory.at(-1)?.references);
 
-    $effect(() => {
+    $effect.pre(() => {
         phase;
         currentMessage;
         lastMessageReferences;
-        queueMicrotask(() => {
-            if (conversationViewport) conversationViewport.scrollTop = conversationViewport.scrollHeight;
+
+        const viewport = conversationViewport;
+        if (!viewport) return;
+
+        const atBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 10;
+
+        tick().then(() => {
+            if (atBottom) viewport.scrollTop = viewport.scrollHeight;
         });
     });
 </script>
