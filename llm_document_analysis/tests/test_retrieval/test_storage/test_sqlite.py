@@ -891,6 +891,18 @@ class TestSqliteStorage:
             obtained == expected
         ), "Expected obtained chat entry to match the sample"
 
+    def test_set_chat_model(self):
+        """
+        Tests that the model selected in a chat is stored.
+        """
+        storage = storage_with_user()
+        storage.add_chat(chat_id=LOCAL_ID, user_id=LOCAL_ID)
+        assert storage.get_chat_entry(chat_id=LOCAL_ID).model is None
+
+        storage.set_chat_model(chat_id=LOCAL_ID, model="model")
+        obtained = storage.get_chat_entry(chat_id=LOCAL_ID).model
+        assert obtained == "model", "Expected the stored model"
+
     def test_get_chat_entry_invalid(self):
         """
         Tests getting a chat entry based on a non-existent chat ID.

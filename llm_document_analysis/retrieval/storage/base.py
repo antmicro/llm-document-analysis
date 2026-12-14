@@ -409,6 +409,20 @@ class Storage(ABC):
         ...
 
     @abstractmethod
+    def set_chat_model(self, chat_id: ChatId, model: str):
+        """
+        Sets the model used in the chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        model : str
+            Name of the model
+        """
+        ...
+
+    @abstractmethod
     def join_chat(self, chat_id: ChatId, user_id: UserId):
         """
         Adds user to an already existing chat.

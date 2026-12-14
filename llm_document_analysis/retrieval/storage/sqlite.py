@@ -599,6 +599,14 @@ class SqliteStorage(Storage):
         with self.conn:
             self.conn.execute("DELETE FROM chats WHERE uuid = ?;", (chat_id,))
 
+    @check_chat(should_exist=True)
+    def set_chat_model(self, chat_id: ChatId, model: str):
+        with self.conn:
+            self.conn.execute(
+                "UPDATE chats SET model = ? WHERE uuid = ?;",
+                (model, chat_id),
+            )
+
     @check_user(should_exist=True)
     @check_chat(should_exist=True)
     def join_chat(self, chat_id: ChatId, user_id: UserId):
@@ -800,12 +808,13 @@ class SqliteStorage(Storage):
 
     def get_chat_entry(self, chat_id: ChatId) -> ChatEntry:
         res = self._fetchone(
-            "SELECT creator_id FROM chats WHERE uuid = ?", chat_id
+            "SELECT creator_id, model FROM chats WHERE uuid = ?", chat_id
         )
         if res is None:
             raise ChatNotFoundError(id=chat_id)
 
-        return ChatEntry(uuid=chat_id, creator_id=res)
+        creator_id, model = res
+        return ChatEntry(uuid=chat_id, creator_id=creator_id, model=model)
 
     def get_chat_context(self, chat_id: ChatId) -> Iterable[str]:
         return self._fetchall(
@@ -1278,6 +1287,7 @@ class SqliteStorage(Storage):
                     uuid TEXT PRIMARY KEY,
                     creator_id TEXT,
                     timestamp TEXT,
+                    model TEXT,
                     FOREIGN KEY(creator_id) REFERENCES users(id)
                 );""",
             """CREATE TABLE IF NOT EXISTS
@@ -1409,6 +1419,13 @@ class SqliteStorage(Storage):
         with self.conn:
             for sql in sqls:
                 self.conn.execute(sql)
+
+            columns = [
+                row[1]
+                for row in self.conn.execute("PRAGMA table_info(chats);")
+            ]
+            if "model" not in columns:
+                self.conn.execute("ALTER TABLE chats ADD COLUMN model TEXT;")
 
     def _get_sentence_number(self) -> int:
         """

@@ -528,6 +528,19 @@ class Database(Configurable):
             if not exist_ok:
                 raise
 
+    def set_chat_model(self, chat_id: ChatId, model: str):
+        """
+        Sets the model used in the chat.
+
+        Parameters
+        ----------
+        chat_id : ChatId
+            Chat ID
+        model : str
+            Name of the model
+        """
+        self.storage.set_chat_model(chat_id=chat_id, model=model)
+
     def remove_chat(self, chat_id: ChatId):
         """
         Removes chat from the storage.

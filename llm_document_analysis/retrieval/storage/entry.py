@@ -139,9 +139,12 @@ class ChatEntry:
         Time when chat was created
     name : Optional[str]
         First prompt in the chat
+    model : Optional[str]
+        Model selected for the chat
     """
 
     uuid: str
     creator_id: UserId
     timestamp: Optional[str] = None
     name: Optional[str] = None
+    model: Optional[str] = None
