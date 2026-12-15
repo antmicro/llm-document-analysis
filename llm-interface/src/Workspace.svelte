@@ -99,7 +99,6 @@
 
         const session = await Session.requestNewSession(apiRootUrl, username);
         const chat = await createNewChat(session);
-        selectedChat = chat.id;
 
         api = new LLMApi({ apiRootUrl, username, session, chat });
 
@@ -134,6 +133,7 @@
         } else {
             chat = await api.newChat();
         }
+        selectedChat = chat.id;
 
         chatList.update((curr) => curr.map((c) => ({ ...c, selected: false })));
         chatList.update((curr) => [
@@ -149,6 +149,7 @@
     }
 
     async function switchChat(chatId) {
+        selectedChat = chatId;
         chatList.update((curr) => curr.map((c) => ({ ...c, selected: c.id === chatId })));
         const chatContent = await api.getChatContent(chatId);
 
