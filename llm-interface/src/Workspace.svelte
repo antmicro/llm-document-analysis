@@ -32,6 +32,7 @@
     } = $props();
 
     const NEW_CHAT_NAME = 'New chat';
+    const LAST_CHAT_KEY = 'llm-interface:last-chat';
 
     let api = $state();
 
@@ -118,8 +119,18 @@
         const userChats = await api.getUserChatList();
         chatList.set(userChats);
 
-        await createNewChat();
+        const lastChat = sessionStorage.getItem(LAST_CHAT_KEY);
+        if (userChats.some((chat) => chat.id === lastChat)) {
+            await switchChat(lastChat);
+        } else {
+            await createNewChat();
+        }
     });
+
+    function selectChat(chatId) {
+        selectedChat = chatId;
+        sessionStorage.setItem(LAST_CHAT_KEY, chatId);
+    }
 
     async function createNewChat() {
         chatContext.set([]);
@@ -128,7 +139,7 @@
         selectedModel = models[0]?.value ?? '';
 
         const chat = await api.newChat();
-        selectedChat = chat.id;
+        selectChat(chat.id);
 
         chatList.update((curr) => curr.map((c) => ({ ...c, selected: false })));
         chatList.update((curr) => [
@@ -144,7 +155,7 @@
     }
 
     async function switchChat(chatId) {
-        selectedChat = chatId;
+        selectChat(chatId);
         chatList.update((curr) => curr.map((c) => ({ ...c, selected: c.id === chatId })));
         const chatContent = await api.getChatContent(chatId);
 
@@ -180,7 +191,7 @@
         chatFiles.set(newChatFiles);
 
         selectedModel = chatContent?.model ?? models[0]?.value ?? '';
-        api.chat.id = chatId;
+        api.chat = { id: chatId };
     }
 
     async function switchModel(model) {
