@@ -36,11 +36,11 @@ location = "db-images"
 
 [image.extractor.promptextractor]
 model_url = "http://127.0.0.1:8000/v1"
-model_name = "Qwen3.6-35B-A3B"
+model_name = "meta-models/Muse-Glimmer-30B"
 prompt = "Convert the image to text. Extract all readable text accurately, describe all visible components and how they are connected."
 
 [llm.openai]
-model = "Qwen3.6-35B-A3B"
+model = "meta-models/Muse-Glimmer-30B"
 server = "127.0.0.1"
 port = 8000
 ```
