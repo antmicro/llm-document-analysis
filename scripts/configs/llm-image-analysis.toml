@@ -10,7 +10,7 @@ verbosity = "INFO"
 model_path = "/dev/null"
 
 [llm.openai]
-model = "Qwen/Qwen3.5-2B"
+model = "google/gemma-4-E4B-it"
 server = "127.0.0.1"
 port = 8000
 
@@ -27,6 +27,6 @@ extractor = "PromptExtractor"
 formatter = "PlainFormatter"
 
 [image.extractor.promptextractor]
-model_name = "Qwen/Qwen3.5-2B"
+model_name = "google/gemma-4-E4B-it"
 prompt = "You are an expert in converting images to text. Convert the provided images to textual representation. Extract all readable text from this image accurately. Extract all visible components from the image, remember to explain how are they connected on the image. After that explain the image."
 model_url = "http://127.0.0.1:8000/v1/"

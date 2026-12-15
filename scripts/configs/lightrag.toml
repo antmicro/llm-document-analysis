@@ -59,7 +59,7 @@ llm_max_tokens = 9000
 [parsers.pdf]
 chunk_size = 400
 describe_images = true
-description_model = "Qwen/Qwen3-VL-4B-Instruct"
+description_model = "google/gemma-4-E4B-it"
 description_prompt = "Describe the image. Be consise and accurate. Do not make assumptions."
 
 [command_handler]
