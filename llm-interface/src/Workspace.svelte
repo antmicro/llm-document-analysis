@@ -31,6 +31,8 @@
         typeToFocus = false
     } = $props();
 
+    const NEW_CHAT_NAME = 'New chat';
+
     let api = $state();
 
     let chats = $state(get(chatList) ?? []);
@@ -137,7 +139,7 @@
         chatList.update((curr) => [
             {
                 id: chat.id,
-                name: 'New chat',
+                name: NEW_CHAT_NAME,
                 timestamp: new Date().toLocaleDateString('en-CA'),
                 selected: true
             },
@@ -360,10 +362,15 @@
                 }
             } else {
                 console.log('[llm] Submitting prompt', input);
-                const res = await submitPrompt(`${input}`);
+                const prompt = input;
+                const res = await submitPrompt(prompt);
                 if (res.status != 200) {
                     addToChatHistory('An error occurred while generating the response', 'agent');
                 } else {
+                    const chatId = api.chat.id;
+                    chatList.update((curr) =>
+                        curr.map((c) => (c.id === chatId && c.name === NEW_CHAT_NAME ? { ...c, name: prompt } : c))
+                    );
                     phase = 'answering';
                     let currentReferences = {};
 
