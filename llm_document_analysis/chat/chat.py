@@ -110,6 +110,13 @@ class Chat:
         Used when restoring an existing chat.
         """
         entries = db.get_chat_history_entries(chat_id=self.id)
+        if self.command_handler:
+            entries = [
+                entry
+                for entry in entries
+                if not entry.prompt
+                or not self.command_handler.is_system_command(entry.prompt)
+            ]
         self.history = History(list(entries))
 
     async def start(
@@ -194,8 +201,8 @@ class Chat:
         """
         Processes a prompt and saves the history entry.
 
-        If the prompt contained a command, the command is executed,
-        but the history entry is not saved.
+        If the prompt contained a command, the command is executed
+        and the history entry is saved only to the database.
 
         Parameters
         ----------
@@ -220,7 +227,17 @@ class Chat:
         if self.command_handler and self.command_handler.is_system_command(
             prompt
         ):
-            return HistoryEntry(response=self.command_handler.handle(prompt))
+            response = self.command_handler.handle(prompt)
+            db.add_history_entry(
+                chat_id=self.id,
+                user_id=user_id,
+                history_entry=HistoryEntry(response=response, prompt=prompt),
+                summary="",
+                paragraph_ids=[],
+                query_scores=[],
+                response_scores=[],
+            )
+            return HistoryEntry(response=response)
 
         if use_console_status and not stream:
             msg = "Generating response\n"
