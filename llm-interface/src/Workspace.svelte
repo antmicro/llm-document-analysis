@@ -98,9 +98,7 @@
         chatList.set([]);
 
         const session = await Session.requestNewSession(apiRootUrl, username);
-        const chat = await createNewChat(session);
-
-        api = new LLMApi({ apiRootUrl, username, session, chat });
+        api = new LLMApi({ apiRootUrl, username, session });
 
         const components = await api.getDeviceList();
         availableDevices = components.map((component) => component.name);
@@ -118,21 +116,18 @@
         selectedModel = models[0]?.value ?? '';
 
         const userChats = await api.getUserChatList();
-        chatList.update((curr) => [...(curr || []), ...userChats]);
+        chatList.set(userChats);
+
+        await createNewChat();
     });
 
-    async function createNewChat(session) {
+    async function createNewChat() {
         chatContext.set([]);
         chatFiles.set([]);
         chatHistory.set([]);
         selectedModel = models[0]?.value ?? '';
 
-        let chat = undefined;
-        if (session) {
-            chat = await session.requestNewChat();
-        } else {
-            chat = await api.newChat();
-        }
+        const chat = await api.newChat();
         selectedChat = chat.id;
 
         chatList.update((curr) => curr.map((c) => ({ ...c, selected: false })));
@@ -548,7 +543,7 @@
     >
         {#snippet header()}
             <div class="new-chat-action">
-                <AesirButton variant="outline" width="full" onclick={() => createNewChat(undefined)}
+                <AesirButton variant="outline" width="full" onclick={() => createNewChat()}
                     ><AesirIcon name="plus" size={16} />New chat</AesirButton
                 >
             </div>
